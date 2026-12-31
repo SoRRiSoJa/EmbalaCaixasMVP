@@ -40,7 +40,7 @@ Na carga paletizada, os passos 1 a 3 montam os paletes e depois arrumam os palet
 
 ### Núcleos do processador
 
-As seis orientações do EB-AFIT e as cinco montagens finais são independentes e rodam em paralelo. `Opcoes.LimiteNucleos` diz quantos núcleos um cálculo pode usar. Sem valor definido, vale **2**, o mínimo recomendado; `1` desliga o paralelismo, e o número nunca passa dos núcleos da máquina. No sistema, o valor vem de `ARRUMACAO_NUCLEOS`, no `.env`. A carga encontrada é a mesma com qualquer valor, desde que o tempo limite não interrompa a busca.
+As seis orientações do EB-AFIT e as cinco montagens finais são independentes e rodam em paralelo. `Opcoes.LimiteNucleos` diz quantos núcleos um cálculo pode usar. Sem valor definido, vale **4**, o recomendado: acima disso quase não há ganho; `1` desliga o paralelismo, e o número nunca passa dos núcleos da máquina. No sistema, o valor vem de `ARRUMACAO_NUCLEOS`, no `.env`. A carga encontrada é a mesma com qualquer valor, desde que o tempo limite não interrompa a busca.
 
 Mediana de 25 cálculos, com o programa já aquecido, em um Ryzen 9 5900X:
 

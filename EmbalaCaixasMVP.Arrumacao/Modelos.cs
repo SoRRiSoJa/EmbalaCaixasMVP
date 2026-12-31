@@ -30,8 +30,8 @@ public sealed record Opcoes
     /// <summary>Tempo para procurar combinações. Esgotado, fica a melhor encontrada.</summary>
     public TimeSpan TempoLimite { get; init; } = TimeSpan.FromSeconds(10);
 
-    /// <summary>Mínimo recomendado: dois núcleos já trazem boa parte do ganho e deixam o servidor livre para o resto.</summary>
-    public const int LimiteNucleosPadrao = 2;
+    /// <summary>Valor recomendado: quatro núcleos trazem quase todo o ganho possível.</summary>
+    public const int LimiteNucleosPadrao = 4;
     /// <summary>
     /// Núcleos que um cálculo pode usar ao mesmo tempo. Sem valor definido, vale <see cref="LimiteNucleosPadrao"/>; 1 desliga o paralelismo.
     /// Nunca passa dos núcleos da máquina, e acima de 4 quase não há ganho. O valor muda o tempo, não a carga encontrada.

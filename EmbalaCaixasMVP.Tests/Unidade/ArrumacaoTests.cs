@@ -49,9 +49,9 @@ public sealed class ArrumacaoTests
     }
 
     [Fact]
-    public void Sem_limite_de_nucleos_definido_vale_o_minimo_recomendado()
+    public void Sem_limite_de_nucleos_definido_vale_o_padrao_recomendado()
     {
-        Assert.Equal(2, new Opcoes().LimiteNucleos);
+        Assert.Equal(4, new Opcoes().LimiteNucleos);
         Assert.Throws<ArgumentException>(() => Planejador.Planejar([Van], [new(1, "CX", new(600, 500, 200), 5000, 1)], new() { LimiteNucleos = 0 }));
     }
 
