@@ -1,19 +1,44 @@
 # Guia de uso
 
-## Do lote à entrega
+## Do pedido à entrega
 
-1. **Estoque > Lotes:** registre o que a produção terminou, em fardos.
-2. **Pedidos > Novo pedido:** escolha o cliente e os fardos de cada caixa. O total de volume e peso aparece embaixo.
-3. **Confirmar pedido:** reserva o estoque e calcula a carga. Leva poucos segundos.
-4. **Ver em 3D** e **Abrir relatório:** confira e imprima.
-5. **Expedir pedido:** baixa o estoque e põe os veículos em viagem.
-6. **Registrar entrega:** libera os veículos.
+1. **Pedidos > Novo pedido:** escolha o cliente, os fardos e, se precisar, o preço. O total aparece embaixo.
+2. **Tem estoque:** use **Confirmar pedido**. Os fardos ficam reservados.
+3. **Falta estoque:** use **Enviar para produção**. O que existe fica reservado, e o resto aparece em **Pedidos > Fila de produção**.
+4. **Estoque > Lotes:** registre o que a produção terminou. Os fardos vão para quem está na frente da fila, e o pedido completo é confirmado sozinho.
+5. **Viagens > Planejar entregas:** marque os pedidos e os veículos. O sistema divide tudo em viagens.
+6. **Registrar saída**, na viagem: baixa o estoque.
+7. **Registrar entrega**, em cada cliente. A última libera o veículo.
 
-![Pedido confirmado, com a carga calculada](imagens/pedido.png)
+![Viagem com as entregas na ordem](imagens/viagem.png)
 
-## Cadastrar uma caixa
+Pedido que vai sozinho não precisa de viagem: a carga dele já é calculada na confirmação. Confira em **Ver em 3D** e use **Expedir pedido**.
 
-Informe as medidas internas, o papelão e as caixas por fardo, e use **Calcular medidas do fardo**. O cálculo vale para a caixa normal, de quatro abas em cima e quatro embaixo.
+## Planejar entregas
+
+O custo é o da saída, mais o dos quilômetros e o das horas de cada veículo. Pedido urgente é o último a ficar de fora quando falta veículo.
+
+![Escolha de pedidos e veículos](imagens/planejar.png)
+
+Na viagem, a faixa de baixo do custo diz o quanto o plano é bom:
+
+- **Menor custo comprovado:** não existe divisão mais barata para estes pedidos, com estas distâncias e custos.
+- **Economia ainda possível de, no máximo, R$ X:** o plano pode ser o melhor, mas não deu para provar.
+- **Sem prova:** com mais de 12 pedidos por vez.
+
+Pedido sem viagem vem com o motivo. **Sem localização:** informe o CEP do cliente. **Não cabe inteiro em nenhum veículo:** use a carga própria do pedido, que aceita mais de um veículo.
+
+Para mudar uma viagem planejada, use **Desfazer viagem** e planeje de novo.
+
+## Preço
+
+O preço de cada peça vem, nesta ordem, do que foi digitado no pedido, do cadastro do produto ou da tabela por m² em **Ajustes**. Fica gravado no pedido: mudar a tabela não altera pedido antigo.
+
+A alíquota de IPI começa em zero. Informe a da sua fábrica depois de confirmar com a contabilidade.
+
+## Cadastrar um produto
+
+Escolha o tipo: maleta, corte e vinco ou chapa. Informe as medidas, o papelão e as peças por fardo, e use **Calcular medidas do fardo**. Para corte e vinco a conta é a da maleta, e a faca muda a medida: corrija.
 
 A sugestão é só um começo. **Meça e pese um fardo amarrado de verdade** e corrija: poucos milímetros por fardo viram uma pilha que não cabe.
 
@@ -23,7 +48,17 @@ A sugestão é só um começo. **Meça e pese um fardo amarrado de verdade** e c
 
 Meça o baú **por dentro**, descontando reforços, ganchos e caixas de roda. Informe a porta só se ela for menor que o baú.
 
-O custo de saída e o custo por km decidem qual veículo é usado. Se todos ficarem em zero, a escolha não terá critério de custo.
+Os custos de saída, por km e por hora decidem qual veículo é usado. Se todos ficarem em zero, a escolha não terá critério de custo. Para caminhão contratado, a tabela de piso da ANTT ajuda: carga e descarga como custo de saída, deslocamento como custo por km. A tabela muda; consulte a vigente.
+
+### Peso por eixo
+
+Preencha os seis campos dos eixos para o sistema conferir cada trecho da viagem:
+
+- **posição:** da parede da frente do baú até o eixo, em metros. Eixo antes do baú é negativo;
+- **peso vazio:** pese o veículo com motorista e tanque cheio, um eixo por vez;
+- **limite:** o menor entre o do fabricante, o dos pneus e o da lei.
+
+Com dois eixos juntos, use o ponto do meio e a soma dos limites. Na carreta, o apoio dianteiro é o pino-rei.
 
 ## Quando a carga não agrada
 
@@ -47,6 +82,8 @@ Se aparecer **fardos de fora**, a lista diz o motivo:
 | Abrir a carga | **Separar fardos** |
 | Ver a ordem | **Ver o carregamento** ou **Carregar até o passo** |
 | Uma parede só | Escolha na lista ao lado |
+| Um cliente só, na viagem | Escolha em **Entregas** |
+| Cor por cliente ou por caixa | **Cor por entrega** |
 | Uma caixa só | Escolha em **Caixas** |
 | Dados de um fardo | Clique nele |
 
@@ -60,6 +97,9 @@ Se aparecer **fardos de fora**, a lista diz o motivo:
 2. Siga os números do desenho, do menor para o maior. **Esquerda e direita são de quem está na porta, olhando para dentro.**
 3. Marque cada linha depois de conferir caixa e lote.
 4. Se sobrar espaço até a porta, trave a carga.
+5. Se o papel pedir espaço livre junto da cabine, respeite: ele protege o eixo dianteiro.
+
+Na viagem com vários clientes, a última entrega entra primeiro.
 
 Na carga paletizada, monte cada palete fora do veículo e coloque-o no lugar mostrado na planta.
 
@@ -67,4 +107,4 @@ O número da carga muda a cada cálculo. Antes de começar, confira se o do pape
 
 ## Quem pode o quê
 
-O **operador** cuida de pedidos, cargas, clientes e entrada de lotes. O **administrador** também altera caixas, veículos, saldos, ajustes e usuários.
+O **operador** cuida de pedidos, produção, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, veículos, saldos, ajustes e usuários.

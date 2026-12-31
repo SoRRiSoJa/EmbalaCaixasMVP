@@ -53,27 +53,60 @@ if (formCaixa) {
     const c = nome => formCaixa.elements[`Caixa.${nome}`], aviso = $('[data-sugestao]');
     $('[data-sugerir]').addEventListener('click', async () => {
         try {
-            const f = await consultar('Fardo', { comprimento: c('Comprimento').value, largura: c('Largura').value, altura: c('Altura').value, onda: c('Onda').value, caixas: c('CaixasPorFardo').value || 0, gramatura: c('Gramatura').value || 0 });
+            const f = await consultar('Fardo', { comprimento: c('Comprimento').value, largura: c('Largura').value, altura: c('Altura').value, onda: c('Onda').value, caixas: c('CaixasPorFardo').value || 0, gramatura: c('Gramatura').value || 0, modelo: c('Modelo').value });
             const br = v => String(v).replace('.', ',');
             c('FardoComprimento').value = br(f.comprimento / 10); c('FardoLargura').value = br(f.largura / 10); c('FardoAltura').value = br(f.altura / 10);
             c('FardoPeso').value = br(f.pesoGramas / 1000); c('Gramatura').value = f.gramatura;
-            aviso.textContent = 'Medidas calculadas para caixa normal. Meça um fardo real e corrija se for diferente.';
+            aviso.textContent = 'Medidas calculadas. Meça um fardo real e corrija se for diferente.';
         } catch (erro) { aviso.textContent = erro.message; }
     });
+}
+
+const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const centavos = v => Math.round((v + Number.EPSILON) * 100) / 100;
+/** Mesma regra do servidor: "1.234,56", "12.5" e "1.500" (milhar). */
+function decimal(texto) {
+    let t = texto.replace(/R\$|\s/g, '');
+    if (!t) return 0;
+    if (t.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replaceAll('.', '').replace(',', '.');
+    return Number(t);
+}
+
+// Planejar entregas: soma o que está marcado.
+const formPlano = $('form[data-planejar]');
+if (formPlano) {
+    const somar = () => {
+        const marcados = $$('input[name=Pedidos]:checked', formPlano), total = nome => marcados.reduce((s, m) => s + Number(m.dataset[nome]), 0);
+        $('[data-soma]', formPlano).textContent = marcados.length ? `${marcados.length} ${marcados.length === 1 ? 'pedido' : 'pedidos'}, ${numero.format(total('volume'))} m³, ${numero.format(total('peso'))} kg` : 'Marque os pedidos que vão sair.';
+    };
+    formPlano.addEventListener('change', somar);
+    somar();
 }
 
 // Soma do pedido enquanto a pessoa digita.
 const formPedido = $('form[data-pedido]');
 if (formPedido) {
     const somar = () => {
-        let fardos = 0, volume = 0, peso = 0;
+        let fardos = 0, volume = 0, peso = 0, produtos = 0, semPreco = false;
         for (const l of $$('tr[data-volume]', formPedido)) {
-            const n = Math.max(0, Math.floor(Number($('input', l).value) || 0)), d = l.dataset;
+            const [quantos, preco] = $$('input', l), n = Math.max(0, Math.floor(Number(quantos.value) || 0)), d = l.dataset;
+            const unitario = preco.value.trim() ? decimal(preco.value) : d.preco ? Number(d.preco) : NaN;
+            if (n) { if (Number.isFinite(unitario)) produtos += centavos(n * d.caixas * unitario); else semPreco = true; }
             fardos += n; volume += n * d.volume / 1e9; peso += n * d.peso / 1000;
-            $('[data-total]', l).textContent = n ? numero.format(n * d.caixas) : '–';
+            $('[data-total]', l).textContent = !n ? '–' : Number.isFinite(unitario) ? reais.format(centavos(n * d.caixas * unitario)) : 'sem preço';
             $('[data-falta]', l).hidden = n <= Number(d.livre);
             l.classList.toggle('no-pedido', n > 0);
         }
+        const desconto = centavos(produtos * (decimal(formPedido.elements['Pedido.Desconto'].value) || 0) / 100), frete = decimal(formPedido.elements['Pedido.Frete'].value) || 0;
+        const ipi = centavos((produtos - desconto) * Number(formPedido.dataset.ipi) / 100);
+        const linhas = semPreco ? [['Total', 'falta o preço de um produto']] : [['Produtos', produtos], desconto && ['Desconto', -desconto], frete && ['Frete cobrado', frete], ipi && ['IPI estimado', ipi], ['Total', produtos - desconto + frete + ipi]].filter(Boolean);
+        $('[data-valores]', formPedido).replaceChildren(...linhas.map(([nome, valor]) => {
+            const grupo = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+            [dt.textContent, dd.textContent] = [nome, typeof valor === 'number' ? reais.format(valor) : valor];
+            if (nome === 'Total') grupo.className = 'total';
+            grupo.append(dt, dd);
+            return grupo;
+        }));
         $('[data-soma]', formPedido).textContent = fardos ? `${numero.format(fardos)} ${fardos === 1 ? 'fardo' : 'fardos'}, ${numero.format(volume)} m³, ${numero.format(peso)} kg` : 'Nenhum fardo no pedido.';
     };
     formPedido.addEventListener('input', somar);

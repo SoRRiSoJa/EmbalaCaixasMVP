@@ -11,19 +11,20 @@
 else
 {
     <div class="rolagem"><table class="lista">
-        <thead><tr><th>Pedido</th><th>Cliente</th><th>Situação</th><th>Entregar até</th><th class="num">Fardos</th><th class="num">Volume</th><th class="num">Peso</th><th>Veículos</th></tr></thead>
+        <thead><tr><th>Pedido</th><th>Cliente</th><th>Situação</th><th>Entregar até</th><th class="num">Fardos</th><th class="num">Volume</th><th class="num">Peso</th><th class="num">Total</th><th>Transporte</th></tr></thead>
         <tbody>
         @foreach (var p in Model.Lista.Itens)
         {
             <tr>
                 <td data-rotulo="Pedido"><a href="/Pedidos/@p.Id">@p.Id</a></td>
-                <td data-rotulo="Cliente"><a href="/Pedidos/@p.Id"><strong>@p.Cliente</strong></a><small>@p.Cidade - @p.Uf</small></td>
+                <td data-rotulo="Cliente"><a href="/Pedidos/@p.Id"><strong>@p.Cliente</strong></a><small>@p.Cidade - @p.Uf@if (p.Urgente) { <b class="alerta">urgente</b> }</small></td>
                 <td data-rotulo="Situação"><partial name="_Status" model="p.Status" /></td>
                 <td data-rotulo="Entregar até">@p.EntregarAte.Dia()</td>
                 <td data-rotulo="Fardos" class="num">@p.Fardos.Qtd()</td>
                 <td data-rotulo="Volume" class="num">@p.VolumeM3.Qtd() m³</td>
                 <td data-rotulo="Peso" class="num">@p.PesoKg.Qtd() kg</td>
-                <td data-rotulo="Veículos">@(p.Status == StatusPedido.CANCELADO ? "–" : p.Veiculos ?? "–")@if (p.FardosFora > 0) { <small class="alerta">@p.FardosFora.Fardos() de fora</small> }</td>
+                <td data-rotulo="Total" class="num">@(p.Total?.Moeda() ?? "–")</td>
+                <td data-rotulo="Transporte">@if (p.ViagemId is { } v) { <a href="/Viagens/@v">Viagem @v</a> } else { @(p.Status == StatusPedido.CANCELADO ? "–" : p.Veiculos ?? "–") }@if (p.FardosFora > 0) { <small class="alerta">@p.FardosFora.Fardos() de fora</small> }</td>
             </tr>
         }
         </tbody>

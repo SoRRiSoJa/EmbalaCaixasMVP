@@ -5,6 +5,7 @@ WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY EmbalaCaixasMVP.Domain/*.csproj EmbalaCaixasMVP.Domain/
 COPY EmbalaCaixasMVP.Arrumacao/*.csproj EmbalaCaixasMVP.Arrumacao/
+COPY EmbalaCaixasMVP.Roteirizacao/*.csproj EmbalaCaixasMVP.Roteirizacao/
 COPY EmbalaCaixasMVP.Application/*.csproj EmbalaCaixasMVP.Application/
 COPY EmbalaCaixasMVP.Infrastructure/*.csproj EmbalaCaixasMVP.Infrastructure/
 COPY EmbalaCaixasMVP.API/*.csproj EmbalaCaixasMVP.API/
@@ -13,6 +14,7 @@ RUN dotnet restore ${PROJETO}/${PROJETO}.csproj
 COPY Sql/ Sql/
 COPY EmbalaCaixasMVP.Domain/ EmbalaCaixasMVP.Domain/
 COPY EmbalaCaixasMVP.Arrumacao/ EmbalaCaixasMVP.Arrumacao/
+COPY EmbalaCaixasMVP.Roteirizacao/ EmbalaCaixasMVP.Roteirizacao/
 COPY EmbalaCaixasMVP.Application/ EmbalaCaixasMVP.Application/
 COPY EmbalaCaixasMVP.Infrastructure/ EmbalaCaixasMVP.Infrastructure/
 COPY EmbalaCaixasMVP.API/ EmbalaCaixasMVP.API/

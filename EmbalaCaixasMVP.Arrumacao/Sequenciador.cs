@@ -5,10 +5,11 @@ internal readonly record struct Passo(Colocado Colocado, int Parede, int Nivel);
 /// <summary>Ordem em que uma pessoa consegue carregar: o fundo antes da porta e o de baixo antes do de cima.</summary>
 internal static class Sequenciador
 {
-    public static List<Passo> Ordenar(IReadOnlyList<Colocado> itens)
+    /// <param name="entregas">Parada em que cada tipo desce. Cada parede leva fardos de uma parada só.</param>
+    public static List<Passo> Ordenar(IReadOnlyList<Colocado> itens, IReadOnlyList<int> entregas)
     {
         var n = itens.Count;
-        var parede = Paredes(itens);
+        var parede = Paredes(itens, entregas);
         var depois = new List<int>[n];
         var espera = new int[n];
         var nivel = new int[n];
@@ -54,13 +55,14 @@ internal static class Sequenciador
     }
 
     /// <summary>Fatias naturais da carga: cada uma vai até onde alcança o fardo mais comprido que começa nela.</summary>
-    private static int[] Paredes(IReadOnlyList<Colocado> itens)
+    private static int[] Paredes(IReadOnlyList<Colocado> itens, IReadOnlyList<int> entregas)
     {
         var parede = new int[itens.Count];
-        int numero = 0, limite = -1;
-        foreach (var grupo in Enumerable.Range(0, itens.Count).GroupBy(i => itens[i].X).OrderBy(g => g.Key))
+        int numero = 0, limite = -1, entrega = -1;
+        foreach (var grupo in Enumerable.Range(0, itens.Count).GroupBy(i => (Entrega: entregas[itens[i].Tipo], itens[i].X)).OrderByDescending(g => g.Key.Entrega).ThenBy(g => g.Key.X))
         {
-            if (grupo.Key >= limite) { numero++; limite = grupo.Max(i => itens[i].FimX); }
+            if (grupo.Key.Entrega != entrega) (entrega, limite) = (grupo.Key.Entrega, -1);
+            if (grupo.Key.X >= limite) { numero++; limite = grupo.Max(i => itens[i].FimX); }
             foreach (var i in grupo) parede[i] = numero;
         }
         return parede;

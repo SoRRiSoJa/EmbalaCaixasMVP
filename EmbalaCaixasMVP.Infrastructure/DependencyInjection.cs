@@ -2,6 +2,9 @@ using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Painel;
+using EmbalaCaixasMVP.Application.Producao;
+using EmbalaCaixasMVP.Application.Viagens;
+using EmbalaCaixasMVP.Infrastructure.Rotas;
 using EmbalaCaixasMVP.Application.Pedidos;
 using EmbalaCaixasMVP.Application.Seguranca;
 using EmbalaCaixasMVP.Infrastructure.Enderecos;
@@ -49,12 +52,15 @@ public static class DependencyInjection
         services.AddScoped<IEstoqueRepository, EstoqueRepository>();
         services.AddScoped<IPedidoRepository, PedidoRepository>();
         services.AddScoped<ICargaRepository, CargaRepository>();
+        services.AddScoped<IFilaRepository, FilaRepository>();
+        services.AddScoped<IViagemRepository, ViagemRepository>();
         services.AddScoped<IPainelRepository, PainelRepository>();
 
         services.AddSingleton<IRelogio, Relogio>();
         services.AddSingleton<ISenhaServico, SenhaServico>();
         services.AddSingleton<ITokenServico, TokenServico>();
         services.AddConsultaCep(configuracao);
+        services.AddRotas(configuracao);
         services.AddTransient<Migrador>();
         services.AddHostedService<ProcessadorOutbox>();
         return services;

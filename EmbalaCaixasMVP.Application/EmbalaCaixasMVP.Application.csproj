@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../EmbalaCaixasMVP.Domain/EmbalaCaixasMVP.Domain.csproj" />
     <ProjectReference Include="../EmbalaCaixasMVP.Arrumacao/EmbalaCaixasMVP.Arrumacao.csproj" />
+    <ProjectReference Include="../EmbalaCaixasMVP.Roteirizacao/EmbalaCaixasMVP.Roteirizacao.csproj" />
     <PackageReference Include="MediatR" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
   </ItemGroup>

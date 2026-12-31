@@ -27,6 +27,9 @@ public sealed record CargaFardoDto
     public int Sequencia { get; init; }
     public long CaixaId { get; init; }
     public string Lote { get; init; } = "";
+    public long PedidoId { get; init; }
+    /// <summary>Em que parada da viagem o fardo desce.</summary>
+    public int Parada { get; init; } = 1;
     public int Parede { get; init; }
     public int Nivel { get; init; }
     public int? Palete { get; init; }
@@ -72,18 +75,40 @@ public sealed record CargaVeiculoDto
     public int Paredes { get; init; }
     public decimal CentroX { get; init; }
     public decimal CentroZ { get; init; }
+    /// <summary>Espaço livre junto da cabine, para aliviar o eixo dianteiro. Precisa ser travado.</summary>
+    public int RecuoFrontal { get; init; }
+    /// <summary>Nulo quando o veículo não tem os eixos cadastrados.</summary>
+    public EixosDto? Eixos { get; init; }
     public IReadOnlyList<CargaPaleteDto> Paletes { get; init; } = [];
     public IReadOnlyList<CargaFardoDto> Fardos { get; init; } = [];
 }
 
+/// <summary>Limites do veículo e peso em cada eixo, em kg, na saída (trecho 0) e depois de cada parada.</summary>
+public sealed record EixosDto(int LimiteDianteiroKg, int LimiteTraseiroKg, IReadOnlyList<PesoNosEixos> Trechos);
+
+/// <summary>Um cliente atendido pela carga. Pode receber mais de um pedido.</summary>
+public sealed record CargaParadaDto
+{
+    public int Parada { get; init; }
+    public string Cliente { get; init; } = "";
+    public string? Destino { get; init; }
+    public long[] Pedidos { get; init; } = [];
+    public DateOnly? EntregarAte { get; init; }
+    public int Fardos { get; init; }
+}
+
+/// <summary>Carga de um pedido sozinho ou de uma viagem: um dos dois está preenchido.</summary>
 public sealed record CargaDto
 {
     public long Id { get; init; }
-    public long PedidoId { get; init; }
-    public string Cliente { get; init; } = "";
-    public string? Destino { get; init; }
-    public StatusPedido StatusPedido { get; init; }
-    public DateOnly? EntregarAte { get; init; }
+    public long? PedidoId { get; init; }
+    public long? ViagemId { get; init; }
+    public bool Cancelado { get; init; }
+    /// <summary>Na ordem de entrega.</summary>
+    public IReadOnlyList<CargaParadaDto> Paradas { get; init; } = [];
+    /// <summary>Menor custo que os limites de volume, peso e medida não descartam. Nulo quando não se aplica.</summary>
+    public decimal? CustoMinimo { get; init; }
+    public bool Comprovado => FardosFora == 0 && CustoMinimo == Custo;
     public ModoCarga Modo { get; init; }
     public decimal? DistanciaKm { get; init; }
     public decimal Custo { get; init; }
@@ -97,16 +122,22 @@ public sealed record CargaDto
     public IReadOnlyList<CargaVeiculoDto> Veiculos { get; init; } = [];
 }
 
-/// <summary>Lote de onde sai cada fardo de um veículo, na ordem de carregamento.</summary>
-public sealed record NovaCarga(long PedidoId, ModoCarga Modo, decimal? DistanciaKm, int AlturaBasePalete, Plano Plano,
-    IReadOnlyList<SobraDto> Sobras, IReadOnlyList<CombinacaoDto> Combinacoes, IReadOnlyList<IReadOnlyList<long>> LotesPorVeiculo);
+/// <summary>De que caixa e pedido é cada tipo de fardo do plano, e em que parada desce.</summary>
+public readonly record struct OrigemFardo(long CaixaId, long PedidoId, int Parada);
+
+/// <param name="Origens">Pelo id do fardo no plano.</param>
+/// <param name="LotesPorVeiculo">Lote de onde sai cada fardo de um veículo, na ordem de carregamento.</param>
+public sealed record NovaCarga(long? PedidoId, long? ViagemId, ModoCarga Modo, decimal? DistanciaKm, int AlturaBasePalete, Plano Plano,
+    IReadOnlyList<SobraDto> Sobras, IReadOnlyList<CombinacaoDto> Combinacoes, IReadOnlyDictionary<long, OrigemFardo> Origens, IReadOnlyList<IReadOnlyList<long>> LotesPorVeiculo);
 
 public interface ICargaRepository
 {
     Task<IReadOnlyList<CaixaDto>> CaixasDoPedidoAsync(long pedidoId, CancellationToken ct);
     /// <summary>Troca a carga do pedido pela nova.</summary>
     Task<long> SubstituirAsync(NovaCarga carga, CancellationToken ct);
+    Task RemoverDosPedidosAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct);
     Task<CargaDto?> ObterDoPedidoAsync(long pedidoId, CancellationToken ct);
+    Task<CargaDto?> ObterDaViagemAsync(long viagemId, CancellationToken ct);
 }
 
 /// <summary>Calcula agora. Sem veículos escolhidos, considera os disponíveis que nenhum outro pedido confirmado está usando.</summary>
@@ -118,6 +149,22 @@ public sealed class CalcularCargaValidator : AbstractValidator<CalcularCarga>
     public CalcularCargaValidator() => RuleFor(c => c.Modo).IsInEnum().WithName("Modo");
 }
 
+/// <summary>Do cadastro para os tipos do módulo de arrumação.</summary>
+internal static class Conversoes
+{
+    public static Veiculo Veiculo(VeiculoDto v, decimal custo) => new(v.Id, $"{v.Descricao} ({v.Placa})", new(v.Comprimento, v.Largura, v.Altura), v.CapacidadeKg, custo, v.PortaLargura ?? 0, v.PortaAltura ?? 0,
+        v is { EixoDianteiro: { } d, EixoTraseiro: { } t, TaraDianteiraKg: { } td, TaraTraseiraKg: { } tt, LimiteDianteiroKg: { } ld, LimiteTraseiroKg: { } lt } ? new(d, t, td, tt, ld, lt) : null);
+
+    public static Fardo Fardo(long id, CaixaDto c, int quantidade, int entrega = 1) =>
+        new(id, c.Codigo, new(c.FardoComprimento, c.FardoLargura, c.FardoAltura), c.FardoPeso, quantidade, c.EmpilhamentoMaximo, c.PodeTombar, entrega);
+
+    public static Opcoes Opcoes(ParametrosDto p, ModoCarga modo, int nucleos) => new()
+    {
+        Modo = modo, ApoioMinimo = p.ApoioMinimoPct / 100d, LimiteNucleos = nucleos,
+        Palete = new(p.PaleteComprimento, p.PaleteLargura, p.PaleteAlturaBase, (int)(p.PaletePesoKg * 1000), p.PaleteAlturaMaxima, p.PaleteCargaKg)
+    };
+}
+
 public sealed class CargaServico(IPedidoRepository pedidos, ICargaRepository cargas, IVeiculoRepository veiculos, IClienteRepository clientes, IParametrosRepository parametros,
     IOptions<ArrumacaoOpcoes> arrumacao, ILogger<CargaServico> log)
 {
@@ -125,26 +172,21 @@ public sealed class CargaServico(IPedidoRepository pedidos, ICargaRepository car
     {
         if (await pedidos.TravarAsync(c.PedidoId, ct) is not { } pedido) return Erro.NaoEncontrado("Pedido");
         if (pedido.PodePlanejar() is { Sucesso: false } recusa) return recusa.Erro!;
+        if (await pedidos.ViagemAsync(c.PedidoId, ct) is { } viagem) return PedidosHandler.NaViagem(viagem);
 
         var disponiveis = (await veiculos.ListarAsync(false, ct)).Where(v => v.Situacao == SituacaoVeiculo.DISPONIVEL).ToList();
         var frota = c.VeiculoIds is { Count: > 0 } ids
             ? disponiveis.Where(v => ids.Contains(v.Id)).ToList()
-            : disponiveis.Where(v => v.PedidoId is null || v.PedidoId == c.PedidoId).ToList();
+            : disponiveis.Where(v => v.ViagemId is null && (v.PedidoId is null || v.PedidoId == c.PedidoId)).ToList();
         if (frota.Count == 0) return Erro.Regra("sem_veiculos", "Não há veículo disponível para esta carga. Libere ou cadastre um veículo e calcule de novo.");
 
         var p = await parametros.ObterAsync(ct);
         var distancia = (await clientes.ObterAsync(pedido.ClienteId, ct))?.DistanciaKm;
         var caixas = (await cargas.CaixasDoPedidoAsync(c.PedidoId, ct)).ToDictionary(x => x.Id);
         var itens = await pedidos.ItensAsync(c.PedidoId, ct);
-        var fardos = itens.Select(i => (Item: i, Caixa: caixas[i.CaixaId])).Select(x => new Fardo(x.Caixa.Id, x.Caixa.Codigo,
-            new(x.Caixa.FardoComprimento, x.Caixa.FardoLargura, x.Caixa.FardoAltura), x.Caixa.FardoPeso, x.Item.Fardos, x.Caixa.EmpilhamentoMaximo, x.Caixa.PodeTombar)).ToList();
-        var opcoes = new Opcoes
-        {
-            Modo = c.Modo, ApoioMinimo = p.ApoioMinimoPct / 100d, LimiteNucleos = arrumacao.Value.LimiteNucleos,
-            Palete = new(p.PaleteComprimento, p.PaleteLargura, p.PaleteAlturaBase, (int)(p.PaletePesoKg * 1000), p.PaleteAlturaMaxima, p.PaleteCargaKg)
-        };
-        var plano = Planejador.Planejar([.. frota.Select(v => new Veiculo(v.Id, $"{v.Descricao} ({v.Placa})", new(v.Comprimento, v.Largura, v.Altura), v.CapacidadeKg,
-            Frete.Custo(v.CustoSaida, v.CustoKm, distancia), v.PortaLargura ?? 0, v.PortaAltura ?? 0))], fardos, opcoes, ct);
+        var fardos = itens.Select(i => (Item: i, Caixa: caixas[i.CaixaId])).Select(x => Conversoes.Fardo(x.Caixa.Id, x.Caixa, x.Item.Fardos)).ToList();
+        var opcoes = Conversoes.Opcoes(p, c.Modo, arrumacao.Value.LimiteNucleos) with { TempoInsistencia = arrumacao.Value.Insistencia };
+        var plano = Planejador.Planejar([.. frota.Select(v => Conversoes.Veiculo(v, Frete.Custo(v.CustoSaida, v.CustoKm, distancia, v.CustoHora, p.VelocidadeMedia)))], fardos, opcoes, ct);
 
         // Um plano errado no papel vira acidente no pátio: nada é gravado sem passar pela conferência.
         var problemas = Verificador.Conferir(plano, fardos, opcoes);
@@ -155,10 +197,10 @@ public sealed class CargaServico(IPedidoRepository pedidos, ICargaRepository car
         }
 
         var nomes = frota.ToDictionary(v => v.Id, v => $"{v.Descricao} ({v.Placa})");
-        var nova = new NovaCarga(c.PedidoId, c.Modo, distancia, p.PaleteAlturaBase, plano,
+        var nova = new NovaCarga(c.PedidoId, null, c.Modo, distancia, p.PaleteAlturaBase, plano,
             [.. plano.Sobras.Select(s => new SobraDto(caixas[s.FardoId].Codigo, s.Quantidade, s.Motivo))],
             [.. plano.Combinacoes.Select(x => new CombinacaoDto([.. x.VeiculoIds.Select(id => nomes[id])], x.Custo, x.FardosDeFora, x.Escolhida))],
-            DistribuirLotes(plano, await pedidos.SeparacoesAsync(c.PedidoId, ct)));
+            fardos.ToDictionary(f => f.Id, f => new OrigemFardo(f.Id, c.PedidoId, 1)), DistribuirLotes(plano, await pedidos.SeparacoesAsync(c.PedidoId, ct)));
         var carga = await cargas.SubstituirAsync(nova, ct);
         await pedidos.AvisarCargaAsync(c.PedidoId, null, ct);
         log.LogInformation("Carga {Carga} do pedido {Pedido}: {Veiculos} veículos, {Fora} fardos de fora, {Duracao} ms",
@@ -184,7 +226,7 @@ public sealed class CargasHandler(CargaServico servico, ICargaRepository cargas,
     public async Task Handle(PedidoConfirmado e, CancellationToken ct)
     {
         // Quem calculou à mão antes da mensagem chegar já fez a escolha: não é desfeita.
-        if (await pedidos.FardosForaAsync(e.PedidoId, ct) is not null) return;
+        if (await pedidos.FardosForaAsync(e.PedidoId, ct) is not null || await pedidos.ViagemAsync(e.PedidoId, ct) is not null) return;
         var resultado = await servico.CalcularAsync(new(e.PedidoId, ModoCarga.SOLTA), ct);
         if (resultado.Sucesso) return;
         // Repetir não resolve uma recusa de negócio: fica o aviso no pedido, para alguém decidir.

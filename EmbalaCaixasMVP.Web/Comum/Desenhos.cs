@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using EmbalaCaixasMVP.Application.Cargas;
+using EmbalaCaixasMVP.Application.Viagens;
 using Microsoft.AspNetCore.Html;
 
 namespace EmbalaCaixasMVP.Web.Comum;
@@ -13,44 +14,61 @@ public static class Desenhos
     private static string N(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
 
     /// <summary>Vista do lado esquerdo do veículo, com a cabine à esquerda.</summary>
-    public static IHtmlContent Lateral(CargaVeiculoDto v, Func<long, string> cor, bool numerar = false)
+    public static IHtmlContent Lateral(CargaVeiculoDto v, Func<CargaFardoDto, string> cor, bool numerar = false)
     {
-        int c = v.Comprimento, a = v.Altura, cabine = Math.Min(1700, c / 3), roda = 420, topo = numerar ? 420 : 60;
+        int c = v.Comprimento, a = v.Altura, cabine = Math.Min(1700, c / 3), roda = 420;
+        var marcas = numerar ? Marcas(v) : [];
+        var topo = numerar ? 120 + 340 * marcas.Max(m => m.Linha + 1) : 60;
         var s = new StringBuilder($"<svg class='lateral-svg' viewBox='{-cabine - 80} {-topo} {c + cabine + 160} {a + topo + roda * 2 + 80}' role='img' aria-label='{WebUtility(v.Descricao)} visto de lado, com {v.Fardos.Count} fardos em {v.Paredes} paredes'>");
         s.Append($"<path d='M{-cabine} {a + 250}V{a - 900}l{cabine / 3} -750H-60V{a + 250}z' fill='#dfe5e1' stroke='{Contorno}' stroke-width='16'/><path d='M{-cabine + 150} {a - 850}l{cabine / 4} -560H{-cabine / 3}v560z' fill='#fff' stroke='{Contorno}' stroke-width='10'/>");
         s.Append($"<rect x='0' y='0' width='{c}' height='{a}' fill='#fff' stroke='{Contorno}' stroke-width='22'/><rect x='{-60}' y='{a}' width='{c + 60}' height='110' fill='{Contorno}'/>");
         foreach (var p in v.Paletes.OrderByDescending(p => p.Z).DistinctBy(p => p.X)) s.Append($"<rect x='{p.X}' y='{a - p.AlturaBase}' width='{p.TamanhoX}' height='{p.AlturaBase}' fill='{Madeira}'/>");
         // De longe para perto. Quem fica exatamente atrás de outro não precisa ser desenhado.
-        foreach (var f in v.Fardos.OrderBy(f => f.Z).DistinctBy(f => (f.X, f.Y, f.TamanhoX, f.TamanhoY)).Reverse()) s.Append(Retangulo(f.X, a - f.Y - f.TamanhoY, f.TamanhoX, f.TamanhoY, cor(f.CaixaId)));
+        foreach (var f in v.Fardos.OrderBy(f => f.Z).DistinctBy(f => (f.X, f.Y, f.TamanhoX, f.TamanhoY)).Reverse()) s.Append(Retangulo(f.X, a - f.Y - f.TamanhoY, f.TamanhoX, f.TamanhoY, cor(f)));
         foreach (var x in (int[])[-cabine / 2, c - Math.Min(900, c / 4), c - Math.Min(900, c / 4) - 900 * (c > 6000 ? 1 : 0)]) s.Append($"<circle cx='{x}' cy='{a + roda}' r='{roda - 40}' fill='#2b3531'/><circle cx='{x}' cy='{a + roda}' r='150' fill='#cfd6d2'/>");
-        if (numerar)
-            foreach (var g in v.Fardos.GroupBy(f => f.Parede))
-            {
-                int x0 = g.Min(f => f.X), x1 = g.Max(f => f.X + f.TamanhoX);
-                s.Append($"<path d='M{x0 + 25} -70v-60H{x1 - 25}v60' fill='none' stroke='{Contorno}' stroke-width='14'/><text x='{(x0 + x1) / 2}' y='-175' text-anchor='middle' font-size='230' font-weight='650' fill='{Contorno}'>{g.Key}</text>");
-            }
+        foreach (var (parede, x0, x1, linha) in marcas)
+        {
+            var y = -340 * linha;
+            s.Append($"<path d='M{x0 + 25} {y - 70}v-60H{x1 - 25}v60' fill='none' stroke='{Contorno}' stroke-width='14'/><text x='{(x0 + x1) / 2}' y='{y - 175}' text-anchor='middle' font-size='230' font-weight='650' fill='{Contorno}'>{parede}</text>");
+        }
         return new HtmlString(s.Append("</svg>").ToString());
     }
 
+    /// <summary>Onde escrever o número de cada parede. Parede estreita, ou que avança sobre a vizinha, sobe uma linha para não cobrir o número do lado.</summary>
+    private static List<(int Parede, int X0, int X1, int Linha)> Marcas(CargaVeiculoDto v)
+    {
+        var ocupado = new List<int>();
+        var marcas = new List<(int, int, int, int)>();
+        foreach (var (parede, x0, x1) in v.Fardos.GroupBy(f => f.Parede).Select(g => (g.Key, X0: g.Min(f => f.X), X1: g.Max(f => f.X + f.TamanhoX))).OrderBy(g => g.X0).ThenBy(g => g.Key))
+        {
+            var meia = parede.ToString(CultureInfo.InvariantCulture).Length * 75 + 20;
+            int inicio = Math.Min(x0, (x0 + x1) / 2 - meia), fim = Math.Max(x1, (x0 + x1) / 2 + meia), linha = ocupado.FindIndex(o => o <= inicio);
+            if (linha < 0) { linha = ocupado.Count; ocupado.Add(fim); }
+            else ocupado[linha] = fim;
+            marcas.Add((parede, x0, x1, linha));
+        }
+        return marcas;
+    }
+
     /// <summary>Uma parede como quem carrega a vê: da porta, olhando para a frente do veículo. O número é o passo.</summary>
-    public static IHtmlContent Parede(CargaVeiculoDto v, int parede, Func<long, string> cor) =>
+    public static IHtmlContent Parede(CargaVeiculoDto v, int parede, Func<CargaFardoDto, string> cor) =>
         Frente([.. v.Fardos.Where(f => f.Parede == parede)], 0, v.Largura, v.Altura, $"Parede {parede} vista da porta", "Esquerda", "Direita", cor);
 
     /// <summary>Um palete, visto do mesmo lado: o que fica virado para a porta.</summary>
-    public static IHtmlContent Palete(CargaVeiculoDto v, CargaPaleteDto p, Func<long, string> cor)
+    public static IHtmlContent Palete(CargaVeiculoDto v, CargaPaleteDto p, Func<CargaFardoDto, string> cor)
     {
         var fardos = v.Fardos.Where(f => f.Palete == p.Numero).ToList();
         return Frente(fardos, p.Z, p.TamanhoZ, fardos.Max(f => f.Y + f.TamanhoY) + 60, $"Palete {p.Numero} visto do lado da porta", "Esquerda", "Direita", cor, p.AlturaBase);
     }
 
-    private static HtmlString Frente(List<CargaFardoDto> fardos, int z0, int l, int a, string titulo, string esquerda, string direita, Func<long, string> cor, int madeira = 0)
+    private static HtmlString Frente(List<CargaFardoDto> fardos, int z0, int l, int a, string titulo, string esquerda, string direita, Func<CargaFardoDto, string> cor, int madeira = 0)
     {
         var s = new StringBuilder($"<svg class='parede-svg' viewBox='-40 -40 {l + 80} {a + 230}' role='img' aria-label='{titulo}'>");
         if (madeira == 0) s.Append($"<rect x='0' y='0' width='{l}' height='{a}' fill='#fff' stroke='{Contorno}' stroke-width='16'/>");
         else s.Append($"<rect x='0' y='{a - madeira}' width='{l}' height='{madeira}' fill='{Madeira}'/>");
         foreach (var f in fardos.OrderBy(f => f.X))
         {
-            s.Append(Retangulo(f.Z - z0, a - f.Y - f.TamanhoY, f.TamanhoZ, f.TamanhoY, cor(f.CaixaId)));
+            s.Append(Retangulo(f.Z - z0, a - f.Y - f.TamanhoY, f.TamanhoZ, f.TamanhoY, cor(f)));
             // Número só no que aparece: metade de um número confunde mais do que ajuda.
             double cy = f.Y + f.TamanhoY / 2d, cz = f.Z + f.TamanhoZ / 2d;
             var texto = f.Sequencia.ToString(CultureInfo.InvariantCulture);
@@ -74,7 +92,7 @@ public static class Desenhos
     }
 
     /// <summary>A carga em perspectiva, vista da porta, do alto e pela direita.</summary>
-    public static IHtmlContent Perspectiva(CargaVeiculoDto v, Func<long, string> cor)
+    public static IHtmlContent Perspectiva(CargaVeiculoDto v, Func<CargaFardoDto, string> cor)
     {
         const double Cos = 0.866, Sen = 0.5;
         int c = v.Comprimento, l = v.Largura, a = v.Altura;
@@ -84,7 +102,7 @@ public static class Desenhos
         var s = new StringBuilder($"<svg class='perspectiva-svg' viewBox='{N(-c * Cos - 60)} {-a - 60} {N((c + l) * Cos + 120)} {N((c + l) * Sen + a + 120)}' role='img' aria-label='Carga em perspectiva, vista da porta' stroke='{Contorno}' stroke-width='9' stroke-linejoin='round'>");
         s.Append(Face($"{P(0, 0, 0)} {P(c, 0, 0)} {P(c, 0, l)} {P(0, 0, l)}", "#e6eae7")).Append(Face($"{P(0, 0, 0)} {P(0, a, 0)} {P(0, a, l)} {P(0, 0, l)}", "#f4f6f5")).Append(Face($"{P(0, 0, 0)} {P(c, 0, 0)} {P(c, a, 0)} {P(0, a, 0)}", "#f9faf9"));
 
-        var blocos = v.Fardos.Select(f => new Bloco(f.X, f.Y, f.Z, f.X + f.TamanhoX, f.Y + f.TamanhoY, f.Z + f.TamanhoZ, cor(f.CaixaId)))
+        var blocos = v.Fardos.Select(f => new Bloco(f.X, f.Y, f.Z, f.X + f.TamanhoX, f.Y + f.TamanhoY, f.Z + f.TamanhoZ, cor(f)))
             .Concat(v.Paletes.Select(p => new Bloco(p.X, 0, p.Z, p.X + p.TamanhoX, p.AlturaBase, p.Z + p.TamanhoZ, Madeira))).ToList();
         foreach (var b in DeTrasParaFrente(blocos))
         {
@@ -123,6 +141,27 @@ public static class Desenhos
     private static bool Encobre(Bloco frente, Bloco tras) =>
         (frente.X0 >= tras.X1 || frente.Y0 >= tras.Y1 || frente.Z0 >= tras.Z1) && !(tras.X0 >= frente.X1 || tras.Y0 >= frente.Y1 || tras.Z0 >= frente.Z1);
 
+    /// <summary>Esquema da rota: a posição dos clientes em volta da fábrica, sem ruas. Não usa mapa de terceiros.</summary>
+    public static IHtmlContent Rota(ViagemDto v, Func<int, string> cor)
+    {
+        var paradas = v.Entregas.DistinctBy(e => e.Parada).ToList();
+        var fator = Math.Cos((double)v.FabricaLatitude * Math.PI / 180);
+        var pontos = paradas.Select(e => (X: (double)e.Longitude * fator, Y: -(double)e.Latitude)).Prepend((X: (double)v.FabricaLongitude * fator, Y: -(double)v.FabricaLatitude)).ToList();
+        double x0 = pontos.Min(p => p.X), y0 = pontos.Min(p => p.Y), largo = pontos.Max(p => p.X) - x0, alto = pontos.Max(p => p.Y) - y0;
+        var escala = Math.Min(largo > 0 ? 820 / largo : double.MaxValue, alto > 0 ? 380 / alto : double.MaxValue);
+        if (escala == double.MaxValue) escala = 1;
+        var tela = pontos.Select(p => (X: 90 + (820 - largo * escala) / 2 + (p.X - x0) * escala, Y: 60 + (380 - alto * escala) / 2 + (p.Y - y0) * escala)).ToList();
+        // Clientes na mesma cidade caem no mesmo ponto: afasta os números para todos aparecerem.
+        for (var i = 1; i < tela.Count; i++)
+            for (var volta = 0; volta < 12 && tela.Take(i).Any(o => Math.Abs(o.X - tela[i].X) < 44 && Math.Abs(o.Y - tela[i].Y) < 44); volta++) tela[i] = (tela[i].X + 46, tela[i].Y);
+        var s = new StringBuilder($"<svg class='rota-svg' viewBox='0 0 1000 500' role='img' aria-label='Esquema da rota: fábrica, {WebUtility(string.Join(", ", paradas.Select(p => p.Cliente)))} e volta à fábrica'>");
+        s.Append($"<path d='M{string.Join('L', tela.Select(p => $"{N(p.X)} {N(p.Y)}"))}' fill='none' stroke='{Contorno}' stroke-width='5' stroke-linejoin='round'/><path d='M{N(tela[^1].X)} {N(tela[^1].Y)}L{N(tela[0].X)} {N(tela[0].Y)}' fill='none' stroke='{Contorno}' stroke-width='3' stroke-dasharray='12 10'/>");
+        s.Append($"<rect x='{N(tela[0].X - 22)}' y='{N(tela[0].Y - 22)}' width='44' height='44' rx='5' fill='#17463a'/><text x='{N(tela[0].X)}' y='{N(tela[0].Y + 10)}' text-anchor='middle' font-size='28' font-weight='650' fill='#fff'>F</text>");
+        for (var i = 0; i < paradas.Count; i++)
+            s.Append($"<circle cx='{N(tela[i + 1].X)}' cy='{N(tela[i + 1].Y)}' r='24' fill='{cor(paradas[i].Parada)}' stroke='{Contorno}' stroke-width='3'/><text x='{N(tela[i + 1].X)}' y='{N(tela[i + 1].Y + 10)}' text-anchor='middle' font-size='28' font-weight='650' fill='{Contorno}'>{paradas[i].Parada}</text>");
+        return new HtmlString(s.Append("</svg>").ToString());
+    }
+
     private static string Retangulo(int x, int y, int largura, int altura, string cor) => $"<rect x='{x}' y='{y}' width='{largura}' height='{altura}' fill='{cor}' stroke='{Contorno}' stroke-width='9'/>";
 
     private static string Escurecer(string cor, double fator) => "#" + string.Concat(Enumerable.Range(0, 3).Select(i => ((int)(Convert.ToInt32(cor.Substring(1 + i * 2, 2), 16) * fator)).ToString("x2", CultureInfo.InvariantCulture)));
@@ -152,7 +191,8 @@ public sealed record LinhaCarga(int De, int Ate, long CaixaId, string Lote, int?
     public static IEnumerable<string> Equilibrio(CargaVeiculoDto v)
     {
         if (v.CentroZ is < 0.45m or > 0.55m) yield return $"O peso está mais para a {(v.CentroZ < 0.5m ? "esquerda" : "direita")}.";
-        if (v.CentroX > 0.6m) yield return "O peso está mais perto da porta que da cabine.";
+        if (v.Eixos is null && v.CentroX > 0.6m) yield return "O peso está mais perto da porta que da cabine.";
+        if (v.RecuoFrontal > 0) yield return $"Deixe {v.RecuoFrontal.Metros()} m livres junto da cabine, para não passar do limite do eixo dianteiro. Trave a carga com barra ou calço.";
         if (v.ComprimentoUsado < v.Comprimento * 0.95m) yield return $"Sobram {(v.Comprimento - v.ComprimentoUsado).Metros()} m até a porta. Trave a carga com cinta ou barra.";
     }
 }

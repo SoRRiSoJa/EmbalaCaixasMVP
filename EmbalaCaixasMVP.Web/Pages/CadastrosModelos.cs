@@ -93,6 +93,10 @@ public sealed class CaixaForm
 {
     public string Codigo { get; set; } = "";
     public string Descricao { get; set; } = "";
+    public ModeloCaixa Modelo { get; set; }
+    public CorCapa Cor { get; set; }
+    public bool Resina { get; set; }
+    public decimal? Preco { get; set; }
     public TipoOnda Onda { get; set; } = TipoOnda.B;
     public decimal Comprimento { get; set; }
     public decimal Largura { get; set; }
@@ -111,14 +115,14 @@ public sealed class CaixaForm
     {
         Codigo = c.Codigo, Descricao = c.Descricao, Onda = c.Onda, Comprimento = c.Comprimento / 10m, Largura = c.Largura / 10m, Altura = c.Altura / 10m, Gramatura = c.Gramatura, CaixasPorFardo = c.CaixasPorFardo,
         FardoComprimento = c.FardoComprimento / 10m, FardoLargura = c.FardoLargura / 10m, FardoAltura = c.FardoAltura / 10m, FardoPeso = c.FardoPeso / 1000m,
-        EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo
+        EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo, Modelo = c.Modelo, Cor = c.Cor, Resina = c.Resina, Preco = c.Preco
     };
 
     public CaixaDto Dto() => new()
     {
         Codigo = Codigo ?? "", Descricao = Descricao ?? "", Onda = Onda, Comprimento = Medida.Mm(Comprimento), Largura = Medida.Mm(Largura), Altura = Medida.Mm(Altura), Gramatura = Gramatura, CaixasPorFardo = CaixasPorFardo,
         FardoComprimento = Medida.Mm(FardoComprimento), FardoLargura = Medida.Mm(FardoLargura), FardoAltura = Medida.Mm(FardoAltura), FardoPeso = Medida.Gramas(FardoPeso),
-        EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo
+        EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo, Modelo = Modelo, Cor = Cor, Resina = Resina, Preco = Preco
     };
 }
 
@@ -141,7 +145,7 @@ public sealed class CaixaEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         Id = id;
         if (!ModelState.IsValid) return Page();
         if (!Aceitar(await Tentar(id is { } n ? Api.AlterarCaixaAsync(n, Caixa.Dto(), ct) : Api.CriarCaixaAsync(Caixa.Dto(), ct)))) return Page();
-        Avisar("Caixa salva.");
+        Avisar("Produto salvo.");
         return Redirect("/Caixas");
     }
 }
@@ -168,20 +172,30 @@ public sealed class VeiculoForm
     public int CapacidadeKg { get; set; }
     public decimal CustoSaida { get; set; }
     public decimal CustoKm { get; set; }
+    public decimal CustoHora { get; set; }
+    /// <summary>Da parede da frente do baú até o eixo. Antes dela, é negativo.</summary>
+    public decimal? EixoDianteiro { get; set; }
+    public decimal? EixoTraseiro { get; set; }
+    public int? TaraDianteira { get; set; }
+    public int? TaraTraseira { get; set; }
+    public int? LimiteDianteiro { get; set; }
+    public int? LimiteTraseiro { get; set; }
     public SituacaoVeiculo Situacao { get; set; }
     public bool Ativo { get; set; } = true;
 
     public static VeiculoForm De(VeiculoDto v) => new()
     {
         Placa = Formatos.Placa(v.Placa), Descricao = v.Descricao, Tipo = v.Tipo, Comprimento = v.Comprimento / 1000m, Largura = v.Largura / 1000m, Altura = v.Altura / 1000m,
-        PortaLargura = v.PortaLargura / 1000m, PortaAltura = v.PortaAltura / 1000m, CapacidadeKg = v.CapacidadeKg, CustoSaida = v.CustoSaida, CustoKm = v.CustoKm, Situacao = v.Situacao, Ativo = v.Ativo
+        PortaLargura = v.PortaLargura / 1000m, PortaAltura = v.PortaAltura / 1000m, CapacidadeKg = v.CapacidadeKg, CustoSaida = v.CustoSaida, CustoKm = v.CustoKm, Situacao = v.Situacao, Ativo = v.Ativo, CustoHora = v.CustoHora,
+        EixoDianteiro = v.EixoDianteiro / 1000m, EixoTraseiro = v.EixoTraseiro / 1000m, TaraDianteira = v.TaraDianteiraKg, TaraTraseira = v.TaraTraseiraKg, LimiteDianteiro = v.LimiteDianteiroKg, LimiteTraseiro = v.LimiteTraseiroKg
     };
 
     public VeiculoDto Dto() => new()
     {
         Placa = Placa ?? "", Descricao = Descricao ?? "", Tipo = Tipo, Comprimento = Medida.MmDeMetros(Comprimento), Largura = Medida.MmDeMetros(Largura), Altura = Medida.MmDeMetros(Altura),
         PortaLargura = PortaLargura is > 0 ? Medida.MmDeMetros(PortaLargura.Value) : null, PortaAltura = PortaAltura is > 0 ? Medida.MmDeMetros(PortaAltura.Value) : null,
-        CapacidadeKg = CapacidadeKg, CustoSaida = CustoSaida, CustoKm = CustoKm, Situacao = Situacao, Ativo = Ativo
+        CapacidadeKg = CapacidadeKg, CustoSaida = CustoSaida, CustoKm = CustoKm, Situacao = Situacao, Ativo = Ativo, CustoHora = CustoHora,
+        EixoDianteiro = Medida.MmComSinal(EixoDianteiro), EixoTraseiro = Medida.MmComSinal(EixoTraseiro), TaraDianteiraKg = TaraDianteira, TaraTraseiraKg = TaraTraseira, LimiteDianteiroKg = LimiteDianteiro, LimiteTraseiroKg = LimiteTraseiro
     };
 }
 
@@ -295,6 +309,15 @@ public sealed class AjustesForm
     public decimal PaleteAlturaMaxima { get; set; }
     public decimal PaletePeso { get; set; }
     public int PaleteCarga { get; set; }
+    public decimal? PrecoE { get; set; }
+    public decimal? PrecoB { get; set; }
+    public decimal? PrecoC { get; set; }
+    public decimal? PrecoBC { get; set; }
+    public decimal Ipi { get; set; }
+    public int VelocidadeMedia { get; set; }
+    public int MinutosParada { get; set; }
+    public int MinutosCemFardos { get; set; }
+    public decimal JornadaHoras { get; set; }
 }
 
 public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
@@ -306,11 +329,14 @@ public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     {
         var p = await Api.ParametrosAsync(ct);
         Localizada = p.Latitude is not null;
+        decimal? Preco(TipoOnda onda) => p.Precos.FirstOrDefault(x => x.Onda == onda)?.PrecoM2;
         Fabrica = new()
         {
             Empresa = p.Empresa, Cep = Formatos.Cep(p.Cep), Logradouro = p.Logradouro, Numero = p.Numero, Bairro = p.Bairro, Cidade = p.Cidade, Uf = p.Uf, ApoioMinimo = p.ApoioMinimoPct,
             PaleteComprimento = p.PaleteComprimento / 10m, PaleteLargura = p.PaleteLargura / 10m, PaleteAlturaBase = p.PaleteAlturaBase / 10m, PaleteAlturaMaxima = p.PaleteAlturaMaxima / 10m,
-            PaletePeso = p.PaletePesoKg, PaleteCarga = p.PaleteCargaKg
+            PaletePeso = p.PaletePesoKg, PaleteCarga = p.PaleteCargaKg,
+            PrecoE = Preco(TipoOnda.E), PrecoB = Preco(TipoOnda.B), PrecoC = Preco(TipoOnda.C), PrecoBC = Preco(TipoOnda.BC), Ipi = p.IpiPct,
+            VelocidadeMedia = p.VelocidadeMedia, MinutosParada = p.MinutosParada, MinutosCemFardos = p.MinutosCemFardos, JornadaHoras = p.JornadaHoras
         };
     }
 
@@ -321,9 +347,11 @@ public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         {
             Empresa = f.Empresa ?? "", Cep = f.Cep, Logradouro = f.Logradouro, Numero = f.Numero, Bairro = f.Bairro, Cidade = f.Cidade, Uf = f.Uf, ApoioMinimoPct = f.ApoioMinimo,
             PaleteComprimento = Medida.Mm(f.PaleteComprimento), PaleteLargura = Medida.Mm(f.PaleteLargura), PaleteAlturaBase = Medida.Mm(f.PaleteAlturaBase), PaleteAlturaMaxima = Medida.Mm(f.PaleteAlturaMaxima),
-            PaletePesoKg = f.PaletePeso, PaleteCargaKg = f.PaleteCarga
+            PaletePesoKg = f.PaletePeso, PaleteCargaKg = f.PaleteCarga,
+            Precos = [new(TipoOnda.E, f.PrecoE), new(TipoOnda.B, f.PrecoB), new(TipoOnda.C, f.PrecoC), new(TipoOnda.BC, f.PrecoBC)], IpiPct = f.Ipi,
+            VelocidadeMedia = f.VelocidadeMedia, MinutosParada = f.MinutosParada, MinutosCemFardos = f.MinutosCemFardos, JornadaHoras = f.JornadaHoras
         }, ct)))) return Page();
-        Avisar("Ajustes salvos. Valem para as próximas cargas calculadas.");
+        Avisar("Ajustes salvos. Valem para os próximos pedidos e cargas.");
         return Redirect("/Ajustes");
     }
 }

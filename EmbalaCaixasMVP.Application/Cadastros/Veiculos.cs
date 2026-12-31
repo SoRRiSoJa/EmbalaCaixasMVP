@@ -16,10 +16,23 @@ public sealed record VeiculoDto
     public int CapacidadeKg { get; init; }
     public decimal CustoSaida { get; init; }
     public decimal CustoKm { get; init; }
+    /// <summary>Motorista e veículo parados ou rodando.</summary>
+    public decimal CustoHora { get; init; }
+    /// <summary>Posição do eixo dianteiro, ou do pino-rei, em mm a partir da parede da frente do baú. Antes dela, é negativa.</summary>
+    public int? EixoDianteiro { get; init; }
+    /// <summary>Centro do eixo ou conjunto traseiro, em mm a partir da parede da frente do baú.</summary>
+    public int? EixoTraseiro { get; init; }
+    public int? TaraDianteiraKg { get; init; }
+    public int? TaraTraseiraKg { get; init; }
+    public int? LimiteDianteiroKg { get; init; }
+    public int? LimiteTraseiroKg { get; init; }
     public SituacaoVeiculo Situacao { get; init; }
     public bool Ativo { get; init; } = true;
     /// <summary>Pedido confirmado que já conta com este veículo.</summary>
     public long? PedidoId { get; init; }
+    /// <summary>Viagem planejada ou em rota deste veículo.</summary>
+    public long? ViagemId { get; init; }
+    public bool TemEixos => EixoTraseiro is not null;
     public decimal VolumeM3 => Math.Round(Comprimento / 1000m * Largura / 1000m * Altura / 1000m, 1);
 }
 
@@ -32,6 +45,7 @@ public interface IVeiculoRepository
     Task<bool> AtualizarAsync(VeiculoDto veiculo, CancellationToken ct);
     /// <summary>Trava os veículos da carga e devolve a situação de cada um.</summary>
     Task<IReadOnlyList<VeiculoDto>> TravarDaCargaAsync(long pedidoId, CancellationToken ct);
+    Task<VeiculoDto?> TravarAsync(long id, CancellationToken ct);
     Task MudarSituacaoAsync(IReadOnlyCollection<long> ids, SituacaoVeiculo situacao, CancellationToken ct);
 }
 
@@ -55,6 +69,18 @@ public sealed class SalvarVeiculoValidator : AbstractValidator<SalvarVeiculo>
         RuleFor(c => c.Veiculo.CapacidadeKg).InclusiveBetween(100, 80000).WithName("Capacidade (kg)");
         RuleFor(c => c.Veiculo.CustoSaida).InclusiveBetween(0, 99999).WithName("Custo de saída");
         RuleFor(c => c.Veiculo.CustoKm).InclusiveBetween(0, 9999).WithName("Custo por km");
+        RuleFor(c => c.Veiculo.CustoHora).InclusiveBetween(0, 9999).WithName("Custo por hora");
+        RuleFor(c => c.Veiculo).Must(v => new[] { v.EixoDianteiro, v.EixoTraseiro, v.TaraDianteiraKg, v.TaraTraseiraKg, v.LimiteDianteiroKg, v.LimiteTraseiroKg }.Count(x => x is not null) is 0 or 6)
+            .WithName("Eixos").WithMessage("Para conferir o peso por eixo, preencha os seis campos dos eixos. Para não conferir, deixe todos vazios.");
+        When(c => c.Veiculo.TemEixos && c.Veiculo.EixoDianteiro is not null, () =>
+        {
+            RuleFor(c => c.Veiculo.EixoDianteiro).InclusiveBetween(-6000, 20000).WithName("Posição do eixo dianteiro (mm)");
+            RuleFor(c => c.Veiculo.EixoTraseiro).InclusiveBetween(-6000, 20000).GreaterThan(c => c.Veiculo.EixoDianteiro).WithMessage("O eixo traseiro fica atrás do dianteiro.");
+            RuleFor(c => c.Veiculo.TaraDianteiraKg).InclusiveBetween(0, 40000).WithName("Tara no eixo dianteiro (kg)");
+            RuleFor(c => c.Veiculo.TaraTraseiraKg).InclusiveBetween(0, 40000).WithName("Tara no eixo traseiro (kg)");
+            RuleFor(c => c.Veiculo.LimiteDianteiroKg).LessThanOrEqualTo(60000).GreaterThan(c => c.Veiculo.TaraDianteiraKg).WithMessage("O limite do eixo dianteiro precisa ser maior que a tara.");
+            RuleFor(c => c.Veiculo.LimiteTraseiroKg).LessThanOrEqualTo(60000).GreaterThan(c => c.Veiculo.TaraTraseiraKg).WithMessage("O limite do eixo traseiro precisa ser maior que a tara.");
+        });
     }
 }
 

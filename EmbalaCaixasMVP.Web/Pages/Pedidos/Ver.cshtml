@@ -2,27 +2,32 @@
 @model PedidoVerModel
 @{
     var p = Model.Pedido; var c = Model.Carga; ViewData["Title"] = $"Pedido {p.Id}";
-    var passos = new (string Nome, DateTime? Quando)[] { ("Criado", p.CriadoEm), ("Confirmado", p.ConfirmadoEm), ("Expedido", p.ExpedidoEm), ("Entregue", p.EntregueEm) };
+    (string Nome, DateTime? Quando)[] passos = p.NaFilaEm is null ? [("Criado", p.CriadoEm), ("Confirmado", p.ConfirmadoEm), ("Expedido", p.ExpedidoEm), ("Entregue", p.EntregueEm)]
+        : [("Criado", p.CriadoEm), ("Na fila", p.NaFilaEm), ("Confirmado", p.ConfirmadoEm), ("Expedido", p.ExpedidoEm), ("Entregue", p.EntregueEm)];
+    var falta = p.Status == StatusPedido.RASCUNHO && p.Itens.Any(i => i.Livre < i.Fardos);
 }
 <a class="volta" href="/Pedidos">@Icones.Svg("arrow-left")Pedidos</a>
 <div class="cabecalho">
     <div>
         <h1>@p.Cliente</h1>
-        <p>Pedido @p.Id <partial name="_Status" model="p.Status" /></p>
+        <p>Pedido @p.Id <partial name="_Status" model="p.Status" />@if (p.Urgente) { <b class="alerta"> Urgente</b> }</p>
         <p class="apoio">@p.Endereco@(p.DistanciaKm is { } km ? $" (cerca de {km.Qtd()} km)" : "")</p>
     </div>
     <div class="acoes">
         @if (p.Status == StatusPedido.RASCUNHO)
         {
-            <form method="post" asp-page-handler="Confirmar" data-uma-vez><button class="botao principal">Confirmar pedido</button></form>
+            @if (falta) { <form method="post" asp-page-handler="Produzir" data-uma-vez><button class="botao principal">Enviar para produção</button></form> }
+            else { <form method="post" asp-page-handler="Confirmar" data-uma-vez><button class="botao principal">Confirmar pedido</button></form> }
             <a class="botao" href="/Pedidos/Editar/@p.Id">Alterar</a>
         }
-        @if (p.Status == StatusPedido.CONFIRMADO && c is { FardosFora: 0 })
+        @if (p is { Status: StatusPedido.CONFIRMADO, ViagemId: null } && c is { FardosFora: 0 })
         {
             <form method="post" asp-page-handler="Expedir" data-uma-vez data-confirmar="Expedir o pedido @p.Id? O estoque será baixado e os veículos sairão em viagem."><button class="botao principal">Expedir pedido</button></form>
         }
-        @if (p.Status == StatusPedido.EXPEDIDO) { <form method="post" asp-page-handler="Entregar" data-uma-vez><button class="botao principal">Registrar entrega</button></form> }
-        @if (p.Status is StatusPedido.RASCUNHO or StatusPedido.CONFIRMADO)
+        @if (p.Status == StatusPedido.NA_FILA) { <form method="post" asp-page-handler="Rascunho" data-uma-vez data-confirmar="Tirar o pedido @p.Id da fila? O que já foi separado volta para o estoque."><button class="botao">Voltar a rascunho</button></form> }
+        @if (p is { Status: StatusPedido.CONFIRMADO, ViagemId: null }) { <a class="botao" href="/Viagens/Planejar?pedido=@p.Id">Incluir em viagem</a> }
+        @if (p is { Status: StatusPedido.EXPEDIDO, ViagemId: null }) { <form method="post" asp-page-handler="Entregar" data-uma-vez><button class="botao principal">Registrar entrega</button></form> }
+        @if (p.Status is StatusPedido.RASCUNHO or StatusPedido.NA_FILA || p is { Status: StatusPedido.CONFIRMADO, ViagemId: null })
         {
             <form method="post" asp-page-handler="Cancelar" data-uma-vez data-confirmar="Cancelar o pedido @p.Id? Isso não pode ser desfeito."><button class="botao perigo">Cancelar pedido</button></form>
         }
@@ -33,7 +38,13 @@
     @if (p.CanceladoEm is { } cancelado) { <li class="cancelada"><strong>Cancelado</strong><small>@cancelado.DataHora()</small></li> }
 </ol>
 
-@if (p.Status is StatusPedido.CONFIRMADO or StatusPedido.EXPEDIDO or StatusPedido.ENTREGUE)
+@if (falta) { <p class="aviso">Falta estoque para este pedido. Ao enviar para produção, o que existe fica reservado e o resto entra na fila.</p> }
+@if (p.Status == StatusPedido.NA_FILA) { <p class="aviso">@p.Itens.Sum(i => i.Reservado).Qtd() de @p.Itens.Sum(i => i.Fardos).Fardos() separados. O pedido é confirmado sozinho quando o último lote entrar no estoque. <a href="/Producao">Ver a fila de produção</a></p> }
+@if (p.ViagemId is { } viagem)
+{
+    <section class="folha" id="carga"><h2>Transporte</h2><p>Este pedido vai na <a href="/Viagens/@viagem"><strong>viagem @viagem</strong></a>. A carga, a saída e a entrega são registradas lá.</p></section>
+}
+else if (p.Status is StatusPedido.CONFIRMADO or StatusPedido.EXPEDIDO or StatusPedido.ENTREGUE)
 {
     <section class="folha" id="carga">
         <div class="cabecalho">
@@ -56,13 +67,15 @@
                 @foreach (var v in c.Veiculos)
                 {
                     <a href="/Cargas/@p.Id?veiculo=@v.Ordem">
-                        @Desenhos.Lateral(v, id => CargaModel.Cores[Math.Max(0, c.Caixas.ToList().FindIndex(x => x.Id == id)) % CargaModel.Cores.Length])
+                        @Desenhos.Lateral(v, f => CargaModel.Cores[Math.Max(0, c.Caixas.ToList().FindIndex(x => x.Id == f.CaixaId)) % CargaModel.Cores.Length])
                         <strong>@v.Descricao</strong><small>@Formatos.Placa(v.Placa), @v.Fardos.Count.Fardos()@(v.Paletes.Count > 0 ? $" em {v.Paletes.Count} paletes" : "")</small>
                         <span>Volume @v.VolumeOcupado.Pct(), peso @v.PesoOcupado.Pct()</span>
                     </a>
                 }
             </div>
             <p>Custo estimado de <strong>@c.Custo.Moeda()</strong>@(c.DistanciaKm is { } d ? $", ida e volta de {(d * 2).Qtd()} km" : ", só com o custo de saída, porque falta a localização do cliente ou da fábrica"). Modo: @c.Modo.Rotulo().ToLowerInvariant().</p>
+            @if (c.Comprovado) { <p class="aviso"><strong>Menor custo comprovado.</strong> As combinações mais baratas não têm volume, capacidade ou medida para este pedido.</p> }
+            else if (c is { FardosFora: 0, CustoMinimo: { } minimo }) { <p class="aviso">Nenhuma combinação poderia custar menos de @minimo.Moeda(): a economia ainda possível é de, no máximo, @((c.Custo - minimo).Moeda()).</p> }
             @if (c.Combinacoes.Count > 1)
             {
                 <details><summary>Combinações testadas</summary>
@@ -89,8 +102,8 @@
                         @if (Model.Frota.Count == 0) { <p>Nenhum veículo disponível. <a href="/Veiculos">Ver veículos</a></p> }
                         @foreach (var v in Model.Frota)
                         {
-                            var outro = v.PedidoId is { } x && x != p.Id;
-                            <label class="marcar"><input type="checkbox" name="veiculos" value="@v.Id" checked="@(!outro)"><span>@v.Descricao (@Formatos.Placa(v.Placa)), @v.VolumeM3.Qtd() m³@if (outro) { <small>Já está na carga do pedido @v.PedidoId</small> }</span></label>
+                            var outro = v.ViagemId is not null || (v.PedidoId is { } x && x != p.Id);
+                            <label class="marcar"><input type="checkbox" name="veiculos" value="@v.Id" checked="@(!outro)"><span>@v.Descricao (@Formatos.Placa(v.Placa)), @v.VolumeM3.Qtd() m³@if (outro) { <small>@(v.ViagemId is { } vg ? $"Já está na viagem {vg}" : $"Já está na carga do pedido {v.PedidoId}")</small> }</span></label>
                         }
                     </fieldset>
                     <button class="botao">Calcular carga</button>
@@ -100,19 +113,24 @@
     </section>
 }
 <section class="folha">
-    <h2>Caixas</h2>
+    <h2>Produtos</h2>
     <div class="rolagem"><table class="lista">
-        <thead><tr><th>Caixa</th><th class="num">Fardos</th><th class="num">Caixas</th><th class="num">Volume</th><th class="num">Peso</th>@if (p.Status == StatusPedido.RASCUNHO) { <th class="num">Livres no estoque</th> }</tr></thead>
+        <thead><tr><th>Produto</th><th class="num">Fardos</th><th class="num">Peças</th><th class="num">Volume</th><th class="num">Peso</th><th class="num">Preço por peça</th><th class="num">Valor</th>@if (p.Status == StatusPedido.RASCUNHO) { <th class="num">Livres no estoque</th> }</tr></thead>
         <tbody>
         @foreach (var i in p.Itens)
         {
-            <tr><td data-rotulo="Caixa"><strong>@i.Codigo</strong><small>@i.Descricao</small></td><td data-rotulo="Fardos" class="num">@i.Fardos.Qtd()</td><td data-rotulo="Caixas" class="num">@((i.Fardos * i.CaixasPorFardo).Qtd())</td>
-                <td data-rotulo="Volume" class="num">@i.VolumeM3.Qtd() m³</td><td data-rotulo="Peso" class="num">@i.PesoKg.Qtd() kg</td>
+            <tr><td data-rotulo="Caixa"><strong>@i.Codigo</strong><small>@i.Descricao</small></td><td data-rotulo="Fardos" class="num">@i.Fardos.Qtd()</td><td data-rotulo="Peças" class="num">@((i.Fardos * i.CaixasPorFardo).Qtd())</td>
+                <td data-rotulo="Volume" class="num">@i.VolumeM3.Qtd() m³</td><td data-rotulo="Peso" class="num">@i.PesoKg.Qtd() kg</td><td data-rotulo="Preço" class="num">@(i.PrecoUnitario?.Unitario() ?? "sem preço")</td><td data-rotulo="Valor" class="num">@((i.PrecoUnitario * (i.Fardos * i.CaixasPorFardo))?.Moeda() ?? "–")</td>
                 @if (p.Status == StatusPedido.RASCUNHO) { <td data-rotulo="Livres" class="num @(i.Livre < i.Fardos ? "alerta" : null)">@i.Livre.Qtd()</td> }</tr>
         }
         </tbody>
-        <tfoot><tr><th>Total</th><td data-rotulo="Fardos" class="num">@p.Itens.Sum(i => i.Fardos).Qtd()</td><td data-rotulo="Caixas" class="num">@p.Itens.Sum(i => i.Fardos * i.CaixasPorFardo).Qtd()</td><td data-rotulo="Volume" class="num">@p.Itens.Sum(i => i.VolumeM3).Qtd() m³</td><td data-rotulo="Peso" class="num">@p.Itens.Sum(i => i.PesoKg).Qtd() kg</td>@if (p.Status == StatusPedido.RASCUNHO) { <td class="vazia"></td> }</tr></tfoot>
+        <tfoot><tr><th>Total</th><td data-rotulo="Fardos" class="num">@p.Itens.Sum(i => i.Fardos).Qtd()</td><td data-rotulo="Peças" class="num">@p.Itens.Sum(i => i.Fardos * i.CaixasPorFardo).Qtd()</td><td data-rotulo="Volume" class="num">@p.Itens.Sum(i => i.VolumeM3).Qtd() m³</td><td data-rotulo="Peso" class="num">@p.Itens.Sum(i => i.PesoKg).Qtd() kg</td><td class="vazia"></td><td data-rotulo="Valor" class="num">@(p.Valores?.Produtos.Moeda() ?? "–")</td>@if (p.Status == StatusPedido.RASCUNHO) { <td class="vazia"></td> }</tr></tfoot>
     </table></div>
+    @if (p.Valores is { } valores)
+    {
+        <dl class="valores"><div><dt>Produtos</dt><dd>@valores.Produtos.Moeda()</dd></div>@if (valores.Desconto > 0) { <div><dt>Desconto de @p.DescontoPct.Qtd()%</dt><dd>- @valores.Desconto.Moeda()</dd></div> }@if (valores.Frete > 0) { <div><dt>Frete cobrado</dt><dd>@valores.Frete.Moeda()</dd></div> }@if (valores.Ipi > 0) { <div><dt>IPI estimado, @p.IpiPct.Qtd()%</dt><dd>@valores.Ipi.Moeda()</dd></div> }<div class="total"><dt>Total</dt><dd>@valores.Total.Moeda()</dd></div></dl>
+    }
+    else { <p class="apoio">Sem total: falta o preço de algum produto. Informe no cadastro do produto, na tabela por m² em Ajustes ou no próprio pedido.</p> }
     @if (p.Lotes.Count > 0)
     {
         <h3>Lotes separados</h3>

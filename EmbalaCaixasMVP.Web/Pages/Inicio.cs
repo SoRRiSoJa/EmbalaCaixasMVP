@@ -26,11 +26,11 @@ public sealed class ApoioModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     public async Task<IActionResult> OnGetCepAsync(string cep, CancellationToken ct) => Responder(await Tentar(Api.CepAsync(new string([.. (cep ?? "").Where(char.IsAsciiDigit)]).PadLeft(1, '0'), ct)));
 
     /// <summary>Medidas em centímetros, como a pessoa digita.</summary>
-    public async Task<IActionResult> OnGetFardoAsync(decimal comprimento, decimal largura, decimal altura, TipoOnda onda, int caixas, int gramatura, CancellationToken ct) =>
-        Responder(await Tentar(Api.FardoSugeridoAsync(Medida.Mm(comprimento), Medida.Mm(largura), Medida.Mm(altura), onda, caixas, gramatura, ct)));
+    public async Task<IActionResult> OnGetFardoAsync(decimal comprimento, decimal largura, decimal altura, TipoOnda onda, int caixas, int gramatura, ModeloCaixa modelo, CancellationToken ct) =>
+        Responder(await Tentar(Api.FardoSugeridoAsync(Medida.Mm(comprimento), Medida.Mm(largura), Medida.Mm(altura), onda, caixas, gramatura, modelo, ct)));
 
     public async Task<IActionResult> OnGetSituacaoAsync(long pedido, CancellationToken ct) =>
-        await OuNulo(Api.PedidoAsync(pedido, ct)) is { } p ? new JsonResult(new { pronto = p.TemCarga || p.AvisoCarga is not null || p.Status != StatusPedido.CONFIRMADO }) : NotFound();
+        await OuNulo(Api.PedidoAsync(pedido, ct)) is { } p ? new JsonResult(new { pronto = p.TemCarga || p.ViagemId is not null || p.AvisoCarga is not null || p.Status != StatusPedido.CONFIRMADO }) : NotFound();
 
     private static JsonResult Responder<T>(Resultado<T> r) => r.Sucesso ? new JsonResult(r.Valor) : new JsonResult(new { erro = r.Erro!.Mensagem }) { StatusCode = 422 };
 }

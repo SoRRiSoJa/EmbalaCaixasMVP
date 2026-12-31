@@ -2,13 +2,15 @@
 
 ```
 Navegador ── HTTP ──> Web (Razor Pages) ── Refit ──> API ── Dapper ──> PostgreSQL
-                                                      └── Refit ──> serviço de CEP
+                                                      ├── Refit ──> serviço de CEP
+                                                      └── Refit ──> OSRM, opcional, na própria fábrica
 ```
 
 | Projeto | Responsabilidade |
 |---|---|
 | `Domain` | Entidades, estados, cálculo do fardo e do frete. Sem dependências |
 | `Arrumacao` | Escolha de veículos e posição dos fardos. Sem dependências |
+| `Roteirizacao` | Divisão dos pedidos entre os veículos e ordem de entrega. Sem dependências |
 | `Application` | Casos de uso em fatias: comando ou consulta, validação e handler |
 | `Infrastructure` | Dapper, transação, migrations, CEP, outbox e inbox, acesso |
 | `API` | Controllers, middleware e Swagger |
@@ -52,6 +54,48 @@ Mediana de 25 cálculos, com o programa já aquecido, em um Ryzen 9 5900X:
 
 O primeiro cálculo depois de ligar o sistema demora mais. O limite padrão é de 10 s; ao esgotar, fica a melhor carga encontrada.
 
+### Insistência
+
+Quando uma combinação mais barata não foi descartada com certeza, o cálculo volta a ela por até 3 s (`ARRUMACAO_INSISTENCIA`), com outras arrumações: camadas que não foram finalistas e pilhas encaixadas no piso (MaxRects) em ordens sorteadas com semente fixa. Em 100 cargas sorteadas com a frota de demonstração, 14 ficaram mais baratas, e o custo somado caiu 2,1%. Como esta etapa é limitada por tempo, uma máquina mais lenta pode achar menos.
+
+### Peso por eixo
+
+O peso em cada eixo sai do equilíbrio de momentos entre os dois apoios, somado à tara. É conferido a cada fardo colocado. Como a última entrega entra primeiro, os pesos durante o carregamento são os mesmos da viagem ao contrário: respeitar o limite aqui vale para todos os trechos. Se o eixo dianteiro limita, a carga recua da cabine, e o papel avisa para travar.
+
+Os limites são os do cadastro. Referência para o preenchimento, na [Resolução CONTRAN 882/2021](https://www.normasbrasil.com.br/norma/resolucao-882-2021_425133.html), alterada depois:
+
+| Eixo | Limite |
+|---|---|
+| Simples, 2 pneus | 6 t |
+| Simples, 4 pneus | 10 t |
+| Duplo em tandem | 17 t |
+| Triplo em tandem | 25,5 t |
+
+Vale o menor entre a lei, o fabricante e os pneus. A tolerância da balança não pode ser usada para carregar mais.
+
+## Como as viagens são planejadas
+
+O problema é o de rotas com carga em três dimensões e frota variada (3L-CVRP). Rota e carga são decididas juntas: a mais curta não serve se o fardo do primeiro cliente fica atrás do segundo.
+
+1. **Distâncias.** Uma tabela de todos os pontos para todos, do OSRM ou estimada.
+2. **Menor caminho de cada conjunto de pedidos**, em cada tipo de veículo, por programação dinâmica (Held-Karp).
+3. **Divisão dos pedidos entre os veículos**, também por programação dinâmica, sem deixar combinação de fora.
+4. **Carga.** Só os conjuntos escolhidos são arrumados em 3D. Se um não couber naquela ordem, o **A\*** dá a próxima ordem de visita mais barata, e a divisão é refeita. O custo só sobe, então a primeira divisão em que tudo cabe é a melhor entre as testadas.
+5. **Insistência.** Sobrando tempo, as cargas recusadas que dariam um plano mais barato ganham mais tentativas.
+6. **Prova.** A divisão do passo 3, antes de testar cargas, usa só limites certos: volume aproveitável, piso exigido pelas pilhas, peso e duração. Nenhum plano custa menos que ela. Se o custo final for igual, é o menor.
+
+Acima de 12 pedidos, o plano começa por vizinhança, e grupos de viagens próximas são refeitos com o mesmo método até nenhum melhorar.
+
+### Onde o A\* entra
+
+O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não é um caminho, e aplicado sozinho ele teria de guardar combinações demais. Aqui ele enumera as ordens de visita, da mais barata para a mais cara, com uma estimativa exata do que falta (a do passo 2). Entre um endereço e outro, quem calcula é o OSRM, que prepara o mapa antes e responde a tabela inteira de uma vez.
+
+| Alternativa | Por que não |
+|---|---|
+| A\* rua a rua | Um cálculo por par de pontos; o OSRM já faz isso com o mapa preparado |
+| Busca genética | Muito boa acima de 100 entregas, mas sem prova e sem a carga em 3D |
+| [Branch-and-cut exato](https://arxiv.org/abs/2402.14868) | Prova o ótimo, mas exige um resolvedor de programação inteira |
+
 ## Testes
 
-`dotnet test` cobre o módulo de arrumação com cargas sorteadas, as regras do domínio, o caminho do lote à entrega com banco real, a disputa pelo mesmo estoque, o contrato entre Web e API e a abertura de todas as telas. Nenhum teste chama serviço externo.
+`dotnet test` cobre o módulo de arrumação com cargas sorteadas, o roteirizador contra a busca por todas as combinações em problemas pequenos, as regras do domínio, o caminho do lote à entrega com banco real, a disputa pelo mesmo estoque, o contrato entre Web e API e a abertura de todas as telas. Nenhum teste chama serviço externo.

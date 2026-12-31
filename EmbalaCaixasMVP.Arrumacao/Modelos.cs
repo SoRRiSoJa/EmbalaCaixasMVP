@@ -12,12 +12,33 @@ public enum ModoCarga { SOLTA, PALETIZADA }
 /// <param name="PesoGramas">Peso de um fardo.</param>
 /// <param name="EmpilhamentoMaximo">Quantos fardos iguais podem ficar um sobre o outro. O de baixo aguenta (N − 1) vezes o próprio peso.</param>
 /// <param name="PodeTombar">Se pode viajar de lado ou em pé. O normal do papelão é viajar deitado.</param>
-public sealed record Fardo(long Id, string Codigo, Medidas Medidas, int PesoGramas, int Quantidade, int EmpilhamentoMaximo = 10, bool PodeTombar = false);
+/// <param name="Entrega">Parada em que o fardo desce: 1 é a primeira. Quem desce antes fica com o caminho livre até a porta.</param>
+public sealed record Fardo(long Id, string Codigo, Medidas Medidas, int PesoGramas, int Quantidade, int EmpilhamentoMaximo = 10, bool PodeTombar = false, int Entrega = 1);
+
+/// <summary>
+/// Os dois apoios do veículo no chão: eixo dianteiro (ou pino-rei, na carreta) e eixo ou conjunto traseiro.
+/// Posições em milímetros a partir da parede da frente do baú, por dentro. Antes dela, a posição é negativa.
+/// </summary>
+public sealed record Eixos(int Dianteiro, int Traseiro, int TaraDianteiraKg, int TaraTraseiraKg, int LimiteDianteiroKg, int LimiteTraseiroKg)
+{
+    /// <summary>Peso em cada apoio, em gramas, com a carga resumida em peso e centro de massa.</summary>
+    internal (double Dianteiro, double Traseiro) Pesos(double gramas, double momento)
+    {
+        var atras = (momento - gramas * Dianteiro) / (Traseiro - Dianteiro);
+        return (TaraDianteiraKg * 1000d + gramas - atras, TaraTraseiraKg * 1000d + atras);
+    }
+
+    internal Eixos Recuar(int mm) => this with { Dianteiro = Dianteiro - mm, Traseiro = Traseiro - mm };
+}
+
+/// <summary>Peso nos eixos em um trecho da viagem. Trecho 0 é a saída; 1, depois da primeira entrega, e assim por diante.</summary>
+public sealed record PesoNosEixos(int Trecho, int DianteiroKg, int TraseiroKg);
 
 /// <param name="Interno">Vão livre da carroceria. O comprimento vai da frente até a porta.</param>
 /// <param name="PortaLargura">Vão da porta. Zero quando a porta tem a largura e a altura do baú.</param>
 /// <param name="Custo">Custo desta viagem. É o que decide entre combinações que levam a carga toda.</param>
-public sealed record Veiculo(long Id, string Nome, Medidas Interno, int CapacidadeKg, decimal Custo, int PortaLargura = 0, int PortaAltura = 0);
+/// <param name="Eixos">Sem eles, o peso por eixo não é conferido.</param>
+public sealed record Veiculo(long Id, string Nome, Medidas Interno, int CapacidadeKg, decimal Custo, int PortaLargura = 0, int PortaAltura = 0, Eixos? Eixos = null);
 
 public sealed record Palete(int Comprimento = 1200, int Largura = 1000, int AlturaBase = 150, int PesoGramas = 25_000, int AlturaMaxima = 2000, int CargaMaximaKg = 1000);
 
@@ -38,6 +59,12 @@ public sealed record Opcoes
     /// </summary>
     public int LimiteNucleos { get; init; } = LimiteNucleosPadrao;
 
+    /// <summary>
+    /// Tempo para insistir, com outras arrumações, nas combinações mais baratas que falharam sem prova de que são impossíveis.
+    /// Zero desliga. Conta dentro do <see cref="TempoLimite"/>.
+    /// </summary>
+    public TimeSpan TempoInsistencia { get; init; } = TimeSpan.Zero;
+
     internal int NucleosEmUso => Math.Min(LimiteNucleos, Environment.ProcessorCount);
 }
 
@@ -53,7 +80,13 @@ public sealed record PaletePosicionado(int Numero, int Parede, int X, int Z, int
 /// <param name="CentroZ">Centro de massa na largura: 0 na esquerda, 1 na direita.</param>
 public sealed record VeiculoCarregado(
     Veiculo Veiculo, IReadOnlyList<FardoPosicionado> Fardos, IReadOnlyList<PaletePosicionado> Paletes,
-    int Paredes, long PesoGramas, double VolumeOcupado, double PesoOcupado, int ComprimentoUsado, double CentroX, double CentroZ);
+    int Paredes, long PesoGramas, double VolumeOcupado, double PesoOcupado, int ComprimentoUsado, double CentroX, double CentroZ)
+{
+    /// <summary>Vazio quando o veículo não tem os eixos cadastrados.</summary>
+    public IReadOnlyList<PesoNosEixos> PesoPorTrecho { get; init; } = [];
+    /// <summary>Espaço livre deixado junto da cabine para aliviar o eixo dianteiro. Precisa ser travado.</summary>
+    public int RecuoFrontal => Fardos.Count == 0 ? 0 : Math.Min(Fardos.Min(f => f.X), Paletes.Count == 0 ? int.MaxValue : Paletes.Min(p => p.X));
+}
 
 public enum MotivoSobra { SEM_ESPACO, NAO_CABE_EM_NENHUM_VEICULO, NAO_CABE_NO_PALETE }
 
@@ -66,5 +99,12 @@ public sealed record Plano(
     IReadOnlyList<VeiculoCarregado> Veiculos, IReadOnlyList<Sobra> Sobras, IReadOnlyList<Combinacao> Combinacoes, TimeSpan Duracao)
 {
     public bool Completo => Sobras.Count == 0;
+    /// <summary>
+    /// Menor custo que ainda não foi descartado por volume, peso ou medida. Nenhuma arrumação, de nenhum método, sai por menos.
+    /// Nulo quando nem a frota inteira daria conta.
+    /// </summary>
+    public decimal? CustoMinimo { get; init; }
+    /// <summary>Está provado que não existe combinação mais barata.</summary>
+    public bool Comprovado => Completo && CustoMinimo == Custo;
     public decimal Custo => Veiculos.Sum(v => v.Veiculo.Custo);
 }

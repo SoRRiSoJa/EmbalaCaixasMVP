@@ -1,0 +1,5 @@
+@page "/Viagens/{id:long}/Carga"
+@model ViagemCargaModel
+@{ ViewData["Title"] = $"Carga da viagem {Model.Carga.ViagemId}"; ViewData["Classe"] = "tela-carga"; }
+<partial name="_Carga3D" model="(CargaModel)Model" />
+@section Scripts { <script type="module" src="~/js/carga3d.js" asp-append-version="true"></script> }

@@ -1,32 +1,36 @@
 @page "/Caixas/Editar/{id:long?}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
 @model CaixaEditarModel
-@{ ViewData["Title"] = Model.Id is null ? "Nova caixa" : $"Caixa {Model.Caixa.Codigo}"; }
-<a class="volta" href="/Caixas">@Icones.Svg("arrow-left")Modelos de caixa</a>
+@{ ViewData["Title"] = Model.Id is null ? "Novo produto" : $"Produto {Model.Caixa.Codigo}"; }
+<a class="volta" href="/Caixas">@Icones.Svg("arrow-left")Produtos</a>
 <h1>@ViewData["Title"]</h1>
 <partial name="_Erros" />
 <form method="post" class="formulario" data-caixa>
     <section class="folha campos">
-        <h2>Caixa montada</h2>
+        <h2>Produto</h2>
         <campo asp-for="Caixa.Codigo" rotulo="Código" obrigatorio="true" ctl-maxlength="20" />
         <campo asp-for="Caixa.Descricao" rotulo="Descrição" obrigatorio="true" ctl-maxlength="120" classe="largo" />
+        <campo asp-for="Caixa.Modelo" rotulo="Tipo" opcoes="PaginaBase.OpcoesEnum<ModeloCaixa>()" obrigatorio="true" />
+        <campo asp-for="Caixa.Cor" rotulo="Capa" opcoes="PaginaBase.OpcoesEnum<CorCapa>()" obrigatorio="true" />
+        <campo asp-for="Caixa.Resina" rotulo="Com resina" classe="largo" />
         <campo asp-for="Caixa.Comprimento" rotulo="Comprimento interno (cm)" obrigatorio="true" />
         <campo asp-for="Caixa.Largura" rotulo="Largura interna (cm)" obrigatorio="true" />
-        <campo asp-for="Caixa.Altura" rotulo="Altura interna (cm)" obrigatorio="true" />
+        <campo asp-for="Caixa.Altura" rotulo="Altura interna (cm)" obrigatorio="true" ajuda="Na chapa, deixe zero: comprimento e largura são os da chapa." />
         <campo asp-for="Caixa.Onda" rotulo="Papelão" opcoes="PaginaBase.OpcoesEnum<TipoOnda>()" obrigatorio="true" />
         <campo asp-for="Caixa.Gramatura" rotulo="Gramatura (g/m²)" obrigatorio="true" ajuda="Zero usa a mais comum para a onda ao calcular o fardo." />
+        <campo asp-for="Caixa.Preco" rotulo="Preço por peça (R$)" ajuda="Em branco, usa a tabela por m² de Ajustes." />
     </section>
     <section class="folha campos">
-        <h2>Fardo de caixas desmontadas</h2>
-        <campo asp-for="Caixa.CaixasPorFardo" rotulo="Caixas por fardo" obrigatorio="true" />
-        <div class="campo largo"><button type="button" class="botao" data-sugerir>Calcular medidas do fardo</button><small data-sugestao aria-live="polite">Estimativa para caixa normal, com quatro abas em cima e embaixo. Meça um fardo real e corrija.</small></div>
+        <h2>Fardo</h2>
+        <campo asp-for="Caixa.CaixasPorFardo" rotulo="Peças por fardo" obrigatorio="true" />
+        <div class="campo largo"><button type="button" class="botao" data-sugerir>Calcular medidas do fardo</button><small data-sugestao aria-live="polite">Estimativa pela planificação da maleta, com quatro abas em cima e embaixo. Em corte e vinco, a faca muda a medida. Meça um fardo real e corrija.</small></div>
         <campo asp-for="Caixa.FardoComprimento" rotulo="Comprimento (cm)" obrigatorio="true" />
         <campo asp-for="Caixa.FardoLargura" rotulo="Largura (cm)" obrigatorio="true" />
         <campo asp-for="Caixa.FardoAltura" rotulo="Altura (cm)" obrigatorio="true" />
         <campo asp-for="Caixa.FardoPeso" rotulo="Peso (kg)" obrigatorio="true" />
-        <campo asp-for="Caixa.EmpilhamentoMaximo" rotulo="Fardos em uma pilha, no máximo" obrigatorio="true" ajuda="O fardo de baixo aguenta o peso dos outros desta pilha, mesmo que sejam de outras caixas." />
+        <campo asp-for="Caixa.EmpilhamentoMaximo" rotulo="Fardos em uma pilha, no máximo" obrigatorio="true" ajuda="O fardo de baixo aguenta o peso dos outros desta pilha, mesmo que sejam de outros produtos." />
         <campo asp-for="Caixa.PodeTombar" rotulo="Pode viajar de lado ou em pé" classe="largo" />
         <campo asp-for="Caixa.Ativo" rotulo="Disponível para pedidos" classe="largo" />
     </section>
-    <div class="fecho"><button class="botao principal">Salvar caixa</button></div>
+    <div class="fecho"><button class="botao principal">Salvar produto</button></div>
 </form>

@@ -1,7 +1,7 @@
 @page "/Ajustes"
 @model AjustesModel
-@{ ViewData["Title"] = "Fábrica e carga"; }
-<h1>Fábrica e carga</h1>
+@{ ViewData["Title"] = "Fábrica, carga e preços"; }
+<h1>Fábrica, carga e preços</h1>
 <partial name="_Erros" />
 <form method="post" class="formulario">
     <section class="folha campos" data-endereco>
@@ -14,6 +14,22 @@
         <campo asp-for="Fabrica.Cidade" rotulo="Cidade" ctl-data-parte="cidade" />
         <campo asp-for="Fabrica.Uf" rotulo="Estado" opcoes="Estados.Opcoes" vazio="Escolha" ctl-data-parte="uf" />
         @if (!Model.Localizada && Model.Fabrica.Cep is { Length: > 0 }) { <p class="alerta largo">Não foi possível localizar este CEP. Salve de novo quando a internet voltar.</p> }
+    </section>
+    <section class="folha campos">
+        <h2>Preço por m² de papelão</h2>
+        <p class="apoio largo">Vale para o produto sem preço próprio: área da peça aberta vezes o preço da onda.</p>
+        <campo asp-for="Fabrica.PrecoE" rotulo="Onda E (R$/m²)" />
+        <campo asp-for="Fabrica.PrecoB" rotulo="Onda B (R$/m²)" />
+        <campo asp-for="Fabrica.PrecoC" rotulo="Onda C (R$/m²)" />
+        <campo asp-for="Fabrica.PrecoBC" rotulo="Parede dupla BC (R$/m²)" />
+        <campo asp-for="Fabrica.Ipi" rotulo="IPI estimado (%)" ajuda="Só para mostrar o total ao cliente. Confirme a alíquota com a contabilidade." />
+    </section>
+    <section class="folha campos">
+        <h2>Viagens</h2>
+        <campo asp-for="Fabrica.VelocidadeMedia" rotulo="Velocidade média (km/h)" obrigatorio="true" ajuda="Usada quando não há mapa de ruas." />
+        <campo asp-for="Fabrica.JornadaHoras" rotulo="Duração máxima da viagem (horas)" obrigatorio="true" ajuda="Da saída à volta, com as descargas." />
+        <campo asp-for="Fabrica.MinutosParada" rotulo="Tempo fixo em cada cliente (min)" obrigatorio="true" />
+        <campo asp-for="Fabrica.MinutosCemFardos" rotulo="Descarga de 100 fardos (min)" obrigatorio="true" />
     </section>
     <section class="folha campos">
         <h2>Regras da carga</h2>

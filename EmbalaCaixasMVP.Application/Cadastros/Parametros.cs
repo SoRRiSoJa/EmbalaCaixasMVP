@@ -19,7 +19,19 @@ public sealed record ParametrosDto
     public int PaleteAlturaMaxima { get; init; } = 2000;
     public decimal PaletePesoKg { get; init; } = 25;
     public int PaleteCargaKg { get; init; } = 1000;
+    public decimal IpiPct { get; init; }
+    /// <summary>Para estimar o tempo quando as distâncias não vêm do mapa.</summary>
+    public int VelocidadeMedia { get; init; } = 60;
+    /// <summary>Espera, manobra e papéis em cada cliente.</summary>
+    public int MinutosParada { get; init; } = 20;
+    public int MinutosCemFardos { get; init; } = 40;
+    /// <summary>Tempo máximo de uma viagem, da saída à volta.</summary>
+    public decimal JornadaHoras { get; init; } = 10;
+    public IReadOnlyList<PrecoOnda> Precos { get; init; } = [];
 }
+
+/// <summary>Preço de tabela do papelão, por metro quadrado.</summary>
+public sealed record PrecoOnda(TipoOnda Onda, decimal? PrecoM2);
 
 public interface IParametrosRepository
 {
@@ -48,6 +60,12 @@ public sealed class SalvarParametrosValidator : AbstractValidator<SalvarParametr
         RuleFor(c => c.Dados.PaleteAlturaMaxima).InclusiveBetween(500, 3200).WithName("Altura máxima (mm)");
         RuleFor(c => c.Dados.PaletePesoKg).InclusiveBetween(1, 200).WithName("Peso do palete vazio (kg)");
         RuleFor(c => c.Dados.PaleteCargaKg).InclusiveBetween(50, 5000).WithName("Carga máxima do palete (kg)");
+        RuleFor(c => c.Dados.IpiPct).InclusiveBetween(0, 100).WithName("IPI (%)");
+        RuleFor(c => c.Dados.VelocidadeMedia).InclusiveBetween(10, 110).WithName("Velocidade média (km/h)");
+        RuleFor(c => c.Dados.MinutosParada).InclusiveBetween(0, 480).WithName("Minutos por parada");
+        RuleFor(c => c.Dados.MinutosCemFardos).InclusiveBetween(0, 600).WithName("Minutos para descarregar 100 fardos");
+        RuleFor(c => c.Dados.JornadaHoras).InclusiveBetween(1, 240).WithName("Duração máxima da viagem (horas)");
+        RuleForEach(c => c.Dados.Precos).ChildRules(p => { p.RuleFor(x => x.Onda).IsInEnum(); p.RuleFor(x => x.PrecoM2).GreaterThan(0).LessThanOrEqualTo(99_999).WithName("Preço por m²"); });
     }
 }
 
