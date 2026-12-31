@@ -7,22 +7,26 @@ internal static class Arrumador
 {
     private const int Finalistas = 4;
 
-    public static Arranjo Arrumar(Espaco espaco, long capacidadeGramas, int portaLargura, int portaAltura, Item[] itens, int[] quantidades, double apoioMinimo, CancellationToken ct)
+    public static Arranjo Arrumar(Espaco espaco, long capacidadeGramas, int portaLargura, int portaAltura, Item[] itens, int[] quantidades, double apoioMinimo, int nucleos, CancellationToken ct)
     {
         var cabem = itens.Select(i => i.Para(espaco, portaLargura, portaAltura)).ToArray();
         var disponiveis = quantidades.Select((q, i) => cabem[i] is null ? 0 : q).ToArray();
         if (disponiveis.Sum() == 0) return new([], [.. quantidades], 0, 0);
 
+        var paralelo = new ParallelOptions { MaxDegreeOfParallelism = nucleos, CancellationToken = ct };
         // Sem esqueleto, o complemento sozinho monta colunas alinhadas: perde volume, mas quase nada é recusado por falta de apoio.
-        var esqueletos = new EbAfit(espaco, cabem, disponiveis).Gerar(ct)
+        var esqueletos = EbAfit.Gerar(espaco, cabem, disponiveis, paralelo)
             .Select(e => (Lista: e, Volume: e.Sum(c => cabem[c.Tipo]!.Volume), Fim: e.Count == 0 ? 0 : e.Max(c => c.FimX)))
             .OrderByDescending(e => e.Volume).ThenBy(e => e.Fim).DistinctBy(e => (e.Volume, e.Fim, e.Lista.Count)).Take(Finalistas)
-            .Select(e => e.Lista).Append([]);
+            .Select(e => e.Lista).Append([]).ToList();
 
+        var arranjos = new Arranjo[esqueletos.Count];
+        Parallel.For(0, arranjos.Length, paralelo, i => arranjos[i] = Assentar(esqueletos[i], espaco, capacidadeGramas, cabem, quantidades, disponiveis, apoioMinimo, ct));
+
+        // Comparados na ordem dos esqueletos: em caso de empate, a escolha não depende de quem terminou antes.
         Arranjo? melhor = null;
-        foreach (var esqueleto in esqueletos)
+        foreach (var arranjo in arranjos)
         {
-            var arranjo = Assentar(esqueleto, espaco, capacidadeGramas, cabem, quantidades, disponiveis, apoioMinimo, ct);
             // Mais volume primeiro. Empatado, a carga mais curta: sobra um vão só, junto da porta.
             if (melhor is null || arranjo.Volume > melhor.Volume || (arranjo.Volume == melhor.Volume && arranjo.ComprimentoUsado < melhor.ComprimentoUsado)) melhor = arranjo;
         }

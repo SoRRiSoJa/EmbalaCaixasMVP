@@ -5,6 +5,7 @@ namespace EmbalaCaixasMVP.Arrumacao;
 /// A carroceria é vista em seis orientações. Em cada uma, camadas são empilhadas ao longo de um eixo; a espessura da camada
 /// sai das medidas dos fardos. Dentro da camada, o próximo fardo vai para o ponto mais recuado da borda.
 /// Diferenças para o original: contas em inteiros, fardos agrupados por tipo e giro limitado ao que o fardo permite.
+/// Cada instância cuida de uma orientação e tem o próprio estado: por isso as seis podem ser calculadas ao mesmo tempo.
 /// </summary>
 internal sealed class EbAfit(Espaco espaco, Item?[] itens, int[] quantidades)
 {
@@ -14,6 +15,11 @@ internal sealed class EbAfit(Espaco espaco, Item?[] itens, int[] quantidades)
     private static readonly (int Perfil, int Camada, int Avanco)[] Orientacoes = [(2, 1, 0), (0, 1, 2), (2, 0, 1), (1, 0, 2), (0, 2, 1), (1, 2, 0)];
 
     private readonly int[] _restam = new int[quantidades.Length];
+    /// <summary>Uma posição de um tipo de fardo, com as medidas já nos eixos do algoritmo. As do mesmo tipo ficam juntas.</summary>
+    private readonly record struct Opcao(int Tipo, int Perfil, int Camada, int Avanco, Orientacao Tamanho);
+    private Opcao[] _opcoes = [];
+    /// <summary>Espessuras possíveis de camada, sem repetição.</summary>
+    private int[] _espessuras = [];
     private int _perfil, _camada, _avanco;
     private int _px, _py, _pz;
 
@@ -22,19 +28,32 @@ internal sealed class EbAfit(Espaco espaco, Item?[] itens, int[] quantidades)
     private bool _camadaDentro;
 
     /// <summary>Todas as arrumações geradas, sem ordem de qualidade. Ainda não consideram apoio nem peso.</summary>
-    public IEnumerable<List<Colocado>> Gerar(CancellationToken ct)
+    public static IEnumerable<List<Colocado>> Gerar(Espaco espaco, Item?[] itens, int[] quantidades, ParallelOptions paralelo)
     {
-        foreach (var (perfil, camada, avanco) in Orientacoes)
+        var geradas = new List<List<Colocado>>[Orientacoes.Length];
+        // Cada orientação grava na própria posição: a ordem final não depende de quem termina antes.
+        Parallel.For(0, geradas.Length, paralelo, i => geradas[i] = new EbAfit(espaco, itens, quantidades).GerarOrientacao(Orientacoes[i], paralelo.CancellationToken));
+        return geradas.SelectMany(g => g);
+    }
+
+    private List<List<Colocado>> GerarOrientacao((int Perfil, int Camada, int Avanco) eixos, CancellationToken ct)
+    {
+        (_perfil, _camada, _avanco) = eixos;
+        (_px, _py, _pz) = (espaco.Eixo(_perfil), espaco.Eixo(_camada), espaco.Eixo(_avanco));
+        _opcoes = [.. itens.SelectMany((item, tipo) => (item?.Orientacoes ?? []).Select(o => new Opcao(tipo, o.Eixo(_perfil), o.Eixo(_camada), o.Eixo(_avanco), o)))];
+        _espessuras = [.. _opcoes.Select(o => o.Camada).Distinct()];
+        quantidades.CopyTo(_restam, 0);
+
+        // Primeiras camadas: da espessura que mais combina com os outros fardos para a que menos combina.
+        var primeiras = _espessuras.Where(e => e <= _py).Select(e => (Espessura: e, Desvio: Desvio(e))).Where(e => e.Desvio is not null)
+            .OrderBy(e => e.Desvio).ThenByDescending(e => e.Espessura).Take(CamadasPorOrientacao).ToList();
+        var geradas = new List<List<Colocado>>(primeiras.Count);
+        foreach (var (espessura, _) in primeiras)
         {
-            (_perfil, _camada, _avanco) = (perfil, camada, avanco);
-            (_px, _py, _pz) = (espaco.Eixo(perfil), espaco.Eixo(camada), espaco.Eixo(avanco));
-            quantidades.CopyTo(_restam, 0);
-            foreach (var espessura in EspessurasCandidatas().Take(CamadasPorOrientacao).ToList())
-            {
-                ct.ThrowIfCancellationRequested();
-                yield return Preencher(espessura);
-            }
+            ct.ThrowIfCancellationRequested();
+            geradas.Add(Preencher(espessura));
         }
+        return geradas;
     }
 
     private List<Colocado> Preencher(int primeiraEspessura)
@@ -58,32 +77,38 @@ internal sealed class EbAfit(Espaco espaco, Item?[] itens, int[] quantidades)
             }
             if (colocados.Count == antes) break;
             ocupado += total;
-            _espessura = EspessurasCandidatas(_py - ocupado).FirstOrDefault();
+            _espessura = MelhorEspessura(_py - ocupado);
         }
         return colocados;
     }
 
-    /// <summary>Medidas dos fardos ao longo da camada, da que mais combina com os outros fardos para a que menos combina.</summary>
-    private IEnumerable<int> EspessurasCandidatas(int limite = int.MaxValue)
+    /// <summary>A espessura que mais combina com os fardos que restam e cabe no limite. No empate, a maior. Zero quando não há.</summary>
+    private int MelhorEspessura(int limite)
     {
-        var candidatas = new Dictionary<int, long>();
-        for (var i = 0; i < itens.Length; i++)
+        var melhor = 0;
+        var menor = long.MaxValue;
+        foreach (var espessura in _espessuras)
         {
-            if (_restam[i] == 0 || itens[i] is not { } item) continue;
-            foreach (var o in item.Orientacoes)
-            {
-                var espessura = o.Eixo(_camada);
-                if (espessura <= limite && espessura <= _py) candidatas.TryAdd(espessura, 0);
-            }
+            if (espessura > limite || Desvio(espessura) is not { } desvio) continue;
+            if (desvio < menor || (desvio == menor && espessura > melhor)) (melhor, menor) = (espessura, desvio);
         }
-        foreach (var espessura in candidatas.Keys)
+        return melhor;
+    }
+
+    /// <summary>Quanto os fardos que restam se afastam da espessura, somados. Nulo quando nenhum deles tem essa medida.</summary>
+    private long? Desvio(int espessura)
+    {
+        long soma = 0;
+        var existe = false;
+        for (var k = 0; k < _opcoes.Length;)
         {
-            long desvio = 0;
-            for (var i = 0; i < itens.Length; i++)
-                if (_restam[i] > 0 && itens[i] is { } item) desvio += (long)item.Orientacoes.Min(o => Math.Abs(o.Eixo(_camada) - espessura)) * _restam[i];
-            candidatas[espessura] = desvio;
+            var tipo = _opcoes[k].Tipo;
+            var menor = int.MaxValue;
+            for (; k < _opcoes.Length && _opcoes[k].Tipo == tipo; k++) menor = Math.Min(menor, Math.Abs(_opcoes[k].Camada - espessura));
+            existe |= menor == 0 && _restam[tipo] > 0;
+            soma += (long)menor * _restam[tipo];
         }
-        return candidatas.OrderBy(c => c.Value).ThenByDescending(c => c.Key).Select(c => c.Key);
+        return existe ? soma : null;
     }
 
     /// <summary>Trecho da borda da camada: de Inicio, com Largura, preenchido até Avanco.</summary>
@@ -134,22 +159,22 @@ internal sealed class EbAfit(Espaco espaco, Item?[] itens, int[] quantidades)
     /// <summary>O fardo que melhor preenche o vão sem passar da espessura da camada e, à parte, o que menos passa dela.</summary>
     private ((int Tipo, Orientacao Tamanho)? Dentro, (int Tipo, Orientacao Tamanho)? Maior) Escolher(int largura, int altura, int ateVizinho, int profundidade)
     {
-        (int Tipo, Orientacao Tamanho)? dentro = null, maior = null;
-        (int, int, int) notaDentro = (int.MaxValue, 0, 0), notaMaior = notaDentro;
-        for (var tipo = 0; tipo < itens.Length; tipo++)
+        // É o laço mais executado do módulo: índices e inteiros soltos, em vez de tuplas anuláveis.
+        int dentro = -1, dentro1 = int.MaxValue, dentro2 = 0, dentro3 = 0;
+        int maior = -1, maior1 = int.MaxValue, maior2 = 0, maior3 = 0;
+        for (var k = 0; k < _opcoes.Length; k++)
         {
-            if (_restam[tipo] == 0 || itens[tipo] is not { } item) continue;
-            foreach (var o in item.Orientacoes)
-            {
-                int a = o.Eixo(_perfil), b = o.Eixo(_camada), c = o.Eixo(_avanco);
-                if (a > largura || b > altura || c > profundidade) continue;
-                var nota = (Math.Abs(_espessura - b), largura - a, Math.Abs(ateVizinho - c));
-                if (b <= _espessura) { if (nota.CompareTo(notaDentro) < 0) (dentro, notaDentro) = ((tipo, o), nota); }
-                else if (nota.CompareTo(notaMaior) < 0) (maior, notaMaior) = ((tipo, o), nota);
-            }
+            ref readonly var o = ref _opcoes[k];
+            if (o.Perfil > largura || o.Camada > altura || o.Avanco > profundidade || _restam[o.Tipo] == 0) continue;
+            int n1 = Math.Abs(_espessura - o.Camada), n2 = largura - o.Perfil, n3 = Math.Abs(ateVizinho - o.Avanco);
+            if (o.Camada <= _espessura) { if (Menor(n1, n2, n3, dentro1, dentro2, dentro3)) (dentro, dentro1, dentro2, dentro3) = (k, n1, n2, n3); }
+            else if (Menor(n1, n2, n3, maior1, maior2, maior3)) (maior, maior1, maior2, maior3) = (k, n1, n2, n3);
         }
-        return (dentro, maior);
+        return (dentro < 0 ? null : (_opcoes[dentro].Tipo, _opcoes[dentro].Tamanho), maior < 0 ? null : (_opcoes[maior].Tipo, _opcoes[maior].Tamanho));
     }
+
+    /// <summary>Compara as notas critério a critério: espessura, largura e avanço.</summary>
+    private static bool Menor(int a1, int a2, int a3, int b1, int b2, int b3) => a1 != b1 ? a1 < b1 : a2 != b2 ? a2 < b2 : a3 < b3;
 
     private Colocado Montar(int tipo, int perfil, int camada, int avanco, Orientacao o)
     {

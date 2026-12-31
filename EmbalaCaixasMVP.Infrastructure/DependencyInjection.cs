@@ -23,6 +23,7 @@ public static class DependencyInjection
         ConfiguracaoDapper.Iniciar();
         services.AddOptions<JwtOpcoes>().Bind(configuracao.GetSection(JwtOpcoes.Secao)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<EstabelecimentoOpcoes>().Bind(configuracao.GetSection(EstabelecimentoOpcoes.Secao)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<ArrumacaoOpcoes>().Bind(configuracao.GetSection(ArrumacaoOpcoes.Secao)).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SeedOpcoes>().Bind(configuracao.GetSection(SeedOpcoes.Secao));
 
         services.AddSingleton(TimeProvider.System);

@@ -39,6 +39,7 @@ services:
       Jwt__Chave: ${JWT_CHAVE:?defina JWT_CHAVE no arquivo .env}
       Seed__AdminSenha: ${ADMIN_SENHA:?defina ADMIN_SENHA no arquivo .env}
       Seed__Demo: ${DEMO:-false}
+      Arrumacao__LimiteNucleos: ${ARRUMACAO_NUCLEOS:-2}
       Swagger__Habilitado: ${SWAGGER:-true}
     ports:
       - "127.0.0.1:${API_PORTA:-5380}:8080"

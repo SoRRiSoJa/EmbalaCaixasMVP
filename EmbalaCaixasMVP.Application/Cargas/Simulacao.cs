@@ -1,4 +1,5 @@
 using EmbalaCaixasMVP.Arrumacao;
+using Microsoft.Extensions.Options;
 
 namespace EmbalaCaixasMVP.Application.Cargas;
 
@@ -44,8 +45,8 @@ public sealed class SimularCargaValidator : AbstractValidator<SimularCarga>
     }
 }
 
-public sealed class SimularCargaHandler : IRequestHandler<SimularCarga, Resultado<Plano>>
+public sealed class SimularCargaHandler(IOptions<ArrumacaoOpcoes> arrumacao) : IRequestHandler<SimularCarga, Resultado<Plano>>
 {
     public Task<Resultado<Plano>> Handle(SimularCarga q, CancellationToken ct) => Task.FromResult<Resultado<Plano>>(
-        Planejador.Planejar(q.Veiculos, q.Fardos, new() { Modo = q.Modo, ApoioMinimo = q.ApoioMinimo, Palete = q.Palete ?? new() }, ct));
+        Planejador.Planejar(q.Veiculos, q.Fardos, new() { Modo = q.Modo, ApoioMinimo = q.ApoioMinimo, Palete = q.Palete ?? new(), LimiteNucleos = arrumacao.Value.LimiteNucleos }, ct));
 }
