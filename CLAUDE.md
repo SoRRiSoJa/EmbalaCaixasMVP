@@ -23,7 +23,7 @@ Gestão da expedição de uma fábrica de caixas de papelão: caixas e lotes, es
 2. Assentamento: cada fardo desce até encostar e só fica se tiver apoio mínimo, se a pilha aguentar e se o peso total couber.
 3. Complemento: o que sobrou entra nos vãos, com as mesmas regras.
 4. Frota: combinações em ordem de custo; vence a primeira que leva tudo. Se nenhuma levar, devolve a melhor parcial e o que ficou de fora.
-5. Sequência: fundo antes da porta, baixo antes de cima; numeração por parede.
+5. Sequência: fundo antes da porta, baixo antes de cima; numeração por parede. Em cada parede, termina uma caixa antes de passar para outra, quando dá.
 
 O `Verificador` confere o resultado por um caminho independente (colisão, limites, apoio, peso) antes de gravar. É heurística: não promete o ótimo.
 
@@ -54,19 +54,20 @@ Convenções:
 - `TelasTests` abre todas as telas; página nova com parâmetro precisa de um endereço em `exemplos`.
 - Teste nunca chama serviço externo.
 - Domínio em português; banco em snake_case. Texto de tela usa a palavra do ofício.
+- Regra de CSS para celular usa `@media screen`, para não valer no papel A4 do relatório.
 - Tela nova: conferir em 390 e 1.280 pontos, sem rolagem lateral. Skill de design: `taste-skill`, instalada em `.claude/skills`, fora do git.
 
 ## Etapas
 
-1. Estrutura, branches e plano
-2. Módulo de arrumação com testes
-3. Banco: migrations e seeds
-4. Domain, Application e Infrastructure
-5. API com Swagger
-6. Web: cadastros, pedido, visão 3D, relatório
-7. Testes de integração e de telas
-8. ERS, README, instalação e guia de uso
-9. Publicação no GitHub
+- [x] Estrutura, branches e plano
+- [x] Módulo de arrumação com testes
+- [x] Banco: migrations e seeds
+- [x] Domain, Application e Infrastructure
+- [x] API com Swagger
+- [x] Web: cadastros, pedido, visão 3D, relatório
+- [x] Testes de integração e de telas
+- [x] ERS, README, instalação e guia de uso
+- [x] Publicação no GitHub
 
 ## Git
 
