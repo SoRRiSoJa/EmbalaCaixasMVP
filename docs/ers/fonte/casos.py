@@ -8,12 +8,12 @@ uc('Entrar no sistema','RF_F1','A pessoa se identifica com usuário e senha, e o
 uc('Manter clientes','RF_B1, RF_B2','Cadastra e altera quem compra, com o endereço de entrega.',T,'Sessão aberta.','Cliente salvo, com a localização quando o CEP é encontrado.',
  ['O ator informa nome, contato e CEP.','O sistema busca o endereço e preenche os campos.','O ator confere, informa o número e salva.','O sistema valida, guarda a localização e estima a distância até a fábrica.'],
  [('2.1','CEP não encontrado ou serviço fora do ar: avisa e deixa preencher à mão.'),('4.1','CPF ou CNPJ não confere: mostra o campo com erro e não salva.')])
-uc('Manter modelos de caixa','RF_B3, RF_F2','Cadastra a caixa e o fardo em que ela é empilhada e transportada.',A,'Sessão de administrador.','Caixa disponível para lotes e pedidos.',
- ['O ator informa código, medidas internas, papelão e caixas por fardo.','O ator pede o cálculo do fardo.','O sistema sugere comprimento, largura, altura e peso pela planificação da caixa.','O ator corrige com as medidas da trena, informa quantos fardos a pilha aguenta e salva.'],
+uc('Manter produtos','RF_B3, RF_F2','Cadastra maleta, corte e vinco ou chapa e o fardo em que o produto é empilhado e transportado.',A,'Sessão de administrador.','Caixa disponível para lotes e pedidos.',
+ ['O ator informa código, tipo, medidas, papelão, peças por fardo e, se houver, o preço.','O ator pede o cálculo do fardo.','O sistema sugere comprimento, largura, altura e peso pela planificação da caixa.','O ator corrige com as medidas da trena, informa quantos fardos a pilha aguenta e salva.'],
  [('3.1','Medidas fora dos limites: explica qual e não sugere.'),('4.1','Código já usado por outra caixa: recusa.')])
 uc('Manter veículos','RF_B4','Cadastra a frota, com as medidas internas da carroceria, a porta, a capacidade e os custos.',A,'Sessão de administrador.','Veículo considerado nos próximos cálculos.',
- ['O ator informa placa, tipo e medidas internas em metros.','O ator informa a capacidade, o custo de saída e o custo por km.','O sistema valida, calcula o volume e salva.'],
- [('1.1','Placa já cadastrada: recusa.'),('3.1','Porta maior que o baú: aponta o campo e não salva.')])
+ ['O ator informa placa, tipo e medidas internas em metros.','O ator informa a capacidade e os custos de saída, por km e por hora.','O ator informa, se tiver, posição, tara e limite dos dois eixos.','O sistema valida, calcula o volume e salva.'],
+ [('1.1','Placa já cadastrada: recusa.'),('3.1','Dados de eixo pela metade: recusa. Ou todos, ou nenhum.'),('4.1','Porta maior que o baú: aponta o campo e não salva.')])
 uc('Registrar lote produzido','RF_F3','Dá entrada no estoque do que a produção terminou.',T,'Caixa cadastrada.','Saldo aumentado e movimento registrado.',
  ['O ator escolhe a caixa e informa número do lote, data e fardos.','O sistema grava o lote e o movimento de entrada.'],
  [('2.1','Já existe lote com esse número para a caixa: recusa.')])
@@ -23,12 +23,12 @@ uc('Ajustar saldo de um lote','RF_F4','Acerta o saldo depois de uma contagem.',A
 uc('Consultar estoque','RF_S1, RF_S2','Mostra saldo, reserva e o que está livre, por caixa e por lote, e o histórico.',T,'Sessão aberta.','–',
  ['O ator abre Estoque.','O sistema lista cada caixa com o saldo, o reservado, o livre e o lote mais antigo.','O ator abre os lotes de uma caixa ou os movimentos.'],
  [('2.1','Nenhuma caixa atende à busca: informa que nada foi encontrado.')])
-uc('Montar pedido','RF_F5','Registra o que o cliente comprou, em fardos.',T,'Cliente e caixas cadastrados.','Pedido em rascunho.',
- ['O ator escolhe o cliente e, se houver, o prazo.','O ator informa os fardos de cada caixa.','O sistema mostra na hora o total de fardos, o volume e o peso, e avisa quando passa do estoque livre.','O ator salva.'],
- [('4.1','Nenhum fardo informado: pede ao menos uma caixa.'),('4.2','O mesmo envio chega duas vezes: grava um pedido só.')])
+uc('Montar pedido','RF_F5, RF_F17','Registra o que o cliente comprou, em fardos.',T,'Cliente e caixas cadastrados.','Pedido em rascunho.',
+ ['O ator escolhe o cliente e, se houver, o prazo.','O ator informa os fardos de cada caixa.','O ator altera, se quiser, preço, desconto e frete, e marca se é urgente.','O sistema mostra na hora fardos, volume, peso e valor, e avisa quando passa do estoque livre.','O ator salva.'],
+ [('4.1','Produto sem preço: o pedido é aceito, sem total.'),('5.1','Nenhum fardo informado: pede ao menos uma caixa.'),('5.2','O mesmo envio chega duas vezes: grava um pedido só.')])
 uc('Confirmar pedido','RF_F6, RF_F7, RF_F9','Reserva os fardos e manda calcular a carga.',T,'Pedido em rascunho.','Estoque reservado e carga na fila de cálculo.',
  ['O ator confirma o pedido.','O sistema separa os fardos dos lotes mais antigos.','O sistema muda a situação e registra o aviso para calcular a carga.','O sistema calcula em segundo plano, e a página mostra o resultado.'],
- [('2.1','Estoque insuficiente: informa caixa por caixa quanto falta e não reserva nada.'),('4.1','Nenhum veículo disponível ou fardo que não cabe em nenhum: grava o aviso no pedido.')])
+ [('2.1','Estoque insuficiente: informa caixa por caixa quanto falta e não reserva nada. O ator pode enviar para produção.'),('4.1','Nenhum veículo disponível ou fardo que não cabe em nenhum: grava o aviso no pedido.')])
 uc('Calcular carga com outras opções','RF_F8, RF_F9, RF_F10, RF_F11','Refaz a carga escolhendo o modo e os veículos.',T,'Pedido confirmado.','Carga nova no lugar da anterior.',
  ['O ator escolhe fardos soltos ou sobre paletes.','O ator marca os veículos que podem ser usados.','O sistema procura a combinação mais barata que leva tudo e arruma os fardos.','O sistema confere a arrumação por um caminho independente e grava.','O sistema mostra veículos, ocupação, custo e as combinações testadas.'],
  [('3.1','Nenhuma combinação leva tudo: mostra a que leva mais e o que ficou de fora, com o motivo.'),('4.1','A conferência encontra um problema: não grava a carga.')])
@@ -45,9 +45,18 @@ uc('Registrar entrega','RF_F13','Encerra o pedido e libera os veículos.',T,'Ped
  ['O ator registra a entrega.','O sistema encerra o pedido e devolve os veículos à frota.'],[('1.1','Pedido em outra situação: recusa.')])
 uc('Cancelar pedido','RF_F14','Desiste de um pedido que ainda não saiu.',T,'Pedido em rascunho ou confirmado.','Reserva desfeita.',
  ['O ator manda cancelar e confirma.','O sistema devolve os fardos reservados e muda a situação.'],[('1.1','Pedido já expedido: recusa.')])
-uc('Ajustar fábrica e regras da carga','RF_B5','Define a origem das viagens, o apoio mínimo e o palete.',A,'Sessão de administrador.','Valores usados nas próximas cargas.',
- ['O ator informa o nome e o CEP da fábrica.','O ator informa o apoio mínimo e as medidas do palete.','O sistema valida e salva.'],[('1.1','CEP sem localização: o frete conta só o custo de saída.')])
+uc('Ajustar fábrica, preços e regras','RF_B5, RF_B7','Define a origem das viagens, a tabela de preço, a duração das viagens, o apoio mínimo e o palete.',A,'Sessão de administrador.','Valores usados nas próximas cargas.',
+ ['O ator informa o nome e o CEP da fábrica.','O ator informa preço por m² de cada onda, IPI estimado, tempos de viagem, apoio mínimo e palete.','O sistema valida e salva.'],[('1.1','CEP sem localização: o frete conta só o custo de saída.')])
 uc('Manter usuários','RF_B6','Cria acessos e define o nível de cada um.',A,'Sessão de administrador.','Acesso criado ou alterado.',
  ['O ator informa usuário, senha e nível.','O sistema valida e salva.'],[('2.1','Usuário já existe ou senha com menos de 8 caracteres: recusa.')])
 uc('Consultar painel','RF_S3','Mostra o que precisa sair e como estão galpão e frota.',T,'Sessão aberta.','–',
  ['O ator abre o painel.','O sistema lista as cargas a expedir pela data de entrega e as que estão em viagem.','O sistema mostra fardos, veículos disponíveis e a ocupação média dos últimos 30 dias.'],[('2.1','Carga com problema: aparece marcada na lista.')])
+uc('Enviar pedido para produção','RF_F19, RF_F20','Aceita um pedido que o estoque ainda não atende.',T,'Pedido em rascunho, com falta de estoque.','Pedido na fila, com o que havia já reservado.',
+ ['O ator manda o pedido para a produção.','O sistema reserva o que existe e põe o resto na fila.','O ator consulta a fila e vê o que produzir, por produto, e a ordem dos pedidos.','Quando um lote é registrado, o sistema entrega os fardos a quem está na frente.','O sistema confirma o pedido que ficou completo e manda calcular a carga.'],
+ [('2.1','Um pedido urgente entra depois: o sistema refaz a divisão, e ele passa na frente.'),('3.1','O ator tira o pedido da fila: a reserva é desfeita, e ele volta a rascunho.')])
+uc('Planejar viagens','RF_F16, RF_F18, RF_F21','Divide pedidos de vários clientes entre os veículos e define a ordem de entrega.',T,'Pedidos confirmados, clientes e fábrica com localização.','Viagens planejadas, cada uma com a sua carga.',
+ ['O ator marca os pedidos, os veículos e o modo de carga.','O sistema calcula distâncias e tempos.','O sistema procura a divisão mais barata em que toda carga cabe, na ordem de descarga e dentro do limite dos eixos.','O sistema confere cada carga e grava as viagens.','O sistema mostra ordem, percurso, custo por pedido e a prova ou a margem do custo.'],
+ [('2.1','Mapa de ruas desligado ou incompleto: usa a estimativa e avisa.'),('3.1','Pedido que não cabe, fica longe demais, está sem localização ou sem veículo: fica fora, com o motivo.'),('4.1','Outra pessoa usou um dos veículos durante o cálculo: recusa e pede novo plano.')])
+uc('Executar viagem','RF_F22','Registra a saída e cada entrega.',T,'Viagem planejada.','Pedidos entregues e veículo liberado.',
+ ['O ator registra a saída.','O sistema baixa o estoque de todos os pedidos e põe o veículo em viagem.','O ator registra a entrega de cada pedido.','Na última, o sistema conclui a viagem e libera o veículo.'],
+ [('1.1','O ator desfaz a viagem antes de sair: os pedidos continuam confirmados e podem entrar em outra.'),('1.2','Veículo indisponível: recusa.')])

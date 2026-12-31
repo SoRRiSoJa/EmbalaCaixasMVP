@@ -1,6 +1,6 @@
 # EmbalaCaixasMVP
 
-Gestão da expedição de uma fábrica de caixas de papelão. Controla caixas, lotes, estoque, clientes, veículos e pedidos. Quando um pedido é confirmado, o sistema escolhe os veículos e mostra **onde vai cada fardo**, em 3D e em um relatório para quem carrega.
+Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta no estoque entra na fila de produção. O que está pronto é dividido entre os veículos, com **a ordem de entrega que custa menos** e **o lugar de cada fardo**, em 3D e em um relatório para quem carrega.
 
 ![Carga em 3D, com os fardos coloridos por tipo de caixa](docs/imagens/carga.png)
 
@@ -8,11 +8,17 @@ Gestão da expedição de uma fábrica de caixas de papelão. Controla caixas, l
 |---|---|
 | ![Carga com os fardos afastados](docs/imagens/carga-separada.png) | ![Carga até o passo 130](docs/imagens/carga-passo.png) |
 
-[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.0.pdf)
+[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.1.pdf)
 
 ## O que faz
 
-- **Escolhe os veículos.** Testa as combinações da frota, da mais barata para a mais cara, e fica com a primeira que leva tudo.
+![Viagem com duas entregas: ordem, rota, custo por pedido e margem do plano](docs/imagens/viagem.png)
+
+- **Planeja as viagens.** Junta pedidos de vários clientes, escolhe os veículos e a ordem de entrega pelo menor custo de saída, quilômetro e hora. Só aceita a rota se a carga couber em 3D, com o fardo de cada cliente livre para descer na vez dele.
+- **Diz o quanto o plano é bom.** Mostra se o custo é comprovadamente o menor ou quanto ainda se poderia economizar, no máximo.
+- **Confere o peso por eixo** na saída e depois de cada entrega.
+- **Organiza a produção.** Pedido sem estoque entra na fila; quando o lote é registrado, os fardos vão para quem está na frente.
+- **Calcula o preço** pela área da peça e pela tabela por m², com desconto, frete e IPI estimado, e mostra quanto a entrega pesa em cada pedido.
 - **Arruma os fardos.** Respeita as medidas do baú e da porta, o apoio, o limite de cada pilha e a capacidade. Fardos soltos ou sobre paletes.
 - **Mostra em 3D.** Girar, aproximar, separar os fardos, ver uma parede por vez e acompanhar o carregamento.
 - **Imprime o relatório.** Desenho numerado de cada parede, com caixa, lote e espaço para conferir.
@@ -38,7 +44,7 @@ O comando cria as senhas, sobe tudo e mostra o endereço, **http://localhost:539
 
 Portas, backup, atualização e problemas comuns estão em [docs/instalacao.md](docs/instalacao.md).
 
-## Usar só o módulo de arrumação
+## Usar só os módulos de cálculo
 
 `EmbalaCaixasMVP.Arrumacao` não depende de nada do resto. Recebe uma lista de veículos e uma de fardos, em milímetros e gramas:
 
@@ -52,13 +58,26 @@ foreach (var f in plano.Veiculos[0].Fardos)
     Console.WriteLine($"{f.Sequencia}: parede {f.Parede}, nível {f.Nivel}, x {f.X}, y {f.Y}, z {f.Z}");
 ```
 
-Pela API, a mesma função está em `POST /api/v1/arrumacoes/simular`. O método está explicado em [docs/arquitetura.md](docs/arquitetura.md#como-a-carga-é-arrumada).
+`EmbalaCaixasMVP.Roteirizacao` também é independente: recebe entregas, veículos e a matriz de distâncias, e pergunta a quem chama se cada carga cabe.
+
+Pela API, a arrumação está em `POST /api/v1/arrumacoes/simular`. O método está explicado em [docs/arquitetura.md](docs/arquitetura.md#como-a-carga-é-arrumada).
+
+## O que é garantido
+
+A arrumação em 3D e a divisão de pedidos entre veículos são problemas [NP-difíceis](https://arxiv.org/pdf/2101.00441): nenhum método conhecido garante a melhor resposta para qualquer tamanho em tempo útil. O sistema garante isto:
+
+- **Toda carga gravada é válida.** Um verificador separado confere colisão, apoio, pilha, peso, eixos e caminho de descarga.
+- **Até 12 pedidos por vez, o plano vem com prova ou com margem.** "Menor custo comprovado" quer dizer que nenhuma outra divisão dos mesmos pedidos custa menos, com aquelas distâncias, custos e duração máxima. Sem a prova, a tela mostra a maior economia que ainda seria possível.
+- **Com mais de 12 pedidos, não há prova.** É o melhor plano achado no tempo de busca.
+
+Em 100 cargas sorteadas de um pedido só, com a frota de demonstração, 47 saíram com prova. Nas outras, sobra dúvida porque o limite usado na prova é otimista.
 
 ## Limites
 
-- É uma heurística: a carga é válida e conferida, mas pode não ser a melhor possível.
-- Não calcula peso por eixo. Caixas de roda e reforços devem ser descontados nas medidas do veículo.
-- Cada carga leva um pedido só. Não há preço, faturamento nem nota fiscal.
+- O peso por eixo depende dos dados do veículo, tirados do manual e da balança. Sem eles, só o peso total é conferido. A conta não substitui a pesagem.
+- Sem o mapa de ruas, a distância é a linha reta mais 30%. Com ele (`./mapa.sh`), a rota é a de um carro: restrição a caminhão, pedágio e trânsito não entram.
+- Não há horário de recebimento por cliente. Um pedido não é dividido entre viagens.
+- O IPI é uma estimativa para a proposta. Não há faturamento nem nota fiscal.
 - Nenhum veículo real foi carregado com o relatório até agora. Confira as primeiras cargas na doca.
 - O acesso é por HTTP. Para usar pela internet, ponha HTTPS na frente.
 

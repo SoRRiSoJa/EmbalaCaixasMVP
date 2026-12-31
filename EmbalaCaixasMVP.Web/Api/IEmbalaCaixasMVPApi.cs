@@ -4,6 +4,8 @@ using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Painel;
 using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Producao;
+using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Application.Seguranca;
 using EmbalaCaixasMVP.Domain.Comum;
 using Refit;
@@ -14,7 +16,7 @@ namespace EmbalaCaixasMVP.Web.Api;
 /// A API do EmbalaCaixasMVP usada pelas telas. O Refit gera a implementação na compilação.
 /// Falha vira exceção (ver <see cref="ConfiguracaoApi"/>); em comandos, <see cref="Chamadas.Tentar{T}"/> a transforma em Resultado.
 /// </summary>
-public interface IEmbalaCaixasMVPApi : ISegurancaApi, ICadastrosApi, IEstoqueApi, IPedidosApi;
+public interface IEmbalaCaixasMVPApi : ISegurancaApi, ICadastrosApi, IEstoqueApi, IPedidosApi, IViagensApi;
 
 public interface ISegurancaApi
 {
@@ -34,7 +36,7 @@ public interface ICadastrosApi
 
     [Get("/caixas")] Task<IReadOnlyList<CaixaDto>> CaixasAsync(string? busca, bool inativas, CancellationToken ct);
     [Get("/caixas/{id}")] Task<CaixaDto> CaixaAsync(long id, CancellationToken ct);
-    [Get("/caixas/fardo-sugerido")] Task<FardoSugerido> FardoSugeridoAsync(int comprimento, int largura, int altura, TipoOnda onda, int caixasPorFardo, int gramatura, CancellationToken ct);
+    [Get("/caixas/fardo-sugerido")] Task<FardoSugerido> FardoSugeridoAsync(int comprimento, int largura, int altura, TipoOnda onda, int caixasPorFardo, int gramatura, ModeloCaixa modelo, CancellationToken ct);
     [Post("/caixas")] Task<long> CriarCaixaAsync([Body] CaixaDto caixa, CancellationToken ct);
     [Put("/caixas/{id}")] Task<long> AlterarCaixaAsync(long id, [Body] CaixaDto caixa, CancellationToken ct);
 
@@ -64,9 +66,23 @@ public interface IPedidosApi
     [Post("/pedidos")] Task<long> CriarPedidoAsync([Body] SalvarPedido comando, CancellationToken ct);
     [Put("/pedidos/{id}")] Task<long> AlterarPedidoAsync(long id, [Body] SalvarPedido comando, CancellationToken ct);
     [Post("/pedidos/{id}/confirmar")] Task ConfirmarPedidoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/produzir")] Task ProduzirPedidoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/rascunho")] Task RascunhoPedidoAsync(long id, CancellationToken ct);
+    [Get("/producao/fila")] Task<FilaDto> FilaAsync(CancellationToken ct);
     [Post("/pedidos/{id}/expedir")] Task ExpedirPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/entregar")] Task EntregarPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/cancelar")] Task CancelarPedidoAsync(long id, CancellationToken ct);
     [Get("/pedidos/{id}/carga")] Task<CargaDto> CargaAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/carga")] Task<long> CalcularCargaAsync(long id, [Body] CalcularCarga comando, CancellationToken ct);
+}
+
+public interface IViagensApi
+{
+    [Get("/viagens")] Task<Pagina<ViagemResumo>> ViagensAsync(StatusViagem? status, int pagina, int tamanho, CancellationToken ct);
+    [Get("/viagens/{id}")] Task<ViagemDto> ViagemAsync(long id, CancellationToken ct);
+    [Get("/viagens/{id}/carga")] Task<CargaDto> CargaDaViagemAsync(long id, CancellationToken ct);
+    [Post("/viagens/planejar")] Task<PlanoDeViagens> PlanejarViagensAsync([Body] PlanejarViagens comando, CancellationToken ct);
+    [Post("/viagens/{id}/sair")] Task SairViagemAsync(long id, CancellationToken ct);
+    [Post("/viagens/{id}/entregas/{pedidoId}")] Task EntregarNaViagemAsync(long id, long pedidoId, CancellationToken ct);
+    [Delete("/viagens/{id}")] Task DesfazerViagemAsync(long id, CancellationToken ct);
 }

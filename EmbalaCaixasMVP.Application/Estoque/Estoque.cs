@@ -1,3 +1,4 @@
+using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Domain.Estoque;
 
 namespace EmbalaCaixasMVP.Application.Estoque;
@@ -88,7 +89,7 @@ public sealed class AjustarLoteValidator : AbstractValidator<AjustarLote>
     }
 }
 
-public sealed class EstoqueHandler(IEstoqueRepository estoque, IUsuarioAtual usuario) :
+public sealed class EstoqueHandler(IEstoqueRepository estoque, FilaServico fila, IUsuarioAtual usuario) :
     IRequestHandler<ListarSaldos, Resultado<IReadOnlyList<SaldoCaixa>>>, IRequestHandler<ListarLotes, Resultado<Pagina<LoteDto>>>, IRequestHandler<ListarMovimentos, Resultado<Pagina<MovimentoDto>>>,
     IRequestHandler<RegistrarLote, Resultado<long>>, IRequestHandler<AjustarLote, Resultado<Nada>>
 {
@@ -100,13 +101,16 @@ public sealed class EstoqueHandler(IEstoqueRepository estoque, IUsuarioAtual usu
     {
         c = c with { Numero = c.Numero.Trim().ToUpperInvariant() };
         if (await estoque.LoteExisteAsync(c.CaixaId, c.Numero, ct)) return Erro.Conflito("lote_existente", "Este lote já foi registrado para esta caixa.");
+        await fila.TravarAsync(ct);
         var id = await estoque.InserirLoteAsync(c, ct);
         await estoque.MovimentarAsync([new(id, TipoMovimento.ENTRADA, c.Fardos, c.Fardos, null, null, usuario.Id)], ct);
+        await fila.AtenderAsync([c.CaixaId], ct);
         return id;
     }
 
     public async Task<Resultado<Nada>> Handle(AjustarLote c, CancellationToken ct)
     {
+        await fila.TravarAsync(ct);
         if (await estoque.TravarAsync([c.LoteId], ct) is not [var lote]) return Erro.NaoEncontrado("Lote");
         var diferenca = c.NovoSaldo - lote.Saldo;
         if (diferenca == 0) return Erro.Regra("sem_diferenca", "O saldo informado é igual ao atual.");
@@ -114,6 +118,7 @@ public sealed class EstoqueHandler(IEstoqueRepository estoque, IUsuarioAtual usu
         if (!ajuste.Sucesso) return ajuste;
         await estoque.GravarAsync([lote], ct);
         await estoque.MovimentarAsync([new(lote.Id, TipoMovimento.AJUSTE, diferenca, lote.Saldo, null, c.Motivo.Trim(), usuario.Id)], ct);
+        if (diferenca > 0) await fila.AtenderAsync([lote.CaixaId], ct);
         return Nada.Valor;
     }
 }

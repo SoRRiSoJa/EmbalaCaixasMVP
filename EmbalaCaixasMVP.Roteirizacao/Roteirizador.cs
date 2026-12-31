@@ -1,0 +1,184 @@
+namespace EmbalaCaixasMVP.Roteirizacao;
+
+/// <summary>
+/// Escolhe que veículo leva quais pedidos e em que ordem, pelo menor custo de saída, quilômetros e horas. Sem estado e sem dependências:
+/// quem chama diz se a carga cabe.
+/// </summary>
+public static class Roteirizador
+{
+    /// <summary>Até aqui, o problema é resolvido inteiro. Acima, em pedaços deste tamanho.</summary>
+    public const int EntregasNoExato = Exato.MaximoDeTrechos;
+
+    public static Solucao Planejar(Problema problema, Cabe cabe, CancellationToken ct = default)
+    {
+        Validar(problema);
+        var x = new Contexto(problema, cabe, ct);
+        var deFora = new List<(int, MotivoFora)>();
+        var atender = new List<int>();
+        for (var e = 0; e < problema.Entregas.Count; e++)
+        {
+            if (Impedimento(x, e) is { } motivo) deFora.Add((e, motivo)); else atender.Add(e);
+        }
+        if (atender.Count == 0) return new([], deFora, 0, 0, true, x.CargasTestadas, x.Relogio.Elapsed);
+
+        var frota = x.Classes.Select(c => c.Veiculos.Count).ToArray();
+        List<Viagem> viagens;
+        long? minimo = null;
+        if (atender.Count <= EntregasNoExato)
+        {
+            var r = new Exato(x, [.. atender.Select(e => new Trecho([e]))], frota).Resolver(problema.TempoLimite);
+            // Sobrou tempo e falta a prova: insiste nas cargas recusadas que dariam um plano mais barato.
+            for (x.Esforco = 1; x.Esforco <= Contexto.EsforcoMaximo && r.Total > r.Minimo && x.Relogio.Elapsed < problema.TempoLimite; x.Esforco++)
+            {
+                var novo = new Exato(x, [.. atender.Select(e => new Trecho([e]))], frota).Resolver(problema.TempoLimite, r.Total);
+                if (novo.Total < r.Total) r = r with { Viagens = novo.Viagens, Total = novo.Total };
+            }
+            (viagens, minimo) = (r.Viagens, r.Minimo);
+        }
+        else viagens = EmPedacos(x, atender, frota);
+
+        var atendidas = viagens.SelectMany(v => v.Entregas).ToHashSet();
+        var esquecidas = atender.Where(e => !atendidas.Contains(e)).ToList();
+        deFora.AddRange(esquecidas.Select(e => (e, MotivoFora.SEM_VEICULO)));
+        var custo = viagens.Sum(v => v.Custo);
+        // Com pedidos de fora por falta de veículo, o limite só vale se também ele deixa a mesma multa.
+        var semMulta = minimo - esquecidas.Sum(e => Contexto.Multa * problema.Entregas[e].Prioridade);
+        if (semMulta < 0) semMulta = null;
+
+        var livres = x.Classes.Select(c => new Queue<Transporte>(c.Veiculos)).ToList();
+        var rotas = viagens.OrderBy(v => v.Entregas.Min()).Select(v => Detalhar(x, livres[v.Classe].Dequeue(), v)).ToList();
+        return new(rotas, [.. deFora.OrderBy(d => d.Item1)], Reais(custo), semMulta is { } m ? Reais(m) : null, semMulta == custo, x.CargasTestadas, x.Relogio.Elapsed);
+    }
+
+    private static decimal Reais(long custo) => Math.Round(custo / Contexto.Escala, 2, MidpointRounding.AwayFromZero);
+
+    private static MotivoFora? Impedimento(Contexto x, int entrega)
+    {
+        var e = x.Problema.Entregas[entrega];
+        var podem = Enumerable.Range(0, x.Classes.Count).Where(k => e.Volume <= x.Classes[k].Modelo.VolumeUtil && e.PesoGramas <= x.Classes[k].Modelo.CapacidadeGramas).ToList();
+        // Antes de dizer que não cabe em nenhum, vale insistir.
+        var cabe = false;
+        for (x.Esforco = 0; !cabe && podem.Count > 0 && x.Esforco < Contexto.EsforcoMaximo && (x.Esforco == 0 || x.Relogio.Elapsed < x.Problema.TempoLimite / 2); x.Esforco++) cabe = podem.Any(k => x.Cabe(k, [entrega], false));
+        x.Esforco = 0;
+        if (!cabe) return MotivoFora.NAO_CABE;
+        return x.Tempo(-1, entrega) + x.Tempo(entrega, -1) > x.Jornada ? MotivoFora.LONGE_DEMAIS : null;
+    }
+
+    private static Rota Detalhar(Contexto x, Transporte veiculo, Viagem v)
+    {
+        int metros = 0, segundos = 0, de = -1;
+        var chegadas = new List<int>();
+        foreach (var e in v.Entregas)
+        {
+            // Outro pedido do mesmo cliente: o veículo já está lá.
+            chegadas.Add(x.MesmaParada(de, e) ? chegadas[^1] : segundos + x.Problema.Matriz.Segundos[de + 1, e + 1]);
+            metros += x.Problema.Matriz.Metros[de + 1, e + 1];
+            segundos += x.Tempo(de, e);
+            de = e;
+        }
+        return new(veiculo, v.Entregas, chegadas, metros + x.Problema.Matriz.Metros[de + 1, 0], segundos + x.Tempo(de, -1), Reais(v.Custo));
+    }
+
+    /// <summary>
+    /// Muitos pedidos: parte de uma solução montada por vizinhança e refaz, com o método exato, grupos de viagens próximas até nenhum melhorar.
+    /// Quando o grupo passa do tamanho do exato, entregas vizinhas na mesma rota andam juntas.
+    /// </summary>
+    private static List<Viagem> EmPedacos(Contexto x, List<int> atender, int[] frota)
+    {
+        var limite = x.Problema.TempoLimite;
+        int[] livres = [.. frota];
+        var viagens = new List<Viagem>();
+        var faltam = Vizinhanca(x, atender);
+
+        void Trocar(IEnumerable<Viagem> saem, IEnumerable<Viagem> entram)
+        {
+            foreach (var v in saem) { viagens.Remove(v); livres[v.Classe]++; faltam.AddRange(v.Entregas); }
+            foreach (var v in entram) { viagens.Add(v); livres[v.Classe]--; faltam.RemoveAll(v.Entregas.Contains); }
+        }
+
+        // Um terço do tempo para a solução inicial, dividido entre os pedaços.
+        var partes = faltam.Chunk(EntregasNoExato).ToList();
+        for (var p = 0; p < partes.Count; p++)
+            Trocar([], new Exato(x, [.. partes[p].Select(e => new Trecho([e]))], livres).Resolver(limite / 3 * (p + 1) / partes.Count).Viagens);
+
+        var parados = new HashSet<string>();
+        // Quando nenhum grupo melhora mais, recomeça insistindo nas cargas recusadas.
+        for (int passo = 0; passo < 3 * (Contexto.EsforcoMaximo + 1) && x.Relogio.Elapsed < limite; passo++)
+        {
+            var tamanho = 2 + passo % 3;
+            if (passo > 0 && tamanho == 2)
+            {
+                if (!x.HouveRecusa) break;
+                x.Esforco++;
+                parados.Clear();
+            }
+            var melhorou = true;
+            while (melhorou && x.Relogio.Elapsed < limite)
+            {
+                melhorou = false;
+                foreach (var semente in viagens.ToList())
+                {
+                    if (x.Relogio.Elapsed >= limite) break;
+                    if (!viagens.Contains(semente)) continue;
+                    var grupo = viagens.OrderBy(v => v == semente ? -1 : Distancia(x, semente, v)).Take(tamanho).ToList();
+                    var soltas = faltam.OrderBy(e => semente.Entregas.Min(s => Perto(x, s, e))).Take(3).ToList();
+                    var chave = string.Join('/', grupo.Select(v => $"{v.Classe}:{string.Join(',', v.Entregas)}").Order()) + "+" + string.Join(',', soltas) + "+" + string.Join(',', livres);
+                    if (!parados.Add(chave)) continue;
+
+                    int[] usar = [.. livres.Select((q, k) => Math.Min(q, tamanho) + grupo.Count(v => v.Classe == k))];
+                    var atual = grupo.Sum(v => v.Custo) + soltas.Sum(e => Contexto.Multa * x.Problema.Entregas[e].Prioridade);
+                    var prazo = x.Relogio.Elapsed + (limite - x.Relogio.Elapsed) / 4;
+                    var novo = new Exato(x, Juntar(x, grupo, soltas), usar).Resolver(prazo, atual);
+                    if (novo.Total >= atual) continue;
+                    Trocar(grupo, novo.Viagens);
+                    melhorou = true;
+                }
+            }
+        }
+        return viagens;
+    }
+
+    /// <summary>Entregas em fila: cada uma seguida da mais próxima ainda não visitada, a começar da mais distante da fábrica.</summary>
+    private static List<int> Vizinhanca(Contexto x, List<int> entregas)
+    {
+        var restam = entregas.ToList();
+        var fila = new List<int>();
+        var atual = restam.MaxBy(e => x.Problema.Matriz.Metros[0, e + 1]);
+        while (restam.Count > 0)
+        {
+            fila.Add(atual);
+            restam.Remove(atual);
+            if (restam.Count > 0) atual = restam.MinBy(e => Perto(x, atual, e));
+        }
+        return fila;
+    }
+
+    private static int Perto(Contexto x, int a, int b) => x.Problema.Matriz.Metros[a + 1, b + 1];
+    private static int Distancia(Contexto x, Viagem a, Viagem b) => a.Entregas.Min(i => b.Entregas.Min(j => Perto(x, i, j)));
+
+    /// <summary>Reduz o grupo ao tamanho do exato, unindo primeiro as entregas seguidas mais próximas.</summary>
+    private static List<Trecho> Juntar(Contexto x, List<Viagem> grupo, List<int> soltas)
+    {
+        var rotas = grupo.Select(v => v.Entregas.Select(e => new Trecho([e])).ToList()).ToList();
+        while (rotas.Sum(r => r.Count) + soltas.Count > EntregasNoExato)
+        {
+            var pares = rotas.SelectMany(r => Enumerable.Range(0, r.Count - 1).Select(i => (Rota: r, i, Metros: Perto(x, r[i].Entregas[^1], r[i + 1].Entregas[0])))).ToList();
+            if (pares.Count == 0) break;
+            var (rota, em, _) = pares.MinBy(p => p.Metros);
+            rota[em] = new([.. rota[em].Entregas, .. rota[em + 1].Entregas]);
+            rota.RemoveAt(em + 1);
+        }
+        return [.. rotas.SelectMany(r => r), .. soltas.Select(e => new Trecho([e]))];
+    }
+
+    private static void Validar(Problema p)
+    {
+        var n = p.Entregas.Count + 1;
+        if (p.Matriz.Metros.GetLength(0) != n || p.Matriz.Metros.GetLength(1) != n || p.Matriz.Segundos.GetLength(0) != n || p.Matriz.Segundos.GetLength(1) != n)
+            throw new ArgumentException("A matriz precisa de uma linha e uma coluna para a fábrica e para cada entrega.", nameof(p));
+        if (p.Matriz.Metros.Cast<int>().Any(v => v < 0) || p.Matriz.Segundos.Cast<int>().Any(v => v < 0)) throw new ArgumentException("Distância e tempo não podem ser negativos.", nameof(p));
+        if (p.Entregas.Any(e => e.Prioridade is < 1 or > 100 || e.Volume < 0 || e.PesoGramas < 0 || e.DescargaSegundos < 0)) throw new ArgumentException("Entrega com volume, peso, descarga ou prioridade inválida.", nameof(p));
+        if (p.Frota.Any(v => v.CustoSaida < 0 || v.CustoKm < 0 || v.CustoHora < 0)) throw new ArgumentException("Custo não pode ser negativo.", nameof(p));
+        if (p.Frota.Select(v => v.Id).Distinct().Count() != p.Frota.Count) throw new ArgumentException("Há veículos com o mesmo Id.", nameof(p));
+    }
+}

@@ -2,8 +2,10 @@ extern alias web;
 using System.Net;
 using System.Text.RegularExpressions;
 using EmbalaCaixasMVP.Application.Cargas;
+using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Pedidos;
 using EmbalaCaixasMVP.Application.Seguranca;
+using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Comum;
 using Microsoft.AspNetCore.DataProtection;
@@ -50,7 +52,18 @@ public sealed partial class TelasTests
         await http.EnviarAsync<long>(Post, $"pedidos/{incompleto}/carga", new CalcularCarga(incompleto, ModoCarga.SOLTA, [van]));
         Assert.True((await http.ObterAsync<CargaDto>($"pedidos/{incompleto}/carga")).FardosFora > 0);
 
-        long[] pedidos = [rascunho, confirmado, paletizado, cancelado, entregue, expedido, incompleto], comCarga = [paletizado, entregue, expedido, incompleto];
+        // Fila de produção e viagens, com os dados de demonstração.
+        var semEstoque = await http.EnviarAsync<long>(Post, "pedidos", new SalvarPedido(null, cliente, null, null, [new(caixa, 4000)], Guid.NewGuid(), true, 5, 120));
+        await http.EnviarAsync<Nada>(Post, $"pedidos/{semEstoque}/produzir");
+        var paraViagem = (await http.ObterAsync<Pagina<PedidoResumo>>("pedidos?status=CONFIRMADO&tamanho=100")).Itens.Where(p => p.ViagemId is null && p.Id < rascunho).Select(p => p.Id).Take(4).ToList();
+        Assert.True(paraViagem.Count >= 2, "A demonstração precisa de pedidos confirmados para as viagens.");
+        var plano = await http.EnviarAsync<PlanoDeViagens>(Post, "viagens/planejar", new PlanejarViagens(paraViagem, null, ModoCarga.SOLTA, Guid.NewGuid()));
+        Assert.NotEmpty(plano.Viagens);
+        var emRota = (await http.EnviarAsync<PlanoDeViagens>(Post, "viagens/planejar", new PlanejarViagens([confirmado], null, ModoCarga.PALETIZADA, Guid.NewGuid()))).Viagens.Single();
+        await http.EnviarAsync<Nada>(Post, $"viagens/{emRota}/sair");
+        long[] viagens = [.. plano.Viagens, emRota];
+
+        long[] pedidos = [semEstoque, .. paraViagem, rascunho, confirmado, paletizado, cancelado, entregue, expedido, incompleto], comCarga = [paletizado, entregue, expedido, incompleto];
         var exemplos = new Dictionary<string, string[]>
         {
             ["/Apoio"] = ["/Apoio?handler=Cep&cep=19010000", "/Apoio?handler=Fardo&comprimento=40&largura=30,5&altura=20&onda=B&caixas=25&gramatura=0", $"/Apoio?handler=Situacao&pedido={rascunho}"],
@@ -59,6 +72,11 @@ public sealed partial class TelasTests
             ["/Pedidos/Editar"] = ["/Pedidos/Editar", $"/Pedidos/Editar/{rascunho}", $"/Pedidos/Editar?cliente={cliente}"],
             ["/Cargas/Ver"] = [.. comCarga.Select(p => $"/Cargas/{p}"), $"/Cargas/{paletizado}?veiculo=99"],
             ["/Cargas/Relatorio"] = [.. comCarga.Select(p => $"/Cargas/{p}/Relatorio")],
+            ["/Viagens/Index"] = ["/Viagens", "/Viagens?status=EM_ROTA", "/Viagens?status=CONCLUIDA"],
+            ["/Viagens/Planejar"] = ["/Viagens/Planejar", $"/Viagens/Planejar?pedido={incompleto}"],
+            ["/Viagens/Ver"] = [.. viagens.Select(v => $"/Viagens/{v}")],
+            ["/Viagens/Carga"] = [.. viagens.Select(v => $"/Viagens/{v}/Carga")],
+            ["/Viagens/Relatorio"] = [.. viagens.Select(v => $"/Viagens/{v}/Relatorio")],
             ["/Estoque/Lotes"] = ["/Estoque/Lotes", $"/Estoque/Lotes?caixa={caixa}&zerados=true", "/Estoque/Lotes?busca=naoexiste"],
             ["/Caixas/Editar"] = ["/Caixas/Editar", $"/Caixas/Editar/{caixa}"],
             ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}"],
@@ -78,7 +96,7 @@ public sealed partial class TelasTests
         // O operador trabalha sem os cadastros técnicos nem os ajustes.
         await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
         using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
-        await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", .. new[] { "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
+        await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
         foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar" })
         {
             using var r = await operador.GetAsync(proibida, Ct);

@@ -36,10 +36,37 @@ Depois de entrar:
 | `DEMO` | `true` carrega dados fictícios, só com o banco novo |
 | `SWAGGER` | `false` desliga a documentação interativa da API |
 | `ARRUMACAO_NUCLEOS` | Núcleos que cada cálculo de carga pode usar. Sem valor, 4, o recomendado. Em servidor pequeno ou compartilhado, use 2. `1` desliga o paralelismo; acima de 4 quase não há ganho |
+| `ARRUMACAO_INSISTENCIA` | Segundos procurando uma carga em veículos mais baratos. De 0 a 15; padrão 3 |
+| `ROTAS_BUSCA` | Segundos procurando o melhor plano de viagens. De 1 a 30; padrão 12 |
+| `ROTAS_URL` | Endereço do serviço de rotas. Vazio usa distância estimada. O `./mapa.sh` preenche |
 | `WEB_PORTA`, `API_PORTA`, `DB_PORTA` | Portas no computador: 5390, 5380 e 5435 |
 | `WEB_ENDERECO` | `0.0.0.0` atende a rede local; `127.0.0.1`, só este computador |
 
 Depois de mudar, rode `./iniciar.sh` de novo.
+
+## Mapa de ruas (opcional)
+
+Sem mapa, a distância é a linha reta mais 30%. Para usar as ruas:
+
+```bash
+./mapa.sh sudeste        # ou centro-oeste, nordeste, norte, sul
+./mapa.sh sudeste sul    # perto de uma divisa, junte as regiões
+```
+
+| Medido no computador de desenvolvimento | `sudeste` | `sudeste sul` |
+|---|---|---|
+| Download | 870 MB | 1,2 GB |
+| Preparo | 4 min | 4 min |
+| Memória no preparo | 10 GB | 10 GB |
+| Memória em uso | 3 GB | 2 GB |
+
+Com duas regiões ou mais, as ruas residenciais ficam de fora para caber na memória. Entre cidades a cerca de 170 km, isso mudou a distância em até 4 km. Se faltar memória, o preparo para sozinho, sem afetar outros programas nem o mapa em uso.
+
+O script baixa o mapa do OpenStreetMap pela Geofabrik e liga o OSRM neste computador. Depois disso, nenhum endereço de cliente sai da fábrica para calcular rota. O mapa precisa conter a fábrica **e** todos os clientes da viagem. Se um endereço ficar a mais de 5 km da rua mais próxima do mapa, o plano inteiro usa a estimativa e a tela avisa. Os dados da demonstração precisam de `sudeste sul`.
+
+Para desligar, apague `COMPOSE_PROFILES` e `ROTAS_URL` do `.env` e rode `docker compose stop rotas` e `./iniciar.sh`.
+
+O tempo do OSRM é o de um carro e é multiplicado por 1,25 (`Rotas:FatorTempoCaminhao`).
 
 ## Acesso por outros aparelhos
 
@@ -110,6 +137,7 @@ dotnet test                                   # cria e descarta o próprio banco
 | API reinicia com erro de senha do banco | `DB_SENHA` mudou depois que o banco foi criado. Volte a senha antiga |
 | API não sobe e acusa alteração em migration | Um script já aplicado foi editado. Desfaça e crie outro |
 | CEP não preenche | Sem internet ou serviço fora do ar. Preencha à mão e salve de novo depois, para localizar |
+| A viagem diz "estimativa, sem mapa de ruas" | O mapa não foi instalado, está desligado ou não cobre todos os clientes |
 | Porta em uso | Troque a porta no `.env` |
 | 3D não abre | O navegador está sem WebGL. O relatório tem os mesmos dados |
 

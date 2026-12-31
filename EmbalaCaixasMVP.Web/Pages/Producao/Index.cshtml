@@ -1,0 +1,37 @@
+@page "/Producao"
+@model ProducaoModel
+@{ ViewData["Title"] = "Fila de produção"; var f = Model.Fila; }
+<div class="cabecalho"><div><h1>Fila de produção</h1><p class="apoio">Pedidos aceitos que ainda não têm todos os fardos. Quando um lote entra no estoque, ele vai para quem está na frente.</p></div><a class="botao principal" href="/Estoque/Lotes">@Icones.Svg("plus")Registrar lote</a></div>
+@if (f.Pedidos.Count == 0) { <p class="vazio">Nada para produzir. Um pedido entra aqui quando falta estoque e você escolhe <strong>Enviar para produção</strong>.</p> }
+else
+{
+    <section class="folha">
+        <h2>O que produzir</h2>
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>Produto</th><th class="num">Falta</th><th class="num">Peças</th><th class="num">Papelão</th><th>Primeiro prazo</th><th>Pedidos</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var x in f.Produzir)
+            {
+                <tr><td data-rotulo="Produto"><strong>@x.Codigo</strong><small>@x.Descricao</small></td><td data-rotulo="Falta" class="num">@x.Falta.Fardos()</td><td data-rotulo="Peças" class="num">@x.Pecas.Qtd()</td><td data-rotulo="Papelão" class="num">@x.AreaM2.Qtd() m²</td>
+                    <td data-rotulo="Primeiro prazo"><span class="@(x.EntregarAte < Formatos.Hoje ? "alerta" : null)">@x.EntregarAte.Dia()</span>@if (x.Urgente) { <small class="alerta">Urgente</small> }</td>
+                    <td data-rotulo="Pedidos"><span>@foreach (var p in x.Pedidos) { <a href="/Pedidos/@p">@p</a> @(p == x.Pedidos[^1] ? "" : ", ") }</span></td><td><a href="/Estoque/Lotes?caixa=@x.CaixaId">Registrar lote</a></td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+    <section class="folha">
+        <h2>Pedidos, na ordem de atendimento</h2>
+        <p class="apoio">Urgente primeiro, depois o prazo de entrega e a chegada na fila.</p>
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entregar até</th><th>Na fila desde</th><th>Já separado</th></tr></thead>
+            <tbody>
+            @foreach (var p in f.Pedidos)
+            {
+                <tr><td data-rotulo="Pedido"><a href="/Pedidos/@p.Id">@p.Id</a></td><td data-rotulo="Cliente"><a href="/Pedidos/@p.Id"><strong>@p.Cliente</strong></a><small>@p.Cidade - @p.Uf</small></td>
+                    <td data-rotulo="Entregar até"><span class="@(p.EntregarAte < Formatos.Hoje ? "alerta" : null)">@p.EntregarAte.Dia()</span>@if (p.Urgente) { <small class="alerta">Urgente</small> }</td><td data-rotulo="Na fila desde">@p.NaFilaEm.DataHora()</td>
+                    <td data-rotulo="Já separado">@p.Reservado.Qtd() de @p.Fardos.Fardos()<meter min="0" max="@p.Fardos" value="@p.Reservado">@p.Reservado</meter></td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+}

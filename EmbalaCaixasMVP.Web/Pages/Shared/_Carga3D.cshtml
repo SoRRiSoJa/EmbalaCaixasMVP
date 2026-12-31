@@ -1,0 +1,91 @@
+@using System.Text.Json
+@model CargaModel
+@{
+    var c = Model.Carga; 
+    int.TryParse(ViewContext.HttpContext.Request.Query["veiculo"], out var escolhido); if (escolhido < 1 || escolhido > c.Veiculos.Count) escolhido = 1;
+    var dados = JsonSerializer.Serialize(new
+    {
+        escolhido, porParada = Model.PorParada,
+        paradas = c.Paradas.Select(p => new { p.Parada, p.Cliente, cor = CargaModel.CorDaParada(p.Parada) }),
+        caixas = c.Caixas.Select(x => new { x.Id, x.Codigo, x.Descricao, cor = Model.Cor(x.Id), x.CaixasPorFardo, peso = x.FardoPeso }),
+        veiculos = c.Veiculos.Select(v => new
+        {
+            v.Ordem, v.Descricao, v.Comprimento, v.Largura, v.Altura, v.Paredes,
+            paletes = v.Paletes.Select(p => new[] { p.Numero, p.Parede, p.X, p.Z, p.TamanhoX, p.TamanhoZ, p.AlturaBase }),
+            fardos = v.Fardos.Select(f => new object?[] { f.Sequencia, f.CaixaId, f.Parede, f.Nivel, f.Palete, f.X, f.Y, f.Z, f.TamanhoX, f.TamanhoY, f.TamanhoZ, f.Lote, f.Parada, f.PedidoId })
+        })
+    }, JsonSerializerOptions.Web);
+}
+<div class="cabecalho">
+    <div>
+        <a class="volta" href="@Model.Origem">@Icones.Svg("arrow-left")@Model.NomeOrigem</a>
+        <h1>@(Model.PorParada ? $"{c.Paradas.Count} entregas no mesmo veículo" : Model.Clientes)</h1>
+    </div>
+    <a class="botao" href="@(Model.Relatorio)">@Icones.Svg("file-text")Abrir relatório</a>
+</div>
+@if (c.FardosFora > 0) { <p class="aviso falha">@c.FardosFora.Fardos() ficaram de fora desta carga. <a href="/Pedidos/@c.PedidoId#carga">Recalcular com outros veículos</a></p> }
+@if (c.Veiculos.Count == 0) { <p class="vazio">Nenhum fardo coube nos veículos escolhidos.</p> }
+else
+{
+<div class="bancada" id="bancada">
+    <div class="cena">
+        <canvas id="cena" tabindex="0" aria-label="Carga em 3D. Arraste para girar, use a roda para aproximar e clique em um fardo para ver os dados."></canvas>
+        <p class="sem-3d" hidden>Este navegador não abriu a visão 3D. O relatório tem os mesmos dados em desenho.</p>
+        <div class="vistas" role="group" aria-label="Ponto de vista">
+            <button type="button" data-vista="geral" aria-pressed="true">Geral</button><button type="button" data-vista="porta" aria-pressed="false">Porta</button><button type="button" data-vista="lado" aria-pressed="false">Lado</button><button type="button" data-vista="cima" aria-pressed="false">Cima</button>
+            @if (Model.PorParada) { <button type="button" id="cor-por" aria-pressed="true">Cor por entrega</button> }
+            <button type="button" id="tela-cheia">@Icones.Svg("maximize")<span>Tela cheia</span></button>
+        </div>
+        <div class="controles">
+            <label for="explodir">Separar fardos</label><input type="range" id="explodir" min="0" max="100" value="0"><output for="explodir" id="explodir-valor">0%</output>
+            <label for="passo">Carregar até o passo</label><input type="range" id="passo" min="0" max="1" value="1"><output for="passo" id="passo-valor"></output>
+            <button type="button" class="botao" id="tocar">@Icones.Svg("play")<span>Ver o carregamento</span></button>
+        </div>
+    </div>
+    <div class="painel">
+        @if (c.Veiculos.Count > 1)
+        {
+            <div class="escolha" role="group" aria-label="Veículo">
+                @foreach (var v in c.Veiculos) { <button type="button" data-veiculo="@v.Ordem" aria-pressed="@(v.Ordem == escolhido ? "true" : "false")">@v.Descricao</button> }
+            </div>
+        }
+        @foreach (var v in c.Veiculos)
+        {
+            <section data-dados="@v.Ordem" hidden="@(v.Ordem != escolhido)">
+                <h2>@v.Descricao <small>@Formatos.Placa(v.Placa), @v.Comprimento.Metros() × @v.Largura.Metros() × @v.Altura.Metros() m</small></h2>
+                <dl class="medidores">
+                    <div><dt>Volume ocupado</dt><dd>@v.VolumeOcupado.Pct()</dd><meter min="0" max="1" value="@v.VolumeOcupado.ToString(System.Globalization.CultureInfo.InvariantCulture)"></meter></div>
+                    <div><dt>Peso, @v.Peso.Kg() de @v.CapacidadeKg.Qtd() kg</dt><dd>@v.PesoOcupado.Pct()</dd><meter min="0" max="1" value="@v.PesoOcupado.ToString(System.Globalization.CultureInfo.InvariantCulture)"></meter></div>
+                </dl>
+                @foreach (var a in LinhaCarga.Equilibrio(v)) { <p class="nota">@a</p> }
+                @if (v.Eixos is { } e) { <h3>Peso nos eixos</h3><partial name="_Eixos" model="new EixosTela(e, c.Paradas)" /> }
+                <h3>Paredes, da frente para a porta</h3>
+                <div class="paredes" role="group" aria-label="Parede em destaque">
+                    <button type="button" data-parede="0" aria-pressed="true"><strong>Todas</strong><span>@v.Fardos.Count.Fardos()</span></button>
+                    @foreach (var g in v.Fardos.GroupBy(f => f.Parede))
+                    {
+                        <button type="button" data-parede="@g.Key" aria-pressed="false"><strong>Parede @g.Key@(Model.PorParada ? $", entrega {g.First().Parada}" : "")</strong><span>passos @g.Min(f => f.Sequencia) a @g.Max(f => f.Sequencia)</span>
+                            <i>@foreach (var x in g.GroupBy(f => f.CaixaId)) { <span class="chapa cor-@(c.Caixas.ToList().FindIndex(k => k.Id == x.Key) % CargaModel.Cores.Length)"></span>@($"{Model.Caixa(x.Key).Codigo}: {x.Count()} ") }</i></button>
+                    }
+                </div>
+            </section>
+        }
+        <section class="fardo-escolhido" aria-live="polite" id="escolhido"><h3>Fardo</h3><p>Clique em um fardo para ver a caixa, o lote e a posição.</p></section>
+        @if (Model.PorParada)
+        {
+            <div class="legenda" role="group" aria-label="Entregas em destaque">
+                <h3>Entregas, na ordem</h3>
+                @foreach (var p in c.Paradas) { <button type="button" data-parada="@p.Parada" aria-pressed="false"><span class="chapa cor-@((p.Parada - 1) % CargaModel.Cores.Length)"></span><strong>@p.Parada. @p.Cliente</strong> @p.Fardos.Fardos()</button> }
+            </div>
+        }
+        <div class="legenda" role="group" aria-label="Caixas em destaque">
+            <h3>Caixas</h3>
+            @foreach (var x in c.Caixas)
+            {
+                <button type="button" data-caixa="@x.Id" aria-pressed="false"><span class="chapa cor-@(c.Caixas.ToList().IndexOf(x) % CargaModel.Cores.Length)"></span><strong>@x.Codigo</strong> @x.Descricao</button>
+            }
+        </div>
+    </div>
+</div>
+<script type="application/json" id="dados-carga">@Html.Raw(dados)</script>
+}

@@ -73,7 +73,7 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
 {
     internal const string Colunas = """
         c.id, c.codigo, c.descricao, c.onda, c.comprimento, c.largura, c.altura, c.gramatura, c.caixas_por_fardo, c.fardo_comprimento, c.fardo_largura, c.fardo_altura, c.fardo_peso,
-        c.empilhamento_maximo::int as empilhamento_maximo, c.pode_tombar, c.ativo
+        c.empilhamento_maximo::int as empilhamento_maximo, c.pode_tombar, c.ativo, c.modelo, c.cor, c.resina, c.preco
         """;
 
     public Task<IReadOnlyList<CaixaDto>> ListarAsync(string? busca, bool inativas, CancellationToken ct) => db.ListarAsync<CaixaDto>(
@@ -85,13 +85,14 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
         "select exists (select 1 from caixa where upper(codigo) = upper(@codigo) and id is distinct from @excetoId)", new { codigo, excetoId }, ct);
 
     public Task<long> InserirAsync(CaixaDto caixa, CancellationToken ct) => db.ValorAsync<long>("""
-        insert into caixa (codigo, descricao, onda, comprimento, largura, altura, gramatura, caixas_por_fardo, fardo_comprimento, fardo_largura, fardo_altura, fardo_peso, empilhamento_maximo, pode_tombar, ativo)
-        values (@Codigo, @Descricao, @onda, @Comprimento, @Largura, @Altura, @Gramatura, @CaixasPorFardo, @FardoComprimento, @FardoLargura, @FardoAltura, @FardoPeso, @EmpilhamentoMaximo, @PodeTombar, @Ativo) returning id
+        insert into caixa (codigo, descricao, onda, comprimento, largura, altura, gramatura, caixas_por_fardo, fardo_comprimento, fardo_largura, fardo_altura, fardo_peso, empilhamento_maximo, pode_tombar, ativo, modelo, cor, resina, preco)
+        values (@Codigo, @Descricao, @onda, @Comprimento, @Largura, @Altura, @Gramatura, @CaixasPorFardo, @FardoComprimento, @FardoLargura, @FardoAltura, @FardoPeso, @EmpilhamentoMaximo, @PodeTombar, @Ativo, @modelo, @cor, @Resina, @Preco) returning id
         """, Parametros(caixa), ct);
 
     public async Task<bool> AtualizarAsync(CaixaDto caixa, CancellationToken ct) => await db.ExecutarAsync("""
         update caixa set codigo = @Codigo, descricao = @Descricao, onda = @onda, comprimento = @Comprimento, largura = @Largura, altura = @Altura, gramatura = @Gramatura, caixas_por_fardo = @CaixasPorFardo,
-               fardo_comprimento = @FardoComprimento, fardo_largura = @FardoLargura, fardo_altura = @FardoAltura, fardo_peso = @FardoPeso, empilhamento_maximo = @EmpilhamentoMaximo, pode_tombar = @PodeTombar, ativo = @Ativo
+               fardo_comprimento = @FardoComprimento, fardo_largura = @FardoLargura, fardo_altura = @FardoAltura, fardo_peso = @FardoPeso, empilhamento_maximo = @EmpilhamentoMaximo, pode_tombar = @PodeTombar, ativo = @Ativo,
+               modelo = @modelo, cor = @cor, resina = @Resina, preco = @Preco
          where id = @Id
         """, Parametros(caixa), ct) == 1;
 
@@ -100,6 +101,8 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
     {
         var p = new DynamicParameters(c);
         p.Add("onda", c.Onda.ToString());
+        p.Add("modelo", c.Modelo.ToString());
+        p.Add("cor", c.Cor.ToString());
         return p;
     }
 }
@@ -107,7 +110,9 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
 public sealed class VeiculoRepository(SessaoDb db) : IVeiculoRepository
 {
     private const string Consulta = """
-        select v.id, v.placa, v.descricao, v.tipo, v.comprimento, v.largura, v.altura, v.porta_largura, v.porta_altura, v.capacidade_kg, v.custo_saida, v.custo_km, v.situacao, v.ativo,
+        select v.id, v.placa, v.descricao, v.tipo, v.comprimento, v.largura, v.altura, v.porta_largura, v.porta_altura, v.capacidade_kg, v.custo_saida, v.custo_km, v.custo_hora, v.situacao, v.ativo,
+               v.eixo_dianteiro, v.eixo_traseiro, v.tara_dianteira_kg, v.tara_traseira_kg, v.limite_dianteiro_kg, v.limite_traseiro_kg,
+               (select max(g.id) from viagem g where g.veiculo_id = v.id and g.status in ('PLANEJADA', 'EM_ROTA')) as viagem_id,
                (select max(p.id) from carga_veiculo cv join carga c on c.id = cv.carga_id join pedido p on p.id = c.pedido_id where cv.veiculo_id = v.id and p.status in ('CONFIRMADO', 'EXPEDIDO')) as pedido_id
           from veiculo v
         """;
@@ -121,13 +126,17 @@ public sealed class VeiculoRepository(SessaoDb db) : IVeiculoRepository
         "select exists (select 1 from veiculo where placa = @placa and id is distinct from @excetoId)", new { placa, excetoId }, ct);
 
     public Task<long> InserirAsync(VeiculoDto veiculo, CancellationToken ct) => db.ValorAsync<long>("""
-        insert into veiculo (placa, descricao, tipo, comprimento, largura, altura, porta_largura, porta_altura, capacidade_kg, custo_saida, custo_km, situacao, ativo)
-        values (@Placa, @Descricao, @tipo, @Comprimento, @Largura, @Altura, @PortaLargura, @PortaAltura, @CapacidadeKg, @CustoSaida, @CustoKm, @situacao, @Ativo) returning id
+        insert into veiculo (placa, descricao, tipo, comprimento, largura, altura, porta_largura, porta_altura, capacidade_kg, custo_saida, custo_km, situacao, ativo,
+                             custo_hora, eixo_dianteiro, eixo_traseiro, tara_dianteira_kg, tara_traseira_kg, limite_dianteiro_kg, limite_traseiro_kg)
+        values (@Placa, @Descricao, @tipo, @Comprimento, @Largura, @Altura, @PortaLargura, @PortaAltura, @CapacidadeKg, @CustoSaida, @CustoKm, @situacao, @Ativo,
+                @CustoHora, @EixoDianteiro, @EixoTraseiro, @TaraDianteiraKg, @TaraTraseiraKg, @LimiteDianteiroKg, @LimiteTraseiroKg) returning id
         """, Parametros(veiculo), ct);
 
     public async Task<bool> AtualizarAsync(VeiculoDto veiculo, CancellationToken ct) => await db.ExecutarAsync("""
         update veiculo set placa = @Placa, descricao = @Descricao, tipo = @tipo, comprimento = @Comprimento, largura = @Largura, altura = @Altura, porta_largura = @PortaLargura, porta_altura = @PortaAltura,
-               capacidade_kg = @CapacidadeKg, custo_saida = @CustoSaida, custo_km = @CustoKm, situacao = @situacao, ativo = @Ativo
+               capacidade_kg = @CapacidadeKg, custo_saida = @CustoSaida, custo_km = @CustoKm, situacao = @situacao, ativo = @Ativo,
+               custo_hora = @CustoHora, eixo_dianteiro = @EixoDianteiro, eixo_traseiro = @EixoTraseiro, tara_dianteira_kg = @TaraDianteiraKg, tara_traseira_kg = @TaraTraseiraKg,
+               limite_dianteiro_kg = @LimiteDianteiroKg, limite_traseiro_kg = @LimiteTraseiroKg
          where id = @Id
         """, Parametros(veiculo), ct) == 1;
 
@@ -135,6 +144,8 @@ public sealed class VeiculoRepository(SessaoDb db) : IVeiculoRepository
         select v.id, v.placa, v.situacao, v.ativo from veiculo v
          where v.id in (select cv.veiculo_id from carga_veiculo cv join carga c on c.id = cv.carga_id where c.pedido_id = @pedidoId) order by v.id for update
         """, new { pedidoId }, ct);
+
+    public Task<VeiculoDto?> TravarAsync(long id, CancellationToken ct) => db.ObterAsync<VeiculoDto>("select id, placa, situacao, ativo from veiculo where id = @id for update", new { id }, ct);
 
     public Task MudarSituacaoAsync(IReadOnlyCollection<long> ids, SituacaoVeiculo situacao, CancellationToken ct) =>
         db.ExecutarAsync("update veiculo set situacao = @situacao where id = any(@ids)", new { ids = ids.ToArray(), situacao = situacao.ToString() }, ct);
@@ -152,12 +163,20 @@ public sealed class ParametrosRepository(SessaoDb db) : IParametrosRepository
 {
     public async Task<ParametrosDto> ObterAsync(CancellationToken ct) => (await db.ObterAsync<ParametrosDto>("""
         select empresa, cep, logradouro, numero, bairro, cidade, uf, latitude, longitude, apoio_minimo_pct::int as apoio_minimo_pct,
-               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg from parametros
-        """, null, ct))!;
+               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg, ipi_pct, velocidade_media, minutos_parada, minutos_cem_fardos, jornada_horas from parametros
+        """, null, ct))! with
+    {
+        Precos = [.. (await db.ListarAsync<(string Onda, decimal? Preco)>("select onda, preco_m2 from preco_onda", null, ct)).Select(p => new PrecoOnda(Enum.Parse<TipoOnda>(p.Onda), p.Preco)).OrderBy(p => p.Onda)]
+    };
 
-    public Task SalvarAsync(ParametrosDto p, CancellationToken ct) => db.ExecutarAsync("""
+    public async Task SalvarAsync(ParametrosDto p, CancellationToken ct)
+    {
+        foreach (var preco in p.Precos) await db.ExecutarAsync("update preco_onda set preco_m2 = @PrecoM2 where onda = @onda", new { preco.PrecoM2, onda = preco.Onda.ToString() }, ct);
+        await db.ExecutarAsync("""
         update parametros set empresa = @Empresa, cep = @Cep, logradouro = @Logradouro, numero = @Numero, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @Latitude, longitude = @Longitude,
                apoio_minimo_pct = @ApoioMinimoPct, palete_comprimento = @PaleteComprimento, palete_largura = @PaleteLargura, palete_altura_base = @PaleteAlturaBase,
-               palete_altura_maxima = @PaleteAlturaMaxima, palete_peso_kg = @PaletePesoKg, palete_carga_kg = @PaleteCargaKg
+               palete_altura_maxima = @PaleteAlturaMaxima, palete_peso_kg = @PaletePesoKg, palete_carga_kg = @PaleteCargaKg,
+               ipi_pct = @IpiPct, velocidade_media = @VelocidadeMedia, minutos_parada = @MinutosParada, minutos_cem_fardos = @MinutosCemFardos, jornada_horas = @JornadaHoras
         """, p with { Empresa = p.Empresa.Trim(), Logradouro = Sql.Nulo(p.Logradouro), Numero = Sql.Nulo(p.Numero), Bairro = Sql.Nulo(p.Bairro), Cidade = Sql.Nulo(p.Cidade), Uf = Sql.Nulo(p.Uf) }, ct);
+    }
 }

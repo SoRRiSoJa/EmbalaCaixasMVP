@@ -3,7 +3,7 @@ namespace EmbalaCaixasMVP.Arrumacao;
 /// <summary>
 /// Carroceria sendo carregada de verdade: um item só entra se ficar apoiado, se quem está embaixo aguentar e se o peso total couber.
 /// </summary>
-internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoioMinimo, Item?[] itens)
+internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoioMinimo, Item?[] itens, Eixos? eixos = null)
 {
     /// <summary>Tamanho, em milímetros, de cada faixa do comprimento. Só quem está nas mesmas faixas do item novo é comparado com ele.</summary>
     private const int Faixa = 400;
@@ -19,6 +19,36 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
     public long Peso { get; private set; }
     public long Volume { get; private set; }
     public int ComprimentoUsado { get; private set; }
+    /// <summary>Algum item foi recusado porque o eixo dianteiro passaria do limite.</summary>
+    public bool FrentePesada { get; private set; }
+    /// <summary>Peso vezes posição no comprimento, para achar o peso em cada eixo.</summary>
+    private double _momento;
+    /// <summary>Onde começa o item mais próximo da porta entre os que descem depois do grupo atual.</summary>
+    private int _fundo = -1;
+    private int _entrega = int.MaxValue;
+
+    /// <summary>Cópia independente, para testar outra arrumação da próxima entrega sobre a mesma carga.</summary>
+    public Montagem Clonar()
+    {
+        var m = new Montagem(espaco, capacidadeGramas, apoioMinimo, itens, eixos)
+        {
+            Peso = Peso, Volume = Volume, ComprimentoUsado = ComprimentoUsado, FrentePesada = FrentePesada, _momento = _momento, _fundo = _fundo, _entrega = _entrega
+        };
+        m._colocados.AddRange(_colocados);
+        m._apoios.AddRange(_apoios);
+        m._sobre.AddRange(_sobre);
+        m._acrescimo.AddRange(_acrescimo);
+        for (var f = 0; f < _faixas.Length; f++) m._faixas[f].AddRange(_faixas[f]);
+        return m;
+    }
+
+    /// <summary>Começa a carregar outra entrega. O que já está no veículo desce depois dela e não pode ficar no caminho.</summary>
+    public void Iniciar(int entrega)
+    {
+        if (entrega == _entrega) return;
+        _entrega = entrega;
+        _fundo = _colocados.Count == 0 ? -1 : _colocados.Max(c => c.X);
+    }
 
     /// <summary>Solta o item sobre o ponto (x, z). Ele desce até encostar em algo; se não puder ficar ali, nada muda.</summary>
     public bool Colocar(int tipo, Orientacao o, int x, int z)
@@ -52,10 +82,21 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
             // Em ordem de entrada, para o arredondamento da soma dos pesos não depender das faixas.
             _contato.Sort((a, b) => a.Indice.CompareTo(b.Indice));
             apoios = [.. _contato.Select(c => (c.Indice, (double)c.Area / area))];
-            if (!Aguentam(apoios, item.Peso)) return false;
         }
 
+        if (_fundo >= x + o.X && !CaminhoLivre(x + o.X, y, z, o)) return false;
+        var momento = _momento + item.Peso * (x + o.X / 2d);
+        if (eixos is not null)
+        {
+            // Carregar na ordem inversa das entregas passa pelos mesmos pesos da viagem: respeitar aqui é respeitar em todos os trechos.
+            var (dianteiro, traseiro) = eixos.Pesos(Peso + item.Peso, momento);
+            if (dianteiro > eixos.LimiteDianteiroKg * 1000d) { FrentePesada = true; return false; }
+            if (traseiro > eixos.LimiteTraseiroKg * 1000d) return false;
+        }
+        if (y > 0 && !Aguentam(apoios, item.Peso)) return false;
+
         for (var f = primeira; f <= ultima; f++) _faixas[f].Add(_colocados.Count);
+        _momento = momento;
         _colocados.Add(new(tipo, x, y, z, o));
         _apoios.Add(apoios);
         _sobre.Add(0);
@@ -63,6 +104,18 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
         Peso += item.Peso;
         Volume += (long)o.X * o.Y * o.Z;
         ComprimentoUsado = Math.Max(ComprimentoUsado, x + o.X);
+        return true;
+    }
+
+    /// <summary>Quem desce depois não pode estar entre o item e a porta.</summary>
+    private bool CaminhoLivre(int x, int y, int z, Orientacao o)
+    {
+        for (var f = x / Faixa; f < _faixas.Length; f++)
+            foreach (var i in _faixas[f])
+            {
+                var c = _colocados[i];
+                if (c.X >= x && itens[c.Tipo]!.Entrega != _entrega && c.Y < y + o.Y && y < c.FimY && c.Z < z + o.Z && z < c.FimZ) return false;
+            }
         return true;
     }
 

@@ -1,0 +1,83 @@
+@page "/Viagens/{id:long}"
+@model ViagemVerModel
+@{
+    var v = Model.Viagem; var veiculo = Model.Veiculo; ViewData["Title"] = $"Viagem {v.Id}";
+    var paradas = v.Entregas.GroupBy(e => e.Parada).ToList();
+    var receita = v.Entregas.All(e => e.Receita is not null) ? v.Entregas.Sum(e => e.Receita) : null;
+}
+<a class="volta" href="/Viagens">@Icones.Svg("arrow-left")Viagens</a>
+<div class="cabecalho">
+    <div>
+        <h1>@(paradas.Count == 1 ? v.Entregas[0].Cliente : $"{paradas.Count} entregas com o {v.Veiculo}")</h1>
+        <p>Viagem @v.Id <partial name="_StatusViagem" model="v.Status" /></p>
+        <p class="apoio">@v.Veiculo, @Formatos.Placa(v.Placa). @v.Metros.Km() em @v.Segundos.Duracao(), da saída à volta@(v.Distancias == OrigemDistancias.ESTIMADAS ? " (estimativa, sem mapa de ruas)" : ", pelo mapa de ruas").</p>
+    </div>
+    <div class="acoes">
+        @if (v.Status == StatusViagem.PLANEJADA)
+        {
+            <form method="post" asp-page-handler="Sair" data-uma-vez data-confirmar="Registrar a saída da viagem @v.Id? O estoque dos pedidos será baixado."><button class="botao principal">Registrar saída</button></form>
+        }
+        <a class="botao" href="/Viagens/@v.Id/Carga">@Icones.Svg("package")Ver em 3D</a><a class="botao" href="/Viagens/@v.Id/Relatorio">@Icones.Svg("file-text")Abrir relatório</a>
+        @if (v.Status == StatusViagem.PLANEJADA)
+        {
+            <form method="post" asp-page-handler="Desfazer" data-uma-vez data-confirmar="Desfazer a viagem @v.Id? Os pedidos continuam confirmados e podem entrar em outra."><button class="botao perigo">Desfazer viagem</button></form>
+        }
+    </div>
+</div>
+<div class="duas viagem">
+    <section class="folha principal-coluna">
+        <h2>Ordem de entrega</h2>
+        <ol class="paradas">
+            @foreach (var g in paradas)
+            {
+                var p = g.First();
+                <li>
+                    <span class="ordem cor-@((g.Key - 1) % CargaModel.Cores.Length)">@g.Key</span>
+                    <div>
+                        <strong>@p.Cliente</strong><small>@p.Endereco</small>
+                        <small>@p.Metros.Km() @(g.Key == 1 ? "desde a fábrica" : "desde a entrega anterior"), chega @p.ChegadaSegundos.Duracao() depois da saída</small>
+                        <ul>
+                        @foreach (var e in g)
+                        {
+                            <li><span><a href="/Pedidos/@e.PedidoId">Pedido @e.PedidoId</a>: @e.Fardos.Fardos(), @e.PesoKg.Qtd() kg, até @e.EntregarAte.Dia()@if (e.Urgente) { <b class="alerta">urgente</b> }</span>
+                                @if (e.EntregueEm is not null) { <small>Entregue em @e.EntregueEm.DataHora()</small> }
+                                else if (v.Status == StatusViagem.EM_ROTA) { <form method="post" asp-page-handler="Entregar" data-uma-vez><input type="hidden" name="pedido" value="@e.PedidoId"><button class="botao">Registrar entrega</button></form> }
+                                @if (!string.IsNullOrEmpty(e.Observacao)) { <small>@e.Observacao</small> }</li>
+                        }
+                        </ul>
+                    </div>
+                </li>
+            }
+        </ol>
+    </section>
+    <section class="folha">
+        <h2>Rota</h2>
+        <figure>@Desenhos.Rota(v, CargaModel.CorDaParada)<figcaption>Posição dos clientes em volta da fábrica (F). A linha não segue as ruas.</figcaption></figure>
+        @if (Model.Mapa is { } mapa) { <p><a href="@mapa" target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a><small>Envia ao Google as coordenadas dos clientes. A rota dele é a de carro: confira as restrições a caminhão.</small></p> }
+    </section>
+</div>
+<section class="folha">
+    <h2>Custo e resultado</h2>
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Pedido</th><th class="num">Parte no custo</th><th class="num">Rende, sem IPI</th><th class="num">Entrega sobre a receita</th></tr></thead>
+        <tbody>@foreach (var e in v.Entregas) { <tr><td data-rotulo="Pedido"><a href="/Pedidos/@e.PedidoId">@e.PedidoId</a><small>@e.Cliente</small></td><td data-rotulo="Custo" class="num">@e.Custo.Moeda()</td><td data-rotulo="Rende" class="num">@(e.Receita?.Moeda() ?? "sem preço")</td><td data-rotulo="Entrega" class="num">@(e.Receita is > 0 ? (e.Custo / e.Receita.Value).Pct() : "–")</td></tr> }</tbody>
+        <tfoot><tr><th>Viagem</th><td data-rotulo="Custo" class="num">@v.Custo.Moeda()</td><td data-rotulo="Rende" class="num">@(receita?.Moeda() ?? "–")</td><td data-rotulo="Entrega" class="num">@(receita is > 0 ? (v.Custo / receita.Value).Pct() : "–")</td></tr></tfoot>
+    </table></div>
+    <p class="apoio">O custo da viagem é repartido pelo espaço que cada pedido ocupa no veículo e pela distância até o cliente.</p>
+    @if (v.PlanoComprovado)
+    {
+        <p class="aviso"><strong>Menor custo comprovado.</strong> @(v.ViagensDoPlano == 1 ? "Esta viagem custa" : $"As {v.ViagensDoPlano} viagens deste plano custam") @v.PlanoCusto.Moeda(). Nenhuma outra divisão dos mesmos pedidos entre os veículos escolhidos sai por menos, com estas distâncias e custos.</p>
+    }
+    else if (v.PlanoMinimo is { } minimo)
+    {
+        <p class="aviso">O plano inteiro custa @v.PlanoCusto.Moeda(). Nenhum outro poderia custar menos de @minimo.Moeda(): a economia ainda possível é de, no máximo, @((v.PlanoCusto - minimo).Moeda()).</p>
+    }
+    else { <p class="nota">O plano inteiro custa @v.PlanoCusto.Moeda(). Com mais de 12 pedidos por vez, ele é o melhor que o sistema achou no tempo de busca, sem prova de que seja o menor.</p> }
+</section>
+<section class="folha">
+    <h2>Carga</h2>
+    <div class="veiculos-carga"><a href="/Viagens/@v.Id/Carga">@Desenhos.Lateral(veiculo, f => CargaModel.CorDaParada(f.Parada))<strong>@veiculo.Descricao</strong><small>@veiculo.Fardos.Count.Fardos()@(veiculo.Paletes.Count > 0 ? $" em {veiculo.Paletes.Count} paletes" : ""), @v.Modo.Rotulo().ToLowerInvariant()</small><span>Volume @v.VolumeOcupado.Pct(), peso @v.PesoOcupado.Pct()</span></a></div>
+    @foreach (var a in LinhaCarga.Equilibrio(veiculo)) { <p class="nota">@a</p> }
+    @if (veiculo.Eixos is { } eixos) { <h3>Peso nos eixos</h3><partial name="_Eixos" model="new EixosTela(eixos, Model.Carga.Paradas)" /> }
+    else { <p class="apoio">O peso por eixo não foi conferido, porque o cadastro deste veículo não tem os dados dos eixos.</p> }
+</section>

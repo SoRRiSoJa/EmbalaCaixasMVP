@@ -54,7 +54,7 @@ def er(tabs,extra=(),dirr='LR'):
                 s+=f'"{r}"->"{t}"[{"arrowhead=tee" if um else ""}];'
     return dot(s+'}')
 DEST={'usuario':('login','nivel'),'cliente':('nome','cep','latitude','longitude'),'caixa':('codigo','onda','caixas_por_fardo','fardo_peso','empilhamento_maximo'),'veiculo':('placa','tipo','capacidade_kg','custo_km','situacao'),
-'lote':('numero','fabricado_em','saldo','reservado'),'pedido':('status','entregar_ate','aviso_carga'),'pedido_item':('fardos',),'pedido_lote':('fardos',),'movimento_estoque':('tipo','fardos','saldo'),
+'lote':('numero','fabricado_em','saldo','reservado'),'pedido':('status','entregar_ate','aviso_carga'),'pedido_item':('fardos','preco_unitario'),'viagem':('status','custo','plano_minimo'),'viagem_parada':('ordem','parada','chegada_segundos'),'pedido_lote':('fardos',),'movimento_estoque':('tipo','fardos','saldo'),
 'carga':('modo','custo'),'carga_veiculo':('ordem','volume_ocupado'),'carga_palete':('numero','parede'),'carga_fardo':('sequencia','parede','nivel','x','y','z')}
 # ---------- casos de uso
 def ucd(atores_e,atores_d,ovais,ligE,ligD,ocultos=(),inc=(),titulo='',gen=False):
@@ -70,7 +70,7 @@ def ucd(atores_e,atores_d,ovais,ligE,ligD,ocultos=(),inc=(),titulo='',gen=False)
     for a,l in ligD.items():
         for i in l: s+=f'<line x1="{pos[a][0]-18}" y1="{pos[a][1]-6}" x2="{ox+112}" y2="{y(i)}" stroke="#84939a"/>'
     oy={}
-    for k,(nome) in enumerate(ocultos): oy[k]=int(62+(n-1)*passo*(k+1)/(len(ocultos)+1))
+    for k,(nome) in enumerate(ocultos): oy[k]=int(62+(n-1)*passo*((k+1)/(len(ocultos)+1) if n>4 else k/max(1,len(ocultos)-1)))
     for i,k in inc: s+=f'<line x1="{ox+110}" y1="{y(i)}" x2="452" y2="{oy[k]}" stroke="#1d5c4c" stroke-dasharray="4 3"/>'
     for i,(uid,nome) in enumerate(ovais): s+=f'<ellipse cx="{ox}" cy="{y(i)}" rx="114" ry="19" fill="#dcebe5" stroke="#1d5c4c"/><text x="{ox}" y="{y(i)+4}" text-anchor="middle" font-size="10.5">{uid} {nome}</text>'
     for k,nome in enumerate(ocultos):
@@ -86,9 +86,9 @@ def linhatoc(n,num,t):
 css=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'ers.css')).read()
 svg=open(PJ+'icone.svg').read()
 capa=f'''<section class="capa"><div class="faixa"><img src="icone.svg" alt=""><b>EmbalaCaixasMVP</b></div>
-<div class="tit"><p class="doc">Especificação de Requisitos de Software</p><h1>EmbalaCaixasMVP</h1><p class="sub">Gestão de estoque, pedidos e carga para fábricas de caixas de papelão</p></div>
-<dl><div><dt>Versão do documento</dt><dd>1.0</dd></div><div><dt>Data</dt><dd>31 de dezembro de 2026</dd></div><div><dt>Responsável</dt><dd>SoRRiSoJa</dd></div></dl></section>'''
+<div class="tit"><p class="doc">Especificação de Requisitos de Software</p><h1>EmbalaCaixasMVP</h1><p class="sub">Gestão de estoque, produção, pedidos e entregas para fábricas de papelão</p></div>
+<dl><div><dt>Versão do documento</dt><dd>1.1</dd></div><div><dt>Data</dt><dd>31 de dezembro de 2026</dd></div><div><dt>Responsável</dt><dd>SoRRiSoJa</dd></div></dl></section>'''
 sumario='<section class="sumario"><h2 class="semnum">Sumário</h2><ol>'+''.join(linhatoc(*t) for t in toc if t[0]<=3)+'</ol></section>'
-doc=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>EmbalaCaixasMVP: Especificação de Requisitos de Software, versão 1.0</title><style>{css}</style></head><body>{capa}{HIST}{sumario}{"".join(corpo)}</body></html>'
+doc=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>EmbalaCaixasMVP: Especificação de Requisitos de Software, versão 1.1</title><style>{css}</style></head><body>{capa}{HIST}{sumario}{"".join(corpo)}</body></html>'
 open(O+'site/ers.html','w').write(doc); json.dump(toc,open(O+'toc.json','w'))
 print(len(doc),'bytes',nfig[0],'figuras',ntab[0],'tabelas',len(UC),'UC')

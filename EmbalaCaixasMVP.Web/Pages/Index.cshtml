@@ -6,7 +6,7 @@
         <h1>@(n.Confirmados switch { 0 => "Nenhuma carga para expedir", 1 => "1 carga para expedir", var x => $"{x} cargas para expedir" })</h1>
         @if (n.Atrasados > 0) { <p class="alerta">@(n.Atrasados == 1 ? "1 passou" : $"{n.Atrasados} passaram") da data de entrega.</p> }
     </div>
-    <a class="botao principal" href="/Pedidos/Editar">@Icones.Svg("plus")Novo pedido</a>
+    <div class="acoes">@if (n.Confirmados > 0) { <a class="botao" href="/Viagens/Planejar">@Icones.Svg("route")Planejar entregas</a> }<a class="botao principal" href="/Pedidos/Editar">@Icones.Svg("plus")Novo pedido</a></div>
 </div>
 <div class="duas">
     <div class="principal-coluna">
@@ -21,6 +21,7 @@
                         <span><small>Carga</small>@p.Fardos.Fardos(), @p.VolumeM3.Qtd() m³</span>
                         <span class="onde"><small>Veículos</small>
                             @if (p.AvisoCarga is not null) { <b class="alerta">Precisa de atenção</b> }
+                            else if (p.ViagemId is { } viagem) { <text>Viagem @viagem</text> }
                             else if (!p.TemCarga) { <text>Calculando</text> }
                             else if (p.FardosFora > 0) { <b class="alerta">@p.FardosFora.Fardos() de fora</b> }
                             else { @p.Veiculos }
@@ -39,13 +40,23 @@
                         <span class="quem"><strong>@p.Cliente</strong><small>Pedido @p.Id, @p.Cidade - @p.Uf</small></span>
                         <span><small>Entregar até</small>@p.EntregarAte.Dia()</span>
                         <span><small>Carga</small>@p.Fardos.Fardos()</span>
-                        <span class="onde"><small>Veículos</small>@p.Veiculos</span>
+                        <span class="onde"><small>Veículos</small>@(p.ViagemId is { } viagem ? $"Viagem {viagem}" : p.Veiculos)</span>
                     </a></li>
                 }
             </ul>
         }
     </div>
     <aside class="lateral">
+        <section>
+            <h2>Produção</h2>
+            <p class="numero">@n.NaFila <span>@(n.NaFila == 1 ? "pedido na fila" : "pedidos na fila")</span></p>
+            <a href="/Producao">Ver o que produzir</a>
+        </section>
+        <section>
+            <h2>Viagens</h2>
+            <p class="numero">@n.ViagensPlanejadas <span>@(n.ViagensPlanejadas == 1 ? "planejada" : "planejadas"), @n.ViagensEmRota em rota</span></p>
+            <a href="/Viagens">Ver viagens</a>
+        </section>
         <section>
             <h2>Galpão</h2>
             <p class="numero">@n.FardosNoGalpao.Qtd() <span>fardos</span></p>

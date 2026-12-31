@@ -14,8 +14,12 @@ caixa|fardo_peso|integer||NO
 caixa|empilhamento_maximo|smallint||NO
 caixa|pode_tombar|boolean||NO
 caixa|ativo|boolean||NO
+caixa|modelo|character varying|20|NO
+caixa|cor|character varying|10|NO
+caixa|resina|boolean||NO
+caixa|preco|numeric|12,4|YES
 carga|id|bigint||NO
-carga|pedido_id|bigint||NO
+carga|pedido_id|bigint||YES
 carga|modo|character varying|20|NO
 carga|distancia_km|numeric|8,1|YES
 carga|custo|numeric|12,2|NO
@@ -25,6 +29,8 @@ carga|duracao_ms|integer||NO
 carga|combinacoes|jsonb||NO
 carga|sobras|jsonb||NO
 carga|criado_em|timestamp with time zone||NO
+carga|viagem_id|bigint||YES
+carga|custo_minimo|numeric|12,2|YES
 carga_fardo|carga_veiculo_id|bigint||NO
 carga_fardo|sequencia|integer||NO
 carga_fardo|caixa_id|bigint||NO
@@ -38,6 +44,8 @@ carga_fardo|z|integer||NO
 carga_fardo|tamanho_x|integer||NO
 carga_fardo|tamanho_y|integer||NO
 carga_fardo|tamanho_z|integer||NO
+carga_fardo|pedido_id|bigint||NO
+carga_fardo|parada|smallint||NO
 carga_palete|carga_veiculo_id|bigint||NO
 carga_palete|numero|smallint||NO
 carga_palete|parede|smallint||NO
@@ -65,6 +73,8 @@ carga_veiculo|comprimento_usado|integer||NO
 carga_veiculo|paredes|smallint||NO
 carga_veiculo|centro_x|numeric|5,4|NO
 carga_veiculo|centro_z|numeric|5,4|NO
+carga_veiculo|eixos|jsonb||YES
+carga_veiculo|recuo_frontal|integer||NO
 chave_idempotencia|chave|uuid||NO
 chave_idempotencia|operacao|character varying|100|NO
 chave_idempotencia|criado_em|timestamp with time zone||NO
@@ -131,6 +141,11 @@ parametros|palete_altura_base|integer||NO
 parametros|palete_altura_maxima|integer||NO
 parametros|palete_peso_kg|numeric|6,2|NO
 parametros|palete_carga_kg|integer||NO
+parametros|ipi_pct|numeric|5,2|NO
+parametros|velocidade_media|integer||NO
+parametros|minutos_parada|integer||NO
+parametros|minutos_cem_fardos|integer||NO
+parametros|jornada_horas|numeric|4,1|NO
 pedido|id|bigint||NO
 pedido|cliente_id|bigint||NO
 pedido|status|character varying|20|NO
@@ -143,12 +158,20 @@ pedido|confirmado_em|timestamp with time zone||YES
 pedido|expedido_em|timestamp with time zone||YES
 pedido|entregue_em|timestamp with time zone||YES
 pedido|cancelado_em|timestamp with time zone||YES
+pedido|urgente|boolean||NO
+pedido|na_fila_em|timestamp with time zone||YES
+pedido|desconto_pct|numeric|5,2|NO
+pedido|frete_cobrado|numeric|12,2|NO
+pedido|ipi_pct|numeric|5,2|NO
 pedido_item|pedido_id|bigint||NO
 pedido_item|caixa_id|bigint||NO
 pedido_item|fardos|integer||NO
+pedido_item|preco_unitario|numeric|12,4|YES
 pedido_lote|pedido_id|bigint||NO
 pedido_lote|lote_id|bigint||NO
 pedido_lote|fardos|integer||NO
+preco_onda|onda|character varying|2|NO
+preco_onda|preco_m2|numeric|10,4|YES
 schema_migration|nome|text||NO
 schema_migration|hash|text||NO
 schema_migration|aplicado_em|timestamp with time zone||NO
@@ -171,3 +194,33 @@ veiculo|custo_saida|numeric|10,2|NO
 veiculo|custo_km|numeric|8,2|NO
 veiculo|situacao|character varying|20|NO
 veiculo|ativo|boolean||NO
+veiculo|custo_hora|numeric|8,2|NO
+veiculo|eixo_dianteiro|integer||YES
+veiculo|eixo_traseiro|integer||YES
+veiculo|tara_dianteira_kg|integer||YES
+veiculo|tara_traseira_kg|integer||YES
+veiculo|limite_dianteiro_kg|integer||YES
+veiculo|limite_traseiro_kg|integer||YES
+viagem|id|bigint||NO
+viagem|veiculo_id|bigint||NO
+viagem|status|character varying|20|NO
+viagem|distancias|character varying|20|NO
+viagem|metros|integer||NO
+viagem|segundos|integer||NO
+viagem|custo|numeric|12,2|NO
+viagem|plano_id|uuid||NO
+viagem|plano_custo|numeric|12,2|NO
+viagem|plano_minimo|numeric|12,2|YES
+viagem|plano_comprovado|boolean||NO
+viagem|usuario_id|bigint||NO
+viagem|criado_em|timestamp with time zone||NO
+viagem|saida_em|timestamp with time zone||YES
+viagem|concluida_em|timestamp with time zone||YES
+viagem_parada|viagem_id|bigint||NO
+viagem_parada|ordem|smallint||NO
+viagem_parada|pedido_id|bigint||NO
+viagem_parada|parada|smallint||NO
+viagem_parada|metros|integer||NO
+viagem_parada|chegada_segundos|integer||NO
+viagem_parada|custo|numeric|12,2|NO
+viagem_parada|entregue_em|timestamp with time zone||YES

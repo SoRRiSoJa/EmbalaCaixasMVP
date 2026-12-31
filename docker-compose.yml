@@ -40,6 +40,9 @@ services:
       Seed__AdminSenha: ${ADMIN_SENHA:?defina ADMIN_SENHA no arquivo .env}
       Seed__Demo: ${DEMO:-false}
       Arrumacao__LimiteNucleos: ${ARRUMACAO_NUCLEOS:-4}
+      Arrumacao__SegundosInsistencia: ${ARRUMACAO_INSISTENCIA:-3}
+      Rotas__Url: ${ROTAS_URL:-}
+      Rotas__SegundosBusca: ${ROTAS_BUSCA:-12}
       Swagger__Habilitado: ${SWAGGER:-true}
     ports:
       - "127.0.0.1:${API_PORTA:-5380}:8080"
@@ -68,6 +71,23 @@ services:
       - chaves:/chaves
     restart: unless-stopped
 
+  # Distância e tempo pelas ruas. Opcional: ./mapa.sh baixa o mapa e liga. Sem ele, a distância é estimada.
+  rotas:
+    profiles: [rotas]
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    logging: *registros
+    # Fábrica mais 100 entregas passam do limite padrão de 100 pontos.
+    command: osrm-routed --algorithm mld --max-table-size 200 /dados/atual/mapa.osrm
+    volumes:
+      - mapa:/dados:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5000"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    restart: unless-stopped
+
 volumes:
   dados:
   chaves:
+  mapa:

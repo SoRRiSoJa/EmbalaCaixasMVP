@@ -1,0 +1,13 @@
+@model EixosTela
+@{ var e = Model.Eixos; }
+<table class="eixos">
+    <thead><tr><th>Trecho</th><th class="num">Dianteiro, até @e.LimiteDianteiroKg.Qtd() kg</th><th class="num">Traseiro, até @e.LimiteTraseiroKg.Qtd() kg</th></tr></thead>
+    <tbody>
+    @foreach (var t in e.Trechos)
+    {
+        <tr><td>@(t.Trecho == 0 ? "Na saída" : t.Trecho == Model.Paradas.Count ? "Na volta" : $"Depois da entrega {t.Trecho}")</td>
+            <td class="num @(t.DianteiroKg > e.LimiteDianteiroKg ? "alerta" : null)">@t.DianteiroKg.Qtd() kg<small>@((t.DianteiroKg / (decimal)e.LimiteDianteiroKg).Pct())</small></td>
+            <td class="num @(t.TraseiroKg > e.LimiteTraseiroKg ? "alerta" : null)">@t.TraseiroKg.Qtd() kg<small>@((t.TraseiroKg / (decimal)e.LimiteTraseiroKg).Pct())</small></td></tr>
+    }
+    </tbody>
+</table>

@@ -40,9 +40,10 @@ public static class ConfiguracaoApi
             .AddStandardResilienceHandler().Configure(o =>
             {
                 o.Retry.DisableForUnsafeHttpMethods();
-                o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(20);
-                o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(45);
-                o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+                // Planejar viagens procura o melhor plano por até 30 s e ainda grava o resultado.
+                o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(75);
+                o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+                o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(150);
             });
         return services;
     }

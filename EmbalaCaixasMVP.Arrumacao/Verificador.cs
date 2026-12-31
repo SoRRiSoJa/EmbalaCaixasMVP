@@ -45,6 +45,9 @@ public static class Verificador
                 if (i == j) continue;
                 var b = f[j];
                 int dx = Comum(a.X, a.TamanhoX, b.X, b.TamanhoX), dy = Comum(a.Y, a.TamanhoY, b.Y, b.TamanhoY), dz = Comum(a.Z, a.TamanhoZ, b.Z, b.TamanhoZ);
+                // Quem desce depois não pode estar em cima de quem desce antes, nem entre ele e a porta.
+                if (tipos[b.FardoId].Entrega > tipo.Entrega && ((dx > 0 && dz > 0 && b.Y >= a.Y + a.TamanhoY) || (dy > 0 && dz > 0 && b.X >= a.X + a.TamanhoX)))
+                    Falha($"passo {a.Sequencia}, da entrega {tipo.Entrega}, preso pelo passo {b.Sequencia}, da entrega {tipos[b.FardoId].Entrega}.");
                 if (dx > 0 && dy > 0 && dz > 0 && i < j) Falha($"passos {a.Sequencia} e {b.Sequencia} ocupam o mesmo lugar.");
                 if (dx <= 0 || dz <= 0 || b.Y + b.TamanhoY != a.Y) continue;
                 apoio += (long)dx * dz;
@@ -53,6 +56,28 @@ public static class Verificador
             if (a.Y > piso && apoio < opcoes.ApoioMinimo * a.TamanhoX * a.TamanhoZ - 1) Falha($"passo {a.Sequencia} com apoio de {100d * apoio / ((long)a.TamanhoX * a.TamanhoZ):0}%.");
         }
         Empilhamento(f, tipos, Falha);
+        if (v.Eixos is { } eixos) Balanca(carga, eixos, tipos, opcoes, Falha);
+    }
+
+    /// <summary>Pesa cada eixo pela regra da alavanca, item por item, na saída e depois de cada entrega.</summary>
+    private static void Balanca(VeiculoCarregado carga, Eixos eixos, Dictionary<long, Fardo> tipos, Opcoes opcoes, Action<string> falha)
+    {
+        double distancia = eixos.Traseiro - eixos.Dianteiro;
+        foreach (var descidas in tipos.Values.Select(t => t.Entrega).Distinct().Order().Prepend(0))
+        {
+            double dianteiro = eixos.TaraDianteiraKg, traseiro = eixos.TaraTraseiraKg;
+            void Pesar(double kg, double posicao)
+            {
+                dianteiro += kg * (eixos.Traseiro - posicao) / distancia;
+                traseiro += kg * (posicao - eixos.Dianteiro) / distancia;
+            }
+            var abordo = carga.Fardos.Where(f => tipos[f.FardoId].Entrega > descidas).ToList();
+            foreach (var f in abordo) Pesar(f.PesoGramas / 1000d, f.X + f.TamanhoX / 2d);
+            foreach (var p in carga.Paletes.Where(p => abordo.Any(f => f.Palete == p.Numero))) Pesar(opcoes.Palete.PesoGramas / 1000d, p.X + p.TamanhoX / 2d);
+            var trecho = descidas == 0 ? "na saída" : $"depois da entrega {descidas}";
+            if (dianteiro > eixos.LimiteDianteiroKg + 1) falha($"eixo dianteiro com {dianteiro:0} kg {trecho}, acima do limite de {eixos.LimiteDianteiroKg}.");
+            if (traseiro > eixos.LimiteTraseiroKg + 1) falha($"eixo traseiro com {traseiro:0} kg {trecho}, acima do limite de {eixos.LimiteTraseiroKg}.");
+        }
     }
 
     /// <summary>Desce o peso da pilha de cima para baixo e compara com o que cada fardo aguenta.</summary>

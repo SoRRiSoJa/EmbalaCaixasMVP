@@ -23,6 +23,8 @@ public sealed class SimularCargaValidator : AbstractValidator<SimularCarga>
             v.RuleFor(x => x.Interno.Altura).InclusiveBetween(500, 4000);
             v.RuleFor(x => x.CapacidadeKg).InclusiveBetween(100, 80000);
             v.RuleFor(x => x.Custo).GreaterThanOrEqualTo(0);
+            v.RuleFor(x => x.Eixos).Must(e => e is null || (e.Traseiro > e.Dianteiro && e.TaraDianteiraKg >= 0 && e.TaraTraseiraKg >= 0 && e.LimiteDianteiroKg > e.TaraDianteiraKg && e.LimiteTraseiroKg > e.TaraTraseiraKg))
+                .WithMessage("O eixo traseiro fica depois do dianteiro, e o limite de cada eixo é maior que a tara.");
         });
         RuleForEach(c => c.Fardos).ChildRules(f =>
         {
@@ -31,6 +33,7 @@ public sealed class SimularCargaValidator : AbstractValidator<SimularCarga>
             f.RuleFor(x => x.Medidas.Altura).InclusiveBetween(10, 3000);
             f.RuleFor(x => x.PesoGramas).InclusiveBetween(100, 2_000_000);
             f.RuleFor(x => x.Quantidade).GreaterThanOrEqualTo(0);
+            f.RuleFor(x => x.Entrega).InclusiveBetween(1, 100);
             f.RuleFor(x => x.EmpilhamentoMaximo).InclusiveBetween(1, 50);
         });
         RuleFor(c => c.Palete!).ChildRules(p =>
@@ -48,5 +51,5 @@ public sealed class SimularCargaValidator : AbstractValidator<SimularCarga>
 public sealed class SimularCargaHandler(IOptions<ArrumacaoOpcoes> arrumacao) : IRequestHandler<SimularCarga, Resultado<Plano>>
 {
     public Task<Resultado<Plano>> Handle(SimularCarga q, CancellationToken ct) => Task.FromResult<Resultado<Plano>>(
-        Planejador.Planejar(q.Veiculos, q.Fardos, new() { Modo = q.Modo, ApoioMinimo = q.ApoioMinimo, Palete = q.Palete ?? new(), LimiteNucleos = arrumacao.Value.LimiteNucleos }, ct));
+        Planejador.Planejar(q.Veiculos, q.Fardos, new() { Modo = q.Modo, ApoioMinimo = q.ApoioMinimo, Palete = q.Palete ?? new(), LimiteNucleos = arrumacao.Value.LimiteNucleos, TempoInsistencia = arrumacao.Value.Insistencia }, ct));
 }
