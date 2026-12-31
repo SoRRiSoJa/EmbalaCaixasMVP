@@ -1,0 +1,30 @@
+using EmbalaCaixasMVP.Domain.Comum;
+
+namespace EmbalaCaixasMVP.Domain.Cadastros;
+
+/// <summary>Medidas em milímetros e peso em gramas.</summary>
+public readonly record struct FardoCalculado(int Comprimento, int Largura, int Altura, int PesoGramas);
+
+/// <summary>
+/// Fardo esperado de uma caixa normal (FEFCO 0201), dobrada e colada: a chapa fica com C+L de comprimento e A+L de largura,
+/// porque as abas de cima e de baixo têm meia largura cada. É uma sugestão; a medida da trena vale mais.
+/// </summary>
+public static class FardoPadrao
+{
+    /// <summary>Tira de colagem que fecha a caixa.</summary>
+    private const int AbaDeCola = 35;
+
+    /// <summary>Espessura nominal da chapa, em centésimos de milímetro.</summary>
+    public static int Espessura(TipoOnda onda) => onda switch { TipoOnda.E => 160, TipoOnda.B => 300, TipoOnda.C => 400, _ => 650 };
+
+    /// <summary>Gramatura usual da chapa, em g/m².</summary>
+    public static int Gramatura(TipoOnda onda) => onda switch { TipoOnda.E => 380, TipoOnda.B => 400, TipoOnda.C => 440, _ => 700 };
+
+    public static FardoCalculado Calcular(int comprimento, int largura, int altura, TipoOnda onda, int gramatura, int caixasPorFardo)
+    {
+        long area = (2L * (comprimento + largura) + AbaDeCola) * (altura + largura);
+        return new(comprimento + largura, altura + largura,
+            (int)Math.Ceiling(2m * Espessura(onda) * caixasPorFardo / 100),
+            (int)Math.Round((decimal)area * gramatura * caixasPorFardo / 1_000_000m));
+    }
+}

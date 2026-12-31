@@ -1,0 +1,121 @@
+using EmbalaCaixasMVP.Application.Cadastros;
+using EmbalaCaixasMVP.Application.Painel;
+using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Domain.Cadastros;
+using EmbalaCaixasMVP.Domain.Estoque;
+using EmbalaCaixasMVP.Domain.Pedidos;
+
+namespace EmbalaCaixasMVP.Infrastructure.Repositorios;
+
+public sealed class PedidoRepository(SessaoDb db, IParametrosRepository parametros) : IPedidoRepository
+{
+    private const string Volume = "c.fardo_comprimento::numeric * c.fardo_largura * c.fardo_altura / 1000000000";
+
+    public Task<Pagina<PedidoResumo>> ListarAsync(string? busca, StatusPedido? status, Paginacao pagina, CancellationToken ct) => db.PaginarAsync<PedidoResumo>(
+        """
+        p.id, cl.nome as cliente, cl.cidade, cl.uf, p.status, p.entregar_ate, p.criado_em, p.aviso_carga, t.fardos, t.volume_m3, t.peso_kg,
+        g.id is not null as tem_carga, coalesce(g.fardos_fora, 0) as fardos_fora,
+        (select string_agg(v.descricao || ' (' || v.placa || ')', ', ' order by cv.ordem) from carga_veiculo cv join veiculo v on v.id = cv.veiculo_id where cv.carga_id = g.id) as veiculos
+        """,
+        $"""
+        from pedido p join cliente cl on cl.id = p.cliente_id left join carga g on g.pedido_id = p.id
+          cross join lateral (select coalesce(sum(i.fardos), 0)::int as fardos, round(coalesce(sum(i.fardos * {Volume}), 0), 1) as volume_m3, round(coalesce(sum(i.fardos * c.fardo_peso / 1000.0), 0), 0) as peso_kg
+                                from pedido_item i join caixa c on c.id = i.caixa_id where i.pedido_id = p.id) t
+         where (@status::text is null or p.status = @status) and (@busca::text is null or cl.nome ilike @busca or cl.cidade ilike @busca or p.id = @numero)
+        """,
+        "case p.status when 'CONFIRMADO' then 0 when 'RASCUNHO' then 1 when 'EXPEDIDO' then 2 else 3 end, p.entregar_ate nulls last, p.id desc",
+        new DynamicParameters(new { status = status?.ToString(), busca = Sql.Contem(busca), numero = long.TryParse(busca, out var n) ? n : (long?)null }), pagina, ct);
+
+    private sealed record Localizacao
+    {
+        public decimal? Latitude { get; init; }
+        public decimal? Longitude { get; init; }
+    }
+
+    public async Task<PedidoDto?> ObterAsync(long id, CancellationToken ct)
+    {
+        var pedido = await db.ObterAsync<PedidoDto>("""
+            select p.id, p.cliente_id, cl.nome as cliente, p.status, p.entregar_ate, p.observacao, p.aviso_carga, p.criado_em, p.confirmado_em, p.expedido_em, p.entregue_em, p.cancelado_em,
+                   exists (select 1 from carga g where g.pedido_id = p.id) as tem_carga,
+                   concat_ws(', ', cl.logradouro, cl.numero, cl.bairro, cl.cidade || ' - ' || cl.uf) as endereco
+              from pedido p join cliente cl on cl.id = p.cliente_id where p.id = @id
+            """, new { id }, ct);
+        if (pedido is null) return null;
+        var local = (await db.ObterAsync<Localizacao>("select latitude, longitude from cliente where id = @ClienteId", new { pedido.ClienteId }, ct))!;
+        var fabrica = await parametros.ObterAsync(ct);
+        return pedido with
+        {
+            DistanciaKm = Frete.DistanciaKm(fabrica.Latitude, fabrica.Longitude, local.Latitude, local.Longitude),
+            Itens = await db.ListarAsync<PedidoItemDto>($"""
+                select i.caixa_id, c.codigo, c.descricao, c.caixas_por_fardo, i.fardos, round(i.fardos * {Volume}, 2) as volume_m3, round(i.fardos * c.fardo_peso / 1000.0, 1) as peso_kg,
+                       coalesce((select sum(l.saldo - l.reservado) from lote l where l.caixa_id = c.id), 0)::int as livre
+                  from pedido_item i join caixa c on c.id = i.caixa_id where i.pedido_id = @id order by upper(c.codigo)
+                """, new { id }, ct),
+            Lotes = await db.ListarAsync<PedidoLoteDto>("""
+                select l.id as lote_id, l.numero, c.codigo, l.fabricado_em, s.fardos
+                  from pedido_lote s join lote l on l.id = s.lote_id join caixa c on c.id = l.caixa_id where s.pedido_id = @id order by upper(c.codigo), l.fabricado_em, l.id
+                """, new { id }, ct)
+        };
+    }
+
+    public Task<Pedido?> TravarAsync(long id, CancellationToken ct) => db.ObterAsync<Pedido>("select id, cliente_id, status from pedido where id = @id for update", new { id }, ct);
+
+    public Task<IReadOnlyList<(long CaixaId, string Codigo, int Fardos)>> ItensAsync(long id, CancellationToken ct) => db.ListarAsync<(long, string, int)>(
+        "select i.caixa_id, c.codigo, i.fardos from pedido_item i join caixa c on c.id = i.caixa_id where i.pedido_id = @id order by i.caixa_id", new { id }, ct);
+
+    public async Task<IReadOnlyList<Separacao>> SeparacoesAsync(long id, CancellationToken ct) => [.. (await db.ListarAsync<(long Lote, long Caixa, int Fardos)>(
+        "select s.lote_id, l.caixa_id, s.fardos from pedido_lote s join lote l on l.id = s.lote_id where s.pedido_id = @id order by l.fabricado_em, l.id", new { id }, ct))
+        .Select(s => new Separacao(s.Lote, s.Caixa, s.Fardos))];
+
+    public async Task<long> InserirAsync(SalvarPedido pedido, long usuarioId, CancellationToken ct)
+    {
+        var id = await db.ValorAsync<long>("insert into pedido (cliente_id, entregar_ate, observacao, usuario_id) values (@ClienteId, @EntregarAte, @observacao, @usuarioId) returning id",
+            new { pedido.ClienteId, pedido.EntregarAte, observacao = Sql.Nulo(pedido.Observacao), usuarioId }, ct);
+        await GravarItensAsync(id, pedido.Itens, ct);
+        return id;
+    }
+
+    public async Task AtualizarAsync(long id, SalvarPedido pedido, CancellationToken ct)
+    {
+        await db.ExecutarAsync("update pedido set cliente_id = @ClienteId, entregar_ate = @EntregarAte, observacao = @observacao where id = @id",
+            new { id, pedido.ClienteId, pedido.EntregarAte, observacao = Sql.Nulo(pedido.Observacao) }, ct);
+        await db.ExecutarAsync("delete from pedido_item where pedido_id = @id", new { id }, ct);
+        await GravarItensAsync(id, pedido.Itens, ct);
+    }
+
+    private Task GravarItensAsync(long id, IReadOnlyList<ItemPedido> itens, CancellationToken ct) => db.ExecutarAsync(
+        "insert into pedido_item (pedido_id, caixa_id, fardos) select @id, i.caixa, i.fardos from unnest(@caixas, @fardos) as i (caixa, fardos)",
+        new { id, caixas = itens.Select(i => i.CaixaId).ToArray(), fardos = itens.Select(i => i.Fardos).ToArray() }, ct);
+
+    public Task GravarStatusAsync(Pedido pedido, CancellationToken ct) => db.ExecutarAsync("""
+        update pedido set status = @status,
+               confirmado_em = case when @status = 'CONFIRMADO' then now() else confirmado_em end, expedido_em = case when @status = 'EXPEDIDO' then now() else expedido_em end,
+               entregue_em = case when @status = 'ENTREGUE' then now() else entregue_em end, cancelado_em = case when @status = 'CANCELADO' then now() else cancelado_em end
+         where id = @Id
+        """, new { pedido.Id, status = pedido.Status.ToString() }, ct);
+
+    public async Task GravarSeparacoesAsync(long id, IReadOnlyCollection<Separacao> separacoes, CancellationToken ct)
+    {
+        await db.ExecutarAsync("delete from pedido_lote where pedido_id = @id", new { id }, ct);
+        await db.ExecutarAsync("insert into pedido_lote (pedido_id, lote_id, fardos) select @id, s.lote, s.fardos from unnest(@lotes, @fardos) as s (lote, fardos)",
+            new { id, lotes = separacoes.Select(s => s.LoteId).ToArray(), fardos = separacoes.Select(s => s.Quantidade).ToArray() }, ct);
+    }
+
+    public Task<int?> FardosForaAsync(long id, CancellationToken ct) => db.ObterAsync<int?>("select fardos_fora from carga where pedido_id = @id", new { id }, ct);
+
+    public Task AvisarCargaAsync(long id, string? aviso, CancellationToken ct) => db.ExecutarAsync("update pedido set aviso_carga = left(@aviso, 500) where id = @id", new { id, aviso }, ct);
+}
+
+public sealed class PainelRepository(SessaoDb db) : IPainelRepository
+{
+    public async Task<PainelNumeros> NumerosAsync(DateOnly hoje, CancellationToken ct) => (await db.ObterAsync<PainelNumeros>("""
+        select p.*, l.*, v.*, o.*
+          from (select count(*) filter (where status = 'RASCUNHO')::int as rascunhos, count(*) filter (where status = 'CONFIRMADO')::int as confirmados, count(*) filter (where status = 'EXPEDIDO')::int as expedidos,
+                       count(*) filter (where status = 'CONFIRMADO' and entregar_ate < @hoje)::int as atrasados,
+                       count(*) filter (where expedido_em >= now() - interval '30 days')::int as expedidos30_dias from pedido) p,
+               (select coalesce(sum(saldo), 0)::int as fardos_no_galpao, coalesce(sum(reservado), 0)::int as fardos_reservados from lote) l,
+               (select count(*) filter (where situacao = 'DISPONIVEL')::int as veiculos_disponiveis, count(*) filter (where situacao = 'EM_VIAGEM')::int as veiculos_em_viagem,
+                       count(*) filter (where situacao = 'MANUTENCAO')::int as veiculos_em_manutencao from veiculo where ativo) v,
+               (select round(avg(cv.volume_ocupado), 4) as ocupacao_media from carga_veiculo cv join carga c on c.id = cv.carga_id join pedido x on x.id = c.pedido_id where x.expedido_em >= now() - interval '30 days') o
+        """, new { hoje }, ct))!;
+}

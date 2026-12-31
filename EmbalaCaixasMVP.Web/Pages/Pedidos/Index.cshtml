@@ -1,0 +1,32 @@
+@page "/Pedidos"
+@model PedidosModel
+@{ ViewData["Title"] = "Pedidos"; }
+<div class="cabecalho"><h1>Pedidos</h1><a class="botao principal" href="/Pedidos/Editar">@Icones.Svg("plus")Novo pedido</a></div>
+<form class="filtros" method="get">
+    <campo asp-for="Busca" rotulo="Cliente, cidade ou número" tipo="search" />
+    <campo asp-for="Status" rotulo="Situação" opcoes="PaginaBase.OpcoesEnum<StatusPedido>()" vazio="Todas" />
+    <button class="botao">@Icones.Svg("search")Filtrar</button>
+</form>
+@if (Model.Lista.Itens.Count == 0) { <p class="vazio">Nenhum pedido encontrado.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Pedido</th><th>Cliente</th><th>Situação</th><th>Entregar até</th><th class="num">Fardos</th><th class="num">Volume</th><th class="num">Peso</th><th>Veículos</th></tr></thead>
+        <tbody>
+        @foreach (var p in Model.Lista.Itens)
+        {
+            <tr>
+                <td data-rotulo="Pedido"><a href="/Pedidos/@p.Id">@p.Id</a></td>
+                <td data-rotulo="Cliente"><a href="/Pedidos/@p.Id"><strong>@p.Cliente</strong></a><small>@p.Cidade - @p.Uf</small></td>
+                <td data-rotulo="Situação"><partial name="_Status" model="p.Status" /></td>
+                <td data-rotulo="Entregar até">@p.EntregarAte.Dia()</td>
+                <td data-rotulo="Fardos" class="num">@p.Fardos.Qtd()</td>
+                <td data-rotulo="Volume" class="num">@p.VolumeM3.Qtd() m³</td>
+                <td data-rotulo="Peso" class="num">@p.PesoKg.Qtd() kg</td>
+                <td data-rotulo="Veículos">@(p.Status == StatusPedido.CANCELADO ? "–" : p.Veiculos ?? "–")@if (p.FardosFora > 0) { <small class="alerta">@p.FardosFora.Fardos() de fora</small> }</td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Paginas" model="(Model.Lista.Numero, Model.Lista.TotalPaginas, Model.Lista.Total)" />
+}

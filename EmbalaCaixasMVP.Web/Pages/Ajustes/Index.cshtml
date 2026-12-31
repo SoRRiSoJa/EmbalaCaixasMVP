@@ -1,0 +1,32 @@
+@page "/Ajustes"
+@model AjustesModel
+@{ ViewData["Title"] = "Fábrica e carga"; }
+<h1>Fábrica e carga</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos" data-endereco>
+        <h2>Fábrica</h2>
+        <campo asp-for="Fabrica.Empresa" rotulo="Nome da fábrica" obrigatorio="true" ctl-maxlength="120" classe="largo" />
+        <campo asp-for="Fabrica.Cep" rotulo="CEP" ajuda="De onde saem os veículos. Sem ele, o frete conta só o custo de saída." ctl-inputmode="numeric" ctl-maxlength="9" ctl-data-cep="1" />
+        <campo asp-for="Fabrica.Logradouro" rotulo="Endereço" classe="largo" ctl-data-parte="logradouro" />
+        <campo asp-for="Fabrica.Numero" rotulo="Número" ctl-data-parte="numero" />
+        <campo asp-for="Fabrica.Bairro" rotulo="Bairro" ctl-data-parte="bairro" />
+        <campo asp-for="Fabrica.Cidade" rotulo="Cidade" ctl-data-parte="cidade" />
+        <campo asp-for="Fabrica.Uf" rotulo="Estado" opcoes="Estados.Opcoes" vazio="Escolha" ctl-data-parte="uf" />
+        @if (!Model.Localizada && Model.Fabrica.Cep is { Length: > 0 }) { <p class="alerta largo">Não foi possível localizar este CEP. Salve de novo quando a internet voltar.</p> }
+    </section>
+    <section class="folha campos">
+        <h2>Regras da carga</h2>
+        <campo asp-for="Fabrica.ApoioMinimo" rotulo="Apoio mínimo do fardo (%)" obrigatorio="true" ajuda="Parte da base que precisa estar sobre outro fardo. De 50 a 100." ctl-max="100" />
+    </section>
+    <section class="folha campos">
+        <h2>Palete</h2>
+        <campo asp-for="Fabrica.PaleteComprimento" rotulo="Comprimento (cm)" obrigatorio="true" />
+        <campo asp-for="Fabrica.PaleteLargura" rotulo="Largura (cm)" obrigatorio="true" />
+        <campo asp-for="Fabrica.PaleteAlturaBase" rotulo="Altura da madeira (cm)" obrigatorio="true" />
+        <campo asp-for="Fabrica.PaleteAlturaMaxima" rotulo="Altura máxima, com a carga (cm)" obrigatorio="true" />
+        <campo asp-for="Fabrica.PaletePeso" rotulo="Peso vazio (kg)" obrigatorio="true" />
+        <campo asp-for="Fabrica.PaleteCarga" rotulo="Carga máxima (kg)" obrigatorio="true" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar ajustes</button></div>
+</form>

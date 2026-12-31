@@ -1,0 +1,34 @@
+@page "/Veiculos/Editar/{id:long?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
+@model VeiculoEditarModel
+@{ ViewData["Title"] = Model.Id is null ? "Novo veículo" : Model.Veiculo.Descricao; }
+<a class="volta" href="/Veiculos">@Icones.Svg("arrow-left")Veículos</a>
+<h1>@ViewData["Title"]</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Identificação</h2>
+        <campo asp-for="Veiculo.Descricao" rotulo="Descrição" obrigatorio="true" ctl-maxlength="80" classe="largo" />
+        <campo asp-for="Veiculo.Placa" rotulo="Placa" obrigatorio="true" ctl-maxlength="8" />
+        <campo asp-for="Veiculo.Tipo" rotulo="Tipo" opcoes="PaginaBase.OpcoesEnum<TipoVeiculo>()" obrigatorio="true" />
+        <campo asp-for="Veiculo.Situacao" rotulo="Situação" opcoes="PaginaBase.OpcoesEnum<SituacaoVeiculo>()" obrigatorio="true" />
+        <campo asp-for="Veiculo.Ativo" rotulo="Veículo ativo" classe="largo" />
+    </section>
+    <section class="folha campos">
+        <h2>Carroceria por dentro</h2>
+        <p class="apoio largo">Meça o vão livre com trena, descontando reforços, ganchos e caixas de roda.</p>
+        <campo asp-for="Veiculo.Comprimento" rotulo="Comprimento (m)" obrigatorio="true" />
+        <campo asp-for="Veiculo.Largura" rotulo="Largura (m)" obrigatorio="true" />
+        <campo asp-for="Veiculo.Altura" rotulo="Altura (m)" obrigatorio="true" />
+        <campo asp-for="Veiculo.PortaLargura" rotulo="Largura da porta (m)" ajuda="Só se for menor que a do baú." />
+        <campo asp-for="Veiculo.PortaAltura" rotulo="Altura da porta (m)" ajuda="Só se for menor que a do baú." />
+        <campo asp-for="Veiculo.CapacidadeKg" rotulo="Capacidade de carga (kg)" obrigatorio="true" />
+    </section>
+    <section class="folha campos">
+        <h2>Custo da viagem</h2>
+        <p class="apoio largo">É por este custo que o sistema escolhe entre os veículos que levam a carga.</p>
+        <campo asp-for="Veiculo.CustoSaida" rotulo="Custo de saída (R$)" ajuda="Motorista, ajudante e diária." />
+        <campo asp-for="Veiculo.CustoKm" rotulo="Custo por km (R$)" ajuda="Combustível, pneu e manutenção." />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar veículo</button></div>
+</form>

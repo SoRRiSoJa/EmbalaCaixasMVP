@@ -1,0 +1,55 @@
+using EmbalaCaixasMVP.API.Comum;
+using EmbalaCaixasMVP.Application.Cargas;
+using EmbalaCaixasMVP.Application.Comum;
+using EmbalaCaixasMVP.Application.Estoque;
+using EmbalaCaixasMVP.Application.Painel;
+using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Arrumacao;
+using EmbalaCaixasMVP.Domain.Comum;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace EmbalaCaixasMVP.API.Controllers;
+
+public sealed class EstoqueController(ISender m) : ApiController(m)
+{
+    [HttpGet("saldos")] public Task<ActionResult<IReadOnlyList<SaldoCaixa>>> Saldos(string? busca, CancellationToken ct) => Enviar(new ListarSaldos(busca), ct);
+    [HttpGet("lotes")] public Task<ActionResult<Pagina<LoteDto>>> Lotes(long? caixaId, string? busca, bool zerados = false, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarLotes(caixaId, busca, zerados, Pagina(pagina, tamanho)), ct);
+    [HttpGet("movimentos")] public Task<ActionResult<Pagina<MovimentoDto>>> Movimentos(long? caixaId, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarMovimentos(caixaId, Pagina(pagina, tamanho)), ct);
+    /// <summary>Entrada de um lote produzido.</summary>
+    [HttpPost("lotes")] public Task<ActionResult<long>> Registrar(RegistrarLote c, CancellationToken ct) => Enviar(c, ct);
+    /// <summary>Acerta o saldo depois da contagem.</summary>
+    [HttpPost("lotes/{id:long}/ajuste"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Ajustar(long id, AjustarLote c, CancellationToken ct) => Enviar(c with { LoteId = id }, ct);
+}
+
+public sealed class PedidosController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<Pagina<PedidoResumo>>> Listar(string? busca, StatusPedido? status, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarPedidos(busca, status, Pagina(pagina, tamanho)), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<PedidoDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterPedido(id), ct);
+    [HttpPost] public Task<ActionResult<long>> Criar(SalvarPedido c, CancellationToken ct) => Enviar(c with { Id = null }, ct);
+    [HttpPut("{id:long}")] public Task<ActionResult<long>> Alterar(long id, SalvarPedido c, CancellationToken ct) => Enviar(c with { Id = id }, ct);
+    /// <summary>Reserva o estoque e manda calcular a carga em segundo plano.</summary>
+    [HttpPost("{id:long}/confirmar")] public Task<ActionResult<Nada>> Confirmar(long id, CancellationToken ct) => Enviar(new ConfirmarPedido(id), ct);
+    /// <summary>Baixa o estoque e põe os veículos em viagem.</summary>
+    [HttpPost("{id:long}/expedir")] public Task<ActionResult<Nada>> Expedir(long id, CancellationToken ct) => Enviar(new ExpedirPedido(id), ct);
+    /// <summary>Registra a entrega e libera os veículos.</summary>
+    [HttpPost("{id:long}/entregar")] public Task<ActionResult<Nada>> Entregar(long id, CancellationToken ct) => Enviar(new EntregarPedido(id), ct);
+    [HttpPost("{id:long}/cancelar")] public Task<ActionResult<Nada>> Cancelar(long id, CancellationToken ct) => Enviar(new CancelarPedido(id), ct);
+
+    /// <summary>Carga atual do pedido, com a posição de cada fardo.</summary>
+    [HttpGet("{id:long}/carga")] public Task<ActionResult<CargaDto>> Carga(long id, CancellationToken ct) => Enviar(new ObterCarga(id), ct);
+    /// <summary>Calcula a carga agora e troca a anterior.</summary>
+    [HttpPost("{id:long}/carga")] public Task<ActionResult<long>> Calcular(long id, CalcularCarga c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
+}
+
+public sealed class ArrumacoesController(ISender m) : ApiController(m)
+{
+    /// <summary>Módulo de arrumação direto: recebe veículos e fardos, devolve o plano. Não usa cadastro nem grava nada.</summary>
+    [HttpPost("simular")] public Task<ActionResult<Plano>> Simular(SimularCarga c, CancellationToken ct) => Enviar(c, ct);
+}
+
+public sealed class PainelController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<PainelDto>> Obter(CancellationToken ct) => Enviar(new ObterPainel(), ct);
+}

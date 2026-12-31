@@ -1,0 +1,13 @@
+@page
+@model EntrarModel
+@{ Layout = "_Simples"; ViewData["Title"] = "Entrar"; ViewData["Classe"] = "entrada"; }
+<form method="post" class="folha">
+    <img src="~/icone.svg" alt="" width="52" height="52">
+    <h1>EmbalaCaixasMVP</h1>
+    <p class="apoio">Pedidos, estoque e carga dos caminhões.</p>
+    <partial name="_Erros" />
+    <input type="hidden" asp-for="Volta">
+    <campo asp-for="Login" rotulo="Usuário" obrigatorio="true" ctl-autocomplete="username" ctl-autocapitalize="none" ctl-autofocus="autofocus" />
+    <campo asp-for="Senha" rotulo="Senha" tipo="password" obrigatorio="true" ctl-autocomplete="current-password" />
+    <button class="botao principal" type="submit">Entrar</button>
+</form>

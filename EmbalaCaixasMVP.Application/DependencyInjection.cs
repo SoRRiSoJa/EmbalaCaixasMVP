@@ -1,0 +1,22 @@
+using System.Globalization;
+using EmbalaCaixasMVP.Application.Cargas;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EmbalaCaixasMVP.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        ValidatorOptions.Global.LanguageManager.Culture = new CultureInfo("pt-BR");
+        services.AddMediatR(c =>
+        {
+            c.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly);
+            c.AddOpenBehavior(typeof(ValidacaoBehavior<,>));
+            c.AddOpenBehavior(typeof(TransacaoBehavior<,>));
+        });
+        services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
+        services.AddScoped<CargaServico>();
+        return services;
+    }
+}

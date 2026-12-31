@@ -1,0 +1,52 @@
+using System.Globalization;
+using EmbalaCaixasMVP.Arrumacao;
+using EmbalaCaixasMVP.Domain.Comum;
+
+namespace EmbalaCaixasMVP.Web.Comum;
+
+public static class Formatos
+{
+    public static readonly CultureInfo Br = new("pt-BR");
+    public static TimeZoneInfo Fuso { get; set; } = TimeZoneInfo.Utc;
+
+    public static string Moeda(this decimal v) => v.ToString("C2", Br).Replace(' ', '\u00a0');
+    public static string Qtd(this int v) => v.ToString("#,##0", Br);
+    public static string Qtd(this decimal v) => v.ToString("#,##0.#", Br);
+    public static string Pct(this decimal fracao) => (fracao * 100).ToString("0", Br) + "%";
+    public static string Dia(this DateOnly d) => d.ToString("dd/MM/yyyy", Br);
+    public static string Dia(this DateOnly? d) => d?.Dia() ?? "sem data";
+    public static string DataHora(this DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc), Fuso).ToString("dd/MM/yyyy HH:mm", Br);
+    public static string DataHora(this DateTime? utc) => utc?.DataHora() ?? "–";
+    public static DateOnly Hoje => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Fuso));
+
+    /// <summary>Milímetros em centímetros, sem a unidade.</summary>
+    public static string Cm(this int mm) => (mm / 10m).ToString("0.#", Br);
+    public static string Metros(this int mm) => (mm / 1000m).ToString("0.00", Br);
+    public static string Kg(this long gramas) => (gramas / 1000m).ToString("#,##0", Br) + "\u00a0kg";
+    public static string Kg(this int gramas) => (gramas / 1000m).ToString("#,##0.0", Br) + "\u00a0kg";
+    public static string Fardos(this int n) => n == 1 ? "1 fardo" : $"{n.Qtd()} fardos";
+
+    public static string Placa(string p) => p.Length == 7 && char.IsAsciiDigit(p[4]) ? $"{p[..3]}-{p[3..]}" : p;
+    public static string Telefone(string? t) => t?.Length switch { 11 => $"({t[..2]}) {t[2..7]}-{t[7..]}", 10 => $"({t[..2]}) {t[2..6]}-{t[6..]}", _ => t ?? "" };
+    public static string Cep(string? c) => c is { Length: 8 } ? $"{c[..5]}-{c[5..]}" : c ?? "";
+
+    public static string MascararDocumento(string? d) => d?.Length switch
+    {
+        11 => $"{d[..3]}.{d[3..6]}.{d[6..9]}-{d[9..]}",
+        14 => $"{d[..2]}.{d[2..5]}.{d[5..8]}/{d[8..12]}-{d[12..]}",
+        _ => d ?? ""
+    };
+
+    public static string Rotulo(this Enum valor) => valor switch
+    {
+        NivelAcesso.ADMINISTRADOR => "Administrador", NivelAcesso.OPERADOR => "Operador",
+        TipoOnda.E => "Onda E (1,6 mm)", TipoOnda.B => "Onda B (3 mm)", TipoOnda.C => "Onda C (4 mm)", TipoOnda.BC => "Parede dupla BC (6,5 mm)",
+        TipoVeiculo.VAN => "Van", TipoVeiculo.VUC => "VUC", TipoVeiculo.TRES_QUARTOS => "Três-quartos", TipoVeiculo.TOCO => "Toco", TipoVeiculo.TRUCK => "Truck", TipoVeiculo.CARRETA => "Carreta",
+        SituacaoVeiculo.DISPONIVEL => "Disponível", SituacaoVeiculo.EM_VIAGEM => "Em viagem", SituacaoVeiculo.MANUTENCAO => "Em manutenção",
+        StatusPedido.RASCUNHO => "Rascunho", StatusPedido.CONFIRMADO => "Confirmado", StatusPedido.EXPEDIDO => "Expedido", StatusPedido.ENTREGUE => "Entregue", StatusPedido.CANCELADO => "Cancelado",
+        TipoMovimento.ENTRADA => "Entrada", TipoMovimento.EXPEDICAO => "Expedição", TipoMovimento.AJUSTE => "Ajuste",
+        ModoCarga.SOLTA => "Fardos soltos", ModoCarga.PALETIZADA => "Paletizada",
+        MotivoSobra.SEM_ESPACO => "faltou espaço ou capacidade nos veículos", MotivoSobra.NAO_CABE_EM_NENHUM_VEICULO => "não cabe em nenhum dos veículos", MotivoSobra.NAO_CABE_NO_PALETE => "não cabe no palete",
+        _ => valor.ToString()
+    };
+}

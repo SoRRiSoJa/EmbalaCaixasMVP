@@ -1,0 +1,362 @@
+using EmbalaCaixasMVP.Application.Cadastros;
+using EmbalaCaixasMVP.Application.Comum;
+using EmbalaCaixasMVP.Application.Estoque;
+using EmbalaCaixasMVP.Application.Seguranca;
+using EmbalaCaixasMVP.Domain.Comum;
+using EmbalaCaixasMVP.Web.Comum;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace EmbalaCaixasMVP.Web.Pages;
+
+public static class Estados
+{
+    public static List<SelectListItem> Opcoes { get; } = [.. SalvarClienteValidator.Estados.Select(e => new SelectListItem(e, e))];
+}
+
+// ---------------------------------------------------------------- clientes
+public sealed class ClientesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty(SupportsGet = true)] public string? Busca { get; set; }
+    [BindProperty(SupportsGet = true)] public bool Inativos { get; set; }
+    [BindProperty(SupportsGet = true)] public int Pagina { get; set; } = 1;
+    public Pagina<ClienteResumo> Lista { get; private set; } = null!;
+    public async Task OnGetAsync(CancellationToken ct) => Lista = await Api.ClientesAsync(Busca, Inativos, Pagina, 30, ct);
+}
+
+public sealed class ClienteForm
+{
+    public string Nome { get; set; } = "";
+    public string? Documento { get; set; }
+    public string? Contato { get; set; }
+    public string? Telefone { get; set; }
+    public string? Email { get; set; }
+    public string? Cep { get; set; }
+    public string? Logradouro { get; set; }
+    public string? Numero { get; set; }
+    public string? Complemento { get; set; }
+    public string? Bairro { get; set; }
+    public string Cidade { get; set; } = "";
+    public string Uf { get; set; } = "";
+    public string? Observacao { get; set; }
+    public bool Ativo { get; set; } = true;
+
+    public static ClienteForm De(ClienteDados d) => new()
+    {
+        Nome = d.Nome, Documento = Formatos.MascararDocumento(d.Documento), Contato = d.Contato, Telefone = Formatos.Telefone(d.Telefone), Email = d.Email, Cep = Formatos.Cep(d.Cep), Logradouro = d.Logradouro,
+        Numero = d.Numero, Complemento = d.Complemento, Bairro = d.Bairro, Cidade = d.Cidade, Uf = d.Uf, Observacao = d.Observacao, Ativo = d.Ativo
+    };
+
+    public ClienteDados Dados() => new()
+    {
+        Nome = Nome ?? "", Documento = Documento, Contato = Contato, Telefone = Telefone, Email = Email, Cep = Cep, Logradouro = Logradouro, Numero = Numero, Complemento = Complemento, Bairro = Bairro,
+        Cidade = Cidade ?? "", Uf = Uf ?? "", Observacao = Observacao, Ativo = Ativo
+    };
+}
+
+public sealed class ClienteEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty] public ClienteForm Cliente { get; set; } = new();
+    public long? Id { get; private set; }
+    public decimal? DistanciaKm { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(long? id, CancellationToken ct)
+    {
+        Id = id;
+        if (id is not { } n) return Page();
+        if (await OuNulo(Api.ClienteAsync(n, ct)) is not { } c) return NotFound();
+        (Cliente, DistanciaKm) = (ClienteForm.De(c.Dados), c.DistanciaKm);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync(long? id, CancellationToken ct)
+    {
+        Id = id;
+        if (!ModelState.IsValid) return Page();
+        if (!Aceitar(await Tentar(id is { } n ? Api.AlterarClienteAsync(n, Cliente.Dados(), ct) : Api.CriarClienteAsync(Cliente.Dados(), ct)))) return Page();
+        Avisar("Cliente salvo.");
+        return Redirect("/Clientes");
+    }
+}
+
+// ---------------------------------------------------------------- caixas
+public sealed class CaixasModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty(SupportsGet = true)] public string? Busca { get; set; }
+    [BindProperty(SupportsGet = true)] public bool Inativas { get; set; }
+    public IReadOnlyList<CaixaDto> Lista { get; private set; } = [];
+    public async Task OnGetAsync(CancellationToken ct) => Lista = await Api.CaixasAsync(Busca, Inativas, ct);
+}
+
+/// <summary>Medidas em centímetros e peso em quilos.</summary>
+public sealed class CaixaForm
+{
+    public string Codigo { get; set; } = "";
+    public string Descricao { get; set; } = "";
+    public TipoOnda Onda { get; set; } = TipoOnda.B;
+    public decimal Comprimento { get; set; }
+    public decimal Largura { get; set; }
+    public decimal Altura { get; set; }
+    public int Gramatura { get; set; }
+    public int CaixasPorFardo { get; set; } = 25;
+    public decimal FardoComprimento { get; set; }
+    public decimal FardoLargura { get; set; }
+    public decimal FardoAltura { get; set; }
+    public decimal FardoPeso { get; set; }
+    public int EmpilhamentoMaximo { get; set; } = 10;
+    public bool PodeTombar { get; set; }
+    public bool Ativo { get; set; } = true;
+
+    public static CaixaForm De(CaixaDto c) => new()
+    {
+        Codigo = c.Codigo, Descricao = c.Descricao, Onda = c.Onda, Comprimento = c.Comprimento / 10m, Largura = c.Largura / 10m, Altura = c.Altura / 10m, Gramatura = c.Gramatura, CaixasPorFardo = c.CaixasPorFardo,
+        FardoComprimento = c.FardoComprimento / 10m, FardoLargura = c.FardoLargura / 10m, FardoAltura = c.FardoAltura / 10m, FardoPeso = c.FardoPeso / 1000m,
+        EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo
+    };
+
+    public CaixaDto Dto() => new()
+    {
+        Codigo = Codigo ?? "", Descricao = Descricao ?? "", Onda = Onda, Comprimento = Medida.Mm(Comprimento), Largura = Medida.Mm(Largura), Altura = Medida.Mm(Altura), Gramatura = Gramatura, CaixasPorFardo = CaixasPorFardo,
+        FardoComprimento = Medida.Mm(FardoComprimento), FardoLargura = Medida.Mm(FardoLargura), FardoAltura = Medida.Mm(FardoAltura), FardoPeso = Medida.Gramas(FardoPeso),
+        EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo
+    };
+}
+
+public sealed class CaixaEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty] public CaixaForm Caixa { get; set; } = new();
+    public long? Id { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(long? id, CancellationToken ct)
+    {
+        Id = id;
+        if (id is not { } n) return Page();
+        if (await OuNulo(Api.CaixaAsync(n, ct)) is not { } c) return NotFound();
+        Caixa = CaixaForm.De(c);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync(long? id, CancellationToken ct)
+    {
+        Id = id;
+        if (!ModelState.IsValid) return Page();
+        if (!Aceitar(await Tentar(id is { } n ? Api.AlterarCaixaAsync(n, Caixa.Dto(), ct) : Api.CriarCaixaAsync(Caixa.Dto(), ct)))) return Page();
+        Avisar("Caixa salva.");
+        return Redirect("/Caixas");
+    }
+}
+
+// ---------------------------------------------------------------- veículos
+public sealed class VeiculosModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty(SupportsGet = true)] public bool Inativos { get; set; }
+    public IReadOnlyList<VeiculoDto> Lista { get; private set; } = [];
+    public async Task OnGetAsync(CancellationToken ct) => Lista = await Api.VeiculosAsync(Inativos, ct);
+}
+
+/// <summary>Medidas em metros.</summary>
+public sealed class VeiculoForm
+{
+    public string Placa { get; set; } = "";
+    public string Descricao { get; set; } = "";
+    public TipoVeiculo Tipo { get; set; } = TipoVeiculo.VUC;
+    public decimal Comprimento { get; set; }
+    public decimal Largura { get; set; }
+    public decimal Altura { get; set; }
+    public decimal? PortaLargura { get; set; }
+    public decimal? PortaAltura { get; set; }
+    public int CapacidadeKg { get; set; }
+    public decimal CustoSaida { get; set; }
+    public decimal CustoKm { get; set; }
+    public SituacaoVeiculo Situacao { get; set; }
+    public bool Ativo { get; set; } = true;
+
+    public static VeiculoForm De(VeiculoDto v) => new()
+    {
+        Placa = Formatos.Placa(v.Placa), Descricao = v.Descricao, Tipo = v.Tipo, Comprimento = v.Comprimento / 1000m, Largura = v.Largura / 1000m, Altura = v.Altura / 1000m,
+        PortaLargura = v.PortaLargura / 1000m, PortaAltura = v.PortaAltura / 1000m, CapacidadeKg = v.CapacidadeKg, CustoSaida = v.CustoSaida, CustoKm = v.CustoKm, Situacao = v.Situacao, Ativo = v.Ativo
+    };
+
+    public VeiculoDto Dto() => new()
+    {
+        Placa = Placa ?? "", Descricao = Descricao ?? "", Tipo = Tipo, Comprimento = Medida.MmDeMetros(Comprimento), Largura = Medida.MmDeMetros(Largura), Altura = Medida.MmDeMetros(Altura),
+        PortaLargura = PortaLargura is > 0 ? Medida.MmDeMetros(PortaLargura.Value) : null, PortaAltura = PortaAltura is > 0 ? Medida.MmDeMetros(PortaAltura.Value) : null,
+        CapacidadeKg = CapacidadeKg, CustoSaida = CustoSaida, CustoKm = CustoKm, Situacao = Situacao, Ativo = Ativo
+    };
+}
+
+public sealed class VeiculoEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty] public VeiculoForm Veiculo { get; set; } = new();
+    public long? Id { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(long? id, CancellationToken ct)
+    {
+        Id = id;
+        if (id is not { } n) return Page();
+        if (await OuNulo(Api.VeiculoAsync(n, ct)) is not { } v) return NotFound();
+        Veiculo = VeiculoForm.De(v);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync(long? id, CancellationToken ct)
+    {
+        Id = id;
+        if (!ModelState.IsValid) return Page();
+        if (!Aceitar(await Tentar(id is { } n ? Api.AlterarVeiculoAsync(n, Veiculo.Dto(), ct) : Api.CriarVeiculoAsync(Veiculo.Dto(), ct)))) return Page();
+        Avisar("Veículo salvo.");
+        return Redirect("/Veiculos");
+    }
+}
+
+// ---------------------------------------------------------------- estoque
+public sealed class EstoqueModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty(SupportsGet = true)] public string? Busca { get; set; }
+    public IReadOnlyList<SaldoCaixa> Lista { get; private set; } = [];
+    public async Task OnGetAsync(CancellationToken ct) => Lista = await Api.SaldosAsync(Busca, ct);
+}
+
+public sealed class LoteForm
+{
+    public long CaixaId { get; set; }
+    public string Numero { get; set; } = "";
+    public DateOnly FabricadoEm { get; set; } = Formatos.Hoje;
+    public int Fardos { get; set; }
+    public string? Observacao { get; set; }
+}
+
+public sealed class LotesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty(SupportsGet = true)] public string? Busca { get; set; }
+    [BindProperty(SupportsGet = true)] public long? Caixa { get; set; }
+    [BindProperty(SupportsGet = true)] public bool Zerados { get; set; }
+    [BindProperty(SupportsGet = true)] public int Pagina { get; set; } = 1;
+    [BindProperty] public LoteForm Lote { get; set; } = new();
+    public Pagina<LoteDto> Lista { get; private set; } = null!;
+    public List<SelectListItem> Caixas { get; private set; } = [];
+
+    public async Task OnGetAsync(CancellationToken ct)
+    {
+        Lote.CaixaId = Caixa ?? 0;
+        await CarregarAsync(ct);
+    }
+
+    public async Task<IActionResult> OnPostAsync(CancellationToken ct)
+    {
+        if (ModelState.IsValid && Aceitar(await Tentar(Api.RegistrarLoteAsync(new(Lote.CaixaId, Lote.Numero ?? "", Lote.FabricadoEm, Lote.Fardos, Lote.Observacao), ct))))
+        {
+            Avisar($"Lote {Lote.Numero} registrado com {Lote.Fardos.Fardos()}.");
+            return Redirect("/Estoque/Lotes");
+        }
+        await CarregarAsync(ct);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAjustarAsync(long id, int saldo, string? motivo, CancellationToken ct) =>
+        Concluir(await Tentar(Api.AjustarLoteAsync(id, new(id, saldo, motivo ?? ""), ct)), "Saldo do lote ajustado.", "/Estoque/Lotes");
+
+    private async Task CarregarAsync(CancellationToken ct)
+    {
+        Lista = await Api.LotesAsync(Caixa, Busca, Zerados, Pagina, 30, ct);
+        Caixas = Opcoes(await Api.CaixasAsync(null, false, ct), c => c.Id, c => $"{c.Codigo}, {c.Descricao}");
+    }
+}
+
+public sealed class MovimentosModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty(SupportsGet = true)] public long? Caixa { get; set; }
+    [BindProperty(SupportsGet = true)] public int Pagina { get; set; } = 1;
+    public Pagina<MovimentoDto> Lista { get; private set; } = null!;
+    public List<SelectListItem> Caixas { get; private set; } = [];
+
+    public async Task OnGetAsync(CancellationToken ct)
+    {
+        Lista = await Api.MovimentosAsync(Caixa, Pagina, 50, ct);
+        Caixas = Opcoes(await Api.CaixasAsync(null, true, ct), c => c.Id, c => c.Codigo);
+    }
+}
+
+// ---------------------------------------------------------------- ajustes
+/// <summary>Medidas do palete em centímetros.</summary>
+public sealed class AjustesForm
+{
+    public string Empresa { get; set; } = "";
+    public string? Cep { get; set; }
+    public string? Logradouro { get; set; }
+    public string? Numero { get; set; }
+    public string? Bairro { get; set; }
+    public string? Cidade { get; set; }
+    public string? Uf { get; set; }
+    public int ApoioMinimo { get; set; }
+    public decimal PaleteComprimento { get; set; }
+    public decimal PaleteLargura { get; set; }
+    public decimal PaleteAlturaBase { get; set; }
+    public decimal PaleteAlturaMaxima { get; set; }
+    public decimal PaletePeso { get; set; }
+    public int PaleteCarga { get; set; }
+}
+
+public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty] public AjustesForm Fabrica { get; set; } = new();
+    public bool Localizada { get; private set; }
+
+    public async Task OnGetAsync(CancellationToken ct)
+    {
+        var p = await Api.ParametrosAsync(ct);
+        Localizada = p.Latitude is not null;
+        Fabrica = new()
+        {
+            Empresa = p.Empresa, Cep = Formatos.Cep(p.Cep), Logradouro = p.Logradouro, Numero = p.Numero, Bairro = p.Bairro, Cidade = p.Cidade, Uf = p.Uf, ApoioMinimo = p.ApoioMinimoPct,
+            PaleteComprimento = p.PaleteComprimento / 10m, PaleteLargura = p.PaleteLargura / 10m, PaleteAlturaBase = p.PaleteAlturaBase / 10m, PaleteAlturaMaxima = p.PaleteAlturaMaxima / 10m,
+            PaletePeso = p.PaletePesoKg, PaleteCarga = p.PaleteCargaKg
+        };
+    }
+
+    public async Task<IActionResult> OnPostAsync(CancellationToken ct)
+    {
+        var f = Fabrica;
+        if (!ModelState.IsValid || !Aceitar(await Tentar(Api.SalvarParametrosAsync(new()
+        {
+            Empresa = f.Empresa ?? "", Cep = f.Cep, Logradouro = f.Logradouro, Numero = f.Numero, Bairro = f.Bairro, Cidade = f.Cidade, Uf = f.Uf, ApoioMinimoPct = f.ApoioMinimo,
+            PaleteComprimento = Medida.Mm(f.PaleteComprimento), PaleteLargura = Medida.Mm(f.PaleteLargura), PaleteAlturaBase = Medida.Mm(f.PaleteAlturaBase), PaleteAlturaMaxima = Medida.Mm(f.PaleteAlturaMaxima),
+            PaletePesoKg = f.PaletePeso, PaleteCargaKg = f.PaleteCarga
+        }, ct)))) return Page();
+        Avisar("Ajustes salvos. Valem para as próximas cargas calculadas.");
+        return Redirect("/Ajustes");
+    }
+}
+
+public sealed class UsuarioForm
+{
+    public long? Id { get; set; }
+    public string Login { get; set; } = "";
+    public string? Senha { get; set; }
+    public NivelAcesso Nivel { get; set; } = NivelAcesso.OPERADOR;
+    public bool Ativo { get; set; } = true;
+}
+
+public sealed class UsuariosModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty] public UsuarioForm Usuario { get; set; } = new();
+    public IReadOnlyList<UsuarioDto> Lista { get; private set; } = [];
+
+    public async Task OnGetAsync(long? id, CancellationToken ct)
+    {
+        Lista = await Api.UsuariosAsync(ct);
+        if (Lista.FirstOrDefault(u => u.Id == id) is { } u) Usuario = new() { Id = u.Id, Login = u.Login, Nivel = u.Nivel, Ativo = u.Ativo };
+    }
+
+    public async Task<IActionResult> OnPostAsync(CancellationToken ct)
+    {
+        var comando = new SalvarUsuario(Usuario.Id, Usuario.Login ?? "", Usuario.Senha, Usuario.Nivel, Usuario.Ativo);
+        if (ModelState.IsValid && Aceitar(await Tentar(Usuario.Id is { } id ? Api.AlterarUsuarioAsync(id, comando, ct) : Api.CriarUsuarioAsync(comando, ct))))
+        {
+            Avisar("Usuário salvo.");
+            return Redirect("/Ajustes/Usuarios");
+        }
+        Lista = await Api.UsuariosAsync(ct);
+        return Page();
+    }
+}
