@@ -1,0 +1,173 @@
+caixa|id|bigint||NO
+caixa|codigo|character varying|20|NO
+caixa|descricao|character varying|120|NO
+caixa|onda|character varying|2|NO
+caixa|comprimento|integer||NO
+caixa|largura|integer||NO
+caixa|altura|integer||NO
+caixa|gramatura|integer||NO
+caixa|caixas_por_fardo|integer||NO
+caixa|fardo_comprimento|integer||NO
+caixa|fardo_largura|integer||NO
+caixa|fardo_altura|integer||NO
+caixa|fardo_peso|integer||NO
+caixa|empilhamento_maximo|smallint||NO
+caixa|pode_tombar|boolean||NO
+caixa|ativo|boolean||NO
+carga|id|bigint||NO
+carga|pedido_id|bigint||NO
+carga|modo|character varying|20|NO
+carga|distancia_km|numeric|8,1|YES
+carga|custo|numeric|12,2|NO
+carga|fardos|integer||NO
+carga|fardos_fora|integer||NO
+carga|duracao_ms|integer||NO
+carga|combinacoes|jsonb||NO
+carga|sobras|jsonb||NO
+carga|criado_em|timestamp with time zone||NO
+carga_fardo|carga_veiculo_id|bigint||NO
+carga_fardo|sequencia|integer||NO
+carga_fardo|caixa_id|bigint||NO
+carga_fardo|lote_id|bigint||NO
+carga_fardo|parede|smallint||NO
+carga_fardo|nivel|smallint||NO
+carga_fardo|palete|smallint||YES
+carga_fardo|x|integer||NO
+carga_fardo|y|integer||NO
+carga_fardo|z|integer||NO
+carga_fardo|tamanho_x|integer||NO
+carga_fardo|tamanho_y|integer||NO
+carga_fardo|tamanho_z|integer||NO
+carga_palete|carga_veiculo_id|bigint||NO
+carga_palete|numero|smallint||NO
+carga_palete|parede|smallint||NO
+carga_palete|x|integer||NO
+carga_palete|z|integer||NO
+carga_palete|tamanho_x|integer||NO
+carga_palete|tamanho_z|integer||NO
+carga_palete|altura|integer||NO
+carga_palete|altura_base|integer||NO
+carga_palete|peso|integer||NO
+carga_palete|fardos|integer||NO
+carga_veiculo|id|bigint||NO
+carga_veiculo|carga_id|bigint||NO
+carga_veiculo|veiculo_id|bigint||NO
+carga_veiculo|ordem|smallint||NO
+carga_veiculo|comprimento|integer||NO
+carga_veiculo|largura|integer||NO
+carga_veiculo|altura|integer||NO
+carga_veiculo|capacidade_kg|integer||NO
+carga_veiculo|custo|numeric|12,2|NO
+carga_veiculo|peso|bigint||NO
+carga_veiculo|volume_ocupado|numeric|6,4|NO
+carga_veiculo|peso_ocupado|numeric|6,4|NO
+carga_veiculo|comprimento_usado|integer||NO
+carga_veiculo|paredes|smallint||NO
+carga_veiculo|centro_x|numeric|5,4|NO
+carga_veiculo|centro_z|numeric|5,4|NO
+chave_idempotencia|chave|uuid||NO
+chave_idempotencia|operacao|character varying|100|NO
+chave_idempotencia|criado_em|timestamp with time zone||NO
+cliente|id|bigint||NO
+cliente|nome|character varying|120|NO
+cliente|documento|character varying|14|YES
+cliente|contato|character varying|80|YES
+cliente|telefone|character varying|11|YES
+cliente|email|character varying|120|YES
+cliente|cep|character|8|YES
+cliente|logradouro|character varying|120|YES
+cliente|numero|character varying|15|YES
+cliente|complemento|character varying|60|YES
+cliente|bairro|character varying|80|YES
+cliente|cidade|character varying|80|NO
+cliente|uf|character|2|NO
+cliente|latitude|numeric|9,6|YES
+cliente|longitude|numeric|9,6|YES
+cliente|observacao|character varying|300|YES
+cliente|ativo|boolean||NO
+inbox_mensagem|mensagem_id|uuid||NO
+inbox_mensagem|consumidor|character varying|100|NO
+inbox_mensagem|processado_em|timestamp with time zone||NO
+lote|id|bigint||NO
+lote|caixa_id|bigint||NO
+lote|numero|character varying|30|NO
+lote|fabricado_em|date||NO
+lote|produzido|integer||NO
+lote|saldo|integer||NO
+lote|reservado|integer||NO
+lote|observacao|character varying|200|YES
+lote|criado_em|timestamp with time zone||NO
+movimento_estoque|id|bigint||NO
+movimento_estoque|lote_id|bigint||NO
+movimento_estoque|tipo|character varying|20|NO
+movimento_estoque|fardos|integer||NO
+movimento_estoque|saldo|integer||NO
+movimento_estoque|pedido_id|bigint||YES
+movimento_estoque|motivo|character varying|200|YES
+movimento_estoque|usuario_id|bigint||NO
+movimento_estoque|ocorrido_em|timestamp with time zone||NO
+outbox_mensagem|id|uuid||NO
+outbox_mensagem|tipo|character varying|100|NO
+outbox_mensagem|conteudo|jsonb||NO
+outbox_mensagem|criado_em|timestamp with time zone||NO
+outbox_mensagem|processado_em|timestamp with time zone||YES
+outbox_mensagem|tentativas|smallint||NO
+outbox_mensagem|proxima_tentativa|timestamp with time zone||NO
+outbox_mensagem|ultimo_erro|character varying|1000|YES
+parametros|id|smallint||NO
+parametros|empresa|character varying|120|NO
+parametros|cep|character|8|YES
+parametros|logradouro|character varying|120|YES
+parametros|numero|character varying|15|YES
+parametros|bairro|character varying|80|YES
+parametros|cidade|character varying|80|YES
+parametros|uf|character|2|YES
+parametros|latitude|numeric|9,6|YES
+parametros|longitude|numeric|9,6|YES
+parametros|apoio_minimo_pct|smallint||NO
+parametros|palete_comprimento|integer||NO
+parametros|palete_largura|integer||NO
+parametros|palete_altura_base|integer||NO
+parametros|palete_altura_maxima|integer||NO
+parametros|palete_peso_kg|numeric|6,2|NO
+parametros|palete_carga_kg|integer||NO
+pedido|id|bigint||NO
+pedido|cliente_id|bigint||NO
+pedido|status|character varying|20|NO
+pedido|entregar_ate|date||YES
+pedido|observacao|character varying|500|YES
+pedido|aviso_carga|character varying|500|YES
+pedido|usuario_id|bigint||NO
+pedido|criado_em|timestamp with time zone||NO
+pedido|confirmado_em|timestamp with time zone||YES
+pedido|expedido_em|timestamp with time zone||YES
+pedido|entregue_em|timestamp with time zone||YES
+pedido|cancelado_em|timestamp with time zone||YES
+pedido_item|pedido_id|bigint||NO
+pedido_item|caixa_id|bigint||NO
+pedido_item|fardos|integer||NO
+pedido_lote|pedido_id|bigint||NO
+pedido_lote|lote_id|bigint||NO
+pedido_lote|fardos|integer||NO
+schema_migration|nome|text||NO
+schema_migration|hash|text||NO
+schema_migration|aplicado_em|timestamp with time zone||NO
+usuario|id|bigint||NO
+usuario|login|character varying|50|NO
+usuario|senha_hash|character varying|200|NO
+usuario|nivel|character varying|20|NO
+usuario|ativo|boolean||NO
+veiculo|id|bigint||NO
+veiculo|placa|character|7|NO
+veiculo|descricao|character varying|80|NO
+veiculo|tipo|character varying|20|NO
+veiculo|comprimento|integer||NO
+veiculo|largura|integer||NO
+veiculo|altura|integer||NO
+veiculo|porta_largura|integer||YES
+veiculo|porta_altura|integer||YES
+veiculo|capacidade_kg|integer||NO
+veiculo|custo_saida|numeric|10,2|NO
+veiculo|custo_km|numeric|8,2|NO
+veiculo|situacao|character varying|20|NO
+veiculo|ativo|boolean||NO
