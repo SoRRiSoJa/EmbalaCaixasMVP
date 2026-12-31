@@ -30,6 +30,39 @@ public sealed class ArrumacaoTests
         }
     }
 
+    [Theory]
+    [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)]
+    public void O_limite_de_nucleos_muda_o_tempo_mas_nao_a_carga(int semente)
+    {
+        var f = new Faker { Random = new Randomizer(semente) };
+        var fardos = Enumerable.Range(1, 8).Select(i => new Fardo(i, $"CX {i}", new(f.Random.Int(300, 1300), f.Random.Int(250, 1000), f.Random.Int(80, 300)), f.Random.Int(3000, 20000), f.Random.Int(10, 50),
+            f.Random.Int(4, 12), f.Random.Bool(0.3f))).ToList();
+        foreach (var modo in Enum.GetValues<ModoCarga>())
+        {
+            // Sem corte por tempo, que faria a busca parar em pontos diferentes.
+            string Posicoes(int nucleos) => string.Join('\n', Planejador.Planejar([Van, Vuc, Toco, Truck], fardos, new() { Modo = modo, LimiteNucleos = nucleos, TempoLimite = TimeSpan.FromMinutes(5) })
+                .Veiculos.SelectMany(v => v.Fardos.Select(p => $"{v.Veiculo.Id} {p}")));
+            var sozinho = Posicoes(1);
+            Assert.NotEmpty(sozinho);
+            foreach (var nucleos in new[] { 2, 4, 1000 }) Assert.Equal(sozinho, Posicoes(nucleos));
+        }
+    }
+
+    [Fact]
+    public void Sem_limite_de_nucleos_definido_vale_o_padrao_recomendado()
+    {
+        Assert.Equal(4, new Opcoes().LimiteNucleos);
+        Assert.Throws<ArgumentException>(() => Planejador.Planejar([Van], [new(1, "CX", new(600, 500, 200), 5000, 1)], new() { LimiteNucleos = 0 }));
+    }
+
+    [Fact]
+    public void Calculo_cancelado_para_mesmo_em_paralelo()
+    {
+        using var cancelado = new CancellationTokenSource();
+        cancelado.Cancel();
+        Assert.ThrowsAny<OperationCanceledException>(() => Planejador.Planejar([Van], [new(1, "CX", new(600, 500, 200), 5000, 50)], new() { LimiteNucleos = 4 }, cancelado.Token));
+    }
+
     [Fact]
     public void Fardos_iguais_que_enchem_o_bau_ocupam_quase_tudo()
     {

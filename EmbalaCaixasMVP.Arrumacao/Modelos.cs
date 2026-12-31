@@ -29,6 +29,16 @@ public sealed record Opcoes
     public Palete Palete { get; init; } = new();
     /// <summary>Tempo para procurar combinações. Esgotado, fica a melhor encontrada.</summary>
     public TimeSpan TempoLimite { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Valor recomendado: quatro núcleos trazem quase todo o ganho possível.</summary>
+    public const int LimiteNucleosPadrao = 4;
+    /// <summary>
+    /// Núcleos que um cálculo pode usar ao mesmo tempo. Sem valor definido, vale <see cref="LimiteNucleosPadrao"/>; 1 desliga o paralelismo.
+    /// Nunca passa dos núcleos da máquina, e acima de 4 quase não há ganho. O valor muda o tempo, não a carga encontrada.
+    /// </summary>
+    public int LimiteNucleos { get; init; } = LimiteNucleosPadrao;
+
+    internal int NucleosEmUso => Math.Min(LimiteNucleos, Environment.ProcessorCount);
 }
 
 /// <summary>Onde um fardo ficou. X cresce da frente para a porta, Y do piso para o teto e Z da esquerda para a direita.</summary>

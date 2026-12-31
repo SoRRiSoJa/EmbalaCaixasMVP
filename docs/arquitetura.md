@@ -38,7 +38,19 @@ Eixos: X da frente da carroceria para a porta, Y do piso para o teto, Z da esque
 
 Na carga paletizada, os passos 1 a 3 montam os paletes e depois arrumam os paletes no piso.
 
-Tempo medido no computador de desenvolvimento, com fardos soltos: 60 fardos em 0,08 s, 790 em três veículos em 0,32 s e 1.830 em três veículos em 0,47 s. O limite padrão é de 10 s; ao esgotar, fica a melhor carga encontrada.
+### Núcleos do processador
+
+As seis orientações do EB-AFIT e as cinco montagens finais são independentes e rodam em paralelo. `Opcoes.LimiteNucleos` diz quantos núcleos um cálculo pode usar. Sem valor definido, vale **4**, o recomendado: acima disso quase não há ganho; `1` desliga o paralelismo, e o número nunca passa dos núcleos da máquina. No sistema, o valor vem de `ARRUMACAO_NUCLEOS`, no `.env`. A carga encontrada é a mesma com qualquer valor, desde que o tempo limite não interrompa a busca.
+
+Mediana de 25 cálculos, com o programa já aquecido, em um Ryzen 9 5900X:
+
+| Carga solta | 1 núcleo | 2 núcleos | 4 núcleos |
+|---|---|---|---|
+| 790 fardos, 5 tipos | 35 ms | 21 ms | 14 ms |
+| 1.830 fardos, 5 tipos | 114 ms | 70 ms | 46 ms |
+| 30 tipos | 376 ms | 207 ms | 126 ms |
+
+O primeiro cálculo depois de ligar o sistema demora mais. O limite padrão é de 10 s; ao esgotar, fica a melhor carga encontrada.
 
 ## Testes
 

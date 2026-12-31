@@ -35,6 +35,7 @@ Depois de entrar:
 | `ADMIN_SENHA` | Senha inicial do `admin`. Só é usada na primeira subida |
 | `DEMO` | `true` carrega dados fictícios, só com o banco novo |
 | `SWAGGER` | `false` desliga a documentação interativa da API |
+| `ARRUMACAO_NUCLEOS` | Núcleos que cada cálculo de carga pode usar. Sem valor, 4, o recomendado. Em servidor pequeno ou compartilhado, use 2. `1` desliga o paralelismo; acima de 4 quase não há ganho |
 | `WEB_PORTA`, `API_PORTA`, `DB_PORTA` | Portas no computador: 5390, 5380 e 5435 |
 | `WEB_ENDERECO` | `0.0.0.0` atende a rede local; `127.0.0.1`, só este computador |
 
