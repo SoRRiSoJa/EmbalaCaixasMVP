@@ -25,6 +25,8 @@ Gestão da expedição de uma fábrica de caixas de papelão: caixas e lotes, es
 4. Frota: combinações em ordem de custo; vence a primeira que leva tudo. Se nenhuma levar, devolve a melhor parcial e o que ficou de fora.
 5. Sequência: fundo antes da porta, baixo antes de cima; numeração por parede. Em cada parede, termina uma caixa antes de passar para outra, quando dá.
 
+Orientações e montagens rodam em paralelo, até `Opcoes.LimiteNucleos` (padrão 2). O número de núcleos não pode mudar a carga: resultado sempre na ordem original, nunca na de chegada.
+
 O `Verificador` confere o resultado por um caminho independente (colisão, limites, apoio, peso) antes de gravar. É heurística: não promete o ótimo.
 
 **Paletizada.** O mesmo algoritmo monta os paletes e depois arruma os paletes no veículo.

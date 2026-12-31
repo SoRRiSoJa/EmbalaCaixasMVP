@@ -4,6 +4,7 @@ using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Cadastros;
 using EmbalaCaixasMVP.Domain.Estoque;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EmbalaCaixasMVP.Application.Cargas;
 
@@ -117,7 +118,8 @@ public sealed class CalcularCargaValidator : AbstractValidator<CalcularCarga>
     public CalcularCargaValidator() => RuleFor(c => c.Modo).IsInEnum().WithName("Modo");
 }
 
-public sealed class CargaServico(IPedidoRepository pedidos, ICargaRepository cargas, IVeiculoRepository veiculos, IClienteRepository clientes, IParametrosRepository parametros, ILogger<CargaServico> log)
+public sealed class CargaServico(IPedidoRepository pedidos, ICargaRepository cargas, IVeiculoRepository veiculos, IClienteRepository clientes, IParametrosRepository parametros,
+    IOptions<ArrumacaoOpcoes> arrumacao, ILogger<CargaServico> log)
 {
     public async Task<Resultado<long>> CalcularAsync(CalcularCarga c, CancellationToken ct)
     {
@@ -138,7 +140,7 @@ public sealed class CargaServico(IPedidoRepository pedidos, ICargaRepository car
             new(x.Caixa.FardoComprimento, x.Caixa.FardoLargura, x.Caixa.FardoAltura), x.Caixa.FardoPeso, x.Item.Fardos, x.Caixa.EmpilhamentoMaximo, x.Caixa.PodeTombar)).ToList();
         var opcoes = new Opcoes
         {
-            Modo = c.Modo, ApoioMinimo = p.ApoioMinimoPct / 100d,
+            Modo = c.Modo, ApoioMinimo = p.ApoioMinimoPct / 100d, LimiteNucleos = arrumacao.Value.LimiteNucleos,
             Palete = new(p.PaleteComprimento, p.PaleteLargura, p.PaleteAlturaBase, (int)(p.PaletePesoKg * 1000), p.PaleteAlturaMaxima, p.PaleteCargaKg)
         };
         var plano = Planejador.Planejar([.. frota.Select(v => new Veiculo(v.Id, $"{v.Descricao} ({v.Placa})", new(v.Comprimento, v.Largura, v.Altura), v.CapacidadeKg,

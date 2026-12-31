@@ -44,6 +44,7 @@ public static class Planejador
         if (veiculos.Any(v => v.Interno is not { Comprimento: > 0, Largura: > 0, Altura: > 0 } || v.CapacidadeKg <= 0 || v.Custo < 0))
             throw new ArgumentException("Todo veículo precisa de medidas e capacidade maiores que zero, e custo que não seja negativo.", nameof(veiculos));
         if (veiculos.Select(v => v.Id).Distinct().Count() != veiculos.Count) throw new ArgumentException("Há veículos com o mesmo Id.", nameof(veiculos));
+        if (o.LimiteNucleos < 1) throw new ArgumentException("O limite de núcleos precisa ser de pelo menos 1.", nameof(o));
         if (o.ApoioMinimo is < 0 or > 1) throw new ArgumentException("O apoio mínimo vai de 0 a 1.", nameof(o));
     }
 
@@ -71,7 +72,7 @@ public static class Planejador
             var montados = new List<PaleteMontado>();
             while (restam.Sum() > 0)
             {
-                var arranjo = Arrumador.Arrumar(new(p.Comprimento, altura - p.AlturaBase, p.Largura), p.CargaMaximaKg * 1000L, 0, 0, itens, restam, opcoes.ApoioMinimo, ct);
+                var arranjo = Arrumador.Arrumar(new(p.Comprimento, altura - p.AlturaBase, p.Largura), p.CargaMaximaKg * 1000L, 0, 0, itens, restam, opcoes.ApoioMinimo, opcoes.NucleosEmUso, ct);
                 if (arranjo.Colocados.Count == 0) break;
                 montados.Add(new(Sequenciador.Ordenar(arranjo.Colocados), [.. itens.Select(i => i.Id)],
                     p.AlturaBase + arranjo.Colocados.Max(c => c.FimY), p.PesoGramas + arranjo.Colocados.Sum(c => itens[c.Tipo].Peso), [.. itens.Select(i => i.Peso)]));
@@ -161,7 +162,7 @@ public static class Planejador
                 if (restam.Sum() == 0) break;
                 var chave = $"{v.Interno}|{v.CapacidadeKg}|{v.PortaLargura}|{v.PortaAltura}|{string.Join(',', restam)}";
                 if (!_memoria.TryGetValue(chave, out var arranjo))
-                    _memoria[chave] = arranjo = Arrumador.Arrumar(Vao(v), v.CapacidadeKg * 1000L, v.PortaLargura, v.PortaAltura, unidades.Itens, restam, opcoes.ApoioMinimo, ct);
+                    _memoria[chave] = arranjo = Arrumador.Arrumar(Vao(v), v.CapacidadeKg * 1000L, v.PortaLargura, v.PortaAltura, unidades.Itens, restam, opcoes.ApoioMinimo, opcoes.NucleosEmUso, ct);
                 if (arranjo.Colocados.Count == 0) continue;
                 cargas.Add((v, arranjo));
                 restam = arranjo.Restam;

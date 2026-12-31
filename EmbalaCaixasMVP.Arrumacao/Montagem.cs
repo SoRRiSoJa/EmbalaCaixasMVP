@@ -5,7 +5,11 @@ namespace EmbalaCaixasMVP.Arrumacao;
 /// </summary>
 internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoioMinimo, Item?[] itens)
 {
+    /// <summary>Tamanho, em milímetros, de cada faixa do comprimento. Só quem está nas mesmas faixas do item novo é comparado com ele.</summary>
+    private const int Faixa = 400;
+
     private readonly List<Colocado> _colocados = [];
+    private readonly List<int>[] _faixas = [.. Enumerable.Range(0, espaco.X / Faixa + 1).Select(_ => new List<int>())];
     private readonly List<(int Indice, double Parte)[]> _apoios = [];
     private readonly List<long> _sobre = [];
     private readonly List<double> _acrescimo = [];
@@ -24,12 +28,18 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
 
         var y = 0;
         _contato.Clear();
-        for (var i = 0; i < _colocados.Count; i++)
+        int primeira = x / Faixa, ultima = (x + o.X - 1) / Faixa;
+        for (var f = primeira; f <= ultima; f++)
         {
-            var c = _colocados[i];
-            if (c.FimY < y || c.X >= x + o.X || c.FimX <= x || c.Z >= z + o.Z || c.FimZ <= z) continue;
-            if (c.FimY > y) { y = c.FimY; _contato.Clear(); if (y + o.Y > espaco.Y) return false; }
-            _contato.Add((i, (Math.Min(c.FimX, x + o.X) - Math.Max(c.X, x)) * (Math.Min(c.FimZ, z + o.Z) - Math.Max(c.Z, z))));
+            foreach (var i in _faixas[f])
+            {
+                var c = _colocados[i];
+                if (c.FimY < y || c.X >= x + o.X || c.FimX <= x || c.Z >= z + o.Z || c.FimZ <= z) continue;
+                // Quem ocupa várias faixas só conta na primeira delas.
+                if (Math.Max(c.X / Faixa, primeira) != f) continue;
+                if (c.FimY > y) { y = c.FimY; _contato.Clear(); if (y + o.Y > espaco.Y) return false; }
+                _contato.Add((i, (Math.Min(c.FimX, x + o.X) - Math.Max(c.X, x)) * (Math.Min(c.FimZ, z + o.Z) - Math.Max(c.Z, z))));
+            }
         }
         if (y + o.Y > espaco.Y) return false;
 
@@ -39,10 +49,13 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
             long area = 0;
             foreach (var c in _contato) area += c.Area;
             if (area < apoioMinimo * o.X * o.Z || !Equilibrado(x, z, o)) return false;
+            // Em ordem de entrada, para o arredondamento da soma dos pesos não depender das faixas.
+            _contato.Sort((a, b) => a.Indice.CompareTo(b.Indice));
             apoios = [.. _contato.Select(c => (c.Indice, (double)c.Area / area))];
             if (!Aguentam(apoios, item.Peso)) return false;
         }
 
+        for (var f = primeira; f <= ultima; f++) _faixas[f].Add(_colocados.Count);
         _colocados.Add(new(tipo, x, y, z, o));
         _apoios.Add(apoios);
         _sobre.Add(0);
