@@ -1,0 +1,24 @@
+@page "/Ajustes/Usuarios"
+@model UsuariosModel
+@{ ViewData["Title"] = "Usuários"; var editando = Model.Usuario.Id is not null; }
+<h1>Usuários</h1>
+<div class="duas">
+    <div class="principal-coluna"><div class="rolagem"><table class="lista">
+        <thead><tr><th>Usuário</th><th>Acesso</th><th>Situação</th></tr></thead>
+        <tbody>@foreach (var u in Model.Lista) { <tr class="@(u.Ativo ? null : "inativo")"><td data-rotulo="Usuário"><a href="/Ajustes/Usuarios?id=@u.Id"><strong>@u.Login</strong></a></td><td data-rotulo="Acesso">@u.Nivel.Rotulo()</td><td data-rotulo="Situação">@(u.Ativo ? "Ativo" : "Inativo")</td></tr> }</tbody>
+    </table></div>
+    <p class="apoio">O operador cuida de pedidos, cargas, clientes e entrada de lotes. O administrador também altera caixas, veículos, saldos e ajustes.</p></div>
+    <aside class="lateral">
+        <form method="post" class="folha">
+            <h2>@(editando ? $"Alterar {Model.Usuario.Login}" : "Novo usuário")</h2>
+            <partial name="_Erros" />
+            <input type="hidden" asp-for="Usuario.Id">
+            <campo asp-for="Usuario.Login" rotulo="Usuário" obrigatorio="true" ctl-autocomplete="off" ctl-autocapitalize="none" />
+            <campo asp-for="Usuario.Senha" rotulo="Senha" tipo="password" obrigatorio="!editando" ajuda="@(editando ? "Deixe vazia para manter a atual." : "Ao menos 8 caracteres.")" ctl-autocomplete="new-password" />
+            <campo asp-for="Usuario.Nivel" rotulo="Acesso" opcoes="PaginaBase.OpcoesEnum<NivelAcesso>()" obrigatorio="true" />
+            <campo asp-for="Usuario.Ativo" rotulo="Usuário ativo" />
+            <button class="botao principal">Salvar usuário</button>
+            @if (editando) { <a href="/Ajustes/Usuarios">Criar outro usuário</a> }
+        </form>
+    </aside>
+</div>

@@ -1,0 +1,122 @@
+@page "/Pedidos/{id:long}"
+@model PedidoVerModel
+@{
+    var p = Model.Pedido; var c = Model.Carga; ViewData["Title"] = $"Pedido {p.Id}";
+    var passos = new (string Nome, DateTime? Quando)[] { ("Criado", p.CriadoEm), ("Confirmado", p.ConfirmadoEm), ("Expedido", p.ExpedidoEm), ("Entregue", p.EntregueEm) };
+}
+<a class="volta" href="/Pedidos">@Icones.Svg("arrow-left")Pedidos</a>
+<div class="cabecalho">
+    <div>
+        <h1>@p.Cliente</h1>
+        <p>Pedido @p.Id <partial name="_Status" model="p.Status" /></p>
+        <p class="apoio">@p.Endereco@(p.DistanciaKm is { } km ? $" (cerca de {km.Qtd()} km)" : "")</p>
+    </div>
+    <div class="acoes">
+        @if (p.Status == StatusPedido.RASCUNHO)
+        {
+            <form method="post" asp-page-handler="Confirmar" data-uma-vez><button class="botao principal">Confirmar pedido</button></form>
+            <a class="botao" href="/Pedidos/Editar/@p.Id">Alterar</a>
+        }
+        @if (p.Status == StatusPedido.CONFIRMADO && c is { FardosFora: 0 })
+        {
+            <form method="post" asp-page-handler="Expedir" data-uma-vez data-confirmar="Expedir o pedido @p.Id? O estoque será baixado e os veículos sairão em viagem."><button class="botao principal">Expedir pedido</button></form>
+        }
+        @if (p.Status == StatusPedido.EXPEDIDO) { <form method="post" asp-page-handler="Entregar" data-uma-vez><button class="botao principal">Registrar entrega</button></form> }
+        @if (p.Status is StatusPedido.RASCUNHO or StatusPedido.CONFIRMADO)
+        {
+            <form method="post" asp-page-handler="Cancelar" data-uma-vez data-confirmar="Cancelar o pedido @p.Id? Isso não pode ser desfeito."><button class="botao perigo">Cancelar pedido</button></form>
+        }
+    </div>
+</div>
+<ol class="etapas">
+    @foreach (var (nome, quando) in passos) { <li class="@(quando is null ? null : "feita")"><strong>@nome</strong><small>@quando.DataHora()</small></li> }
+    @if (p.CanceladoEm is { } cancelado) { <li class="cancelada"><strong>Cancelado</strong><small>@cancelado.DataHora()</small></li> }
+</ol>
+
+@if (p.Status is StatusPedido.CONFIRMADO or StatusPedido.EXPEDIDO or StatusPedido.ENTREGUE)
+{
+    <section class="folha" id="carga">
+        <div class="cabecalho">
+            <h2>Carga</h2>
+            @if (c is not null)
+            {
+                <div class="acoes"><a class="botao principal" href="/Cargas/@p.Id">@Icones.Svg("package")Ver em 3D</a><a class="botao" href="/Cargas/@p.Id/Relatorio">@Icones.Svg("file-text")Abrir relatório</a></div>
+            }
+        </div>
+        @if (Model.Calculando) { <p class="calculando" data-aguardar="@p.Id" role="status">Escolhendo os veículos e arrumando os fardos. A página atualiza sozinha.</p> }
+        @if (p.AvisoCarga is not null) { <p class="aviso falha">@p.AvisoCarga</p> }
+        @if (c is not null)
+        {
+            @if (c.FardosFora > 0)
+            {
+                <div class="aviso falha"><p><strong>@c.FardosFora.Fardos() de fora.</strong> O pedido só pode ser expedido com a carga completa.</p>
+                    <ul>@foreach (var s in c.Sobras) { <li>@s.Codigo: @s.Fardos.Fardos(), @s.Motivo.Rotulo()</li> }</ul></div>
+            }
+            <div class="veiculos-carga">
+                @foreach (var v in c.Veiculos)
+                {
+                    <a href="/Cargas/@p.Id?veiculo=@v.Ordem">
+                        @Desenhos.Lateral(v, id => CargaModel.Cores[Math.Max(0, c.Caixas.ToList().FindIndex(x => x.Id == id)) % CargaModel.Cores.Length])
+                        <strong>@v.Descricao</strong><small>@Formatos.Placa(v.Placa), @v.Fardos.Count.Fardos()@(v.Paletes.Count > 0 ? $" em {v.Paletes.Count} paletes" : "")</small>
+                        <span>Volume @v.VolumeOcupado.Pct(), peso @v.PesoOcupado.Pct()</span>
+                    </a>
+                }
+            </div>
+            <p>Custo estimado de <strong>@c.Custo.Moeda()</strong>@(c.DistanciaKm is { } d ? $", ida e volta de {(d * 2).Qtd()} km" : ", só com o custo de saída, porque falta a localização do cliente ou da fábrica"). Modo: @c.Modo.Rotulo().ToLowerInvariant().</p>
+            @if (c.Combinacoes.Count > 1)
+            {
+                <details><summary>Combinações testadas</summary>
+                    <div class="rolagem"><table class="lista">
+                        <thead><tr><th>Veículos</th><th class="num">Custo</th><th>Resultado</th></tr></thead>
+                        <tbody>@foreach (var x in c.Combinacoes)
+                        {
+                            <tr><td data-rotulo="Veículos">@string.Join(" + ", x.Veiculos)</td><td data-rotulo="Custo" class="num">@x.Custo.Moeda()</td>
+                            <td data-rotulo="Resultado">@if (x.Escolhida) { <strong>Escolhida</strong> } @(x.FardosDeFora == 0 ? "Leva tudo" : $"{x.FardosDeFora.Fardos()} de fora")</td></tr>
+                        }</tbody>
+                    </table></div>
+                </details>
+            }
+        }
+        @if (p.Status == StatusPedido.CONFIRMADO)
+        {
+            <details open="@(p.AvisoCarga is not null || c is { FardosFora: > 0 })"><summary>@(c is null ? "Calcular agora" : "Recalcular com outras opções")</summary>
+                <form method="post" asp-page-handler="Calcular" class="recalculo" data-uma-vez data-ocupado="Calculando">
+                    <fieldset><legend>Como carregar</legend>
+                        <label class="marcar"><input type="radio" name="modo" value="SOLTA" checked="@(c?.Modo != ModoCarga.PALETIZADA)"><span>Fardos soltos, do piso ao teto</span></label>
+                        <label class="marcar"><input type="radio" name="modo" value="PALETIZADA" checked="@(c?.Modo == ModoCarga.PALETIZADA)"><span>Fardos sobre paletes</span></label>
+                    </fieldset>
+                    <fieldset><legend>Veículos que podem ser usados</legend>
+                        @if (Model.Frota.Count == 0) { <p>Nenhum veículo disponível. <a href="/Veiculos">Ver veículos</a></p> }
+                        @foreach (var v in Model.Frota)
+                        {
+                            var outro = v.PedidoId is { } x && x != p.Id;
+                            <label class="marcar"><input type="checkbox" name="veiculos" value="@v.Id" checked="@(!outro)"><span>@v.Descricao (@Formatos.Placa(v.Placa)), @v.VolumeM3.Qtd() m³@if (outro) { <small>Já está na carga do pedido @v.PedidoId</small> }</span></label>
+                        }
+                    </fieldset>
+                    <button class="botao">Calcular carga</button>
+                </form>
+            </details>
+        }
+    </section>
+}
+<section class="folha">
+    <h2>Caixas</h2>
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Caixa</th><th class="num">Fardos</th><th class="num">Caixas</th><th class="num">Volume</th><th class="num">Peso</th>@if (p.Status == StatusPedido.RASCUNHO) { <th class="num">Livres no estoque</th> }</tr></thead>
+        <tbody>
+        @foreach (var i in p.Itens)
+        {
+            <tr><td data-rotulo="Caixa"><strong>@i.Codigo</strong><small>@i.Descricao</small></td><td data-rotulo="Fardos" class="num">@i.Fardos.Qtd()</td><td data-rotulo="Caixas" class="num">@((i.Fardos * i.CaixasPorFardo).Qtd())</td>
+                <td data-rotulo="Volume" class="num">@i.VolumeM3.Qtd() m³</td><td data-rotulo="Peso" class="num">@i.PesoKg.Qtd() kg</td>
+                @if (p.Status == StatusPedido.RASCUNHO) { <td data-rotulo="Livres" class="num @(i.Livre < i.Fardos ? "alerta" : null)">@i.Livre.Qtd()</td> }</tr>
+        }
+        </tbody>
+        <tfoot><tr><th>Total</th><td data-rotulo="Fardos" class="num">@p.Itens.Sum(i => i.Fardos).Qtd()</td><td data-rotulo="Caixas" class="num">@p.Itens.Sum(i => i.Fardos * i.CaixasPorFardo).Qtd()</td><td data-rotulo="Volume" class="num">@p.Itens.Sum(i => i.VolumeM3).Qtd() m³</td><td data-rotulo="Peso" class="num">@p.Itens.Sum(i => i.PesoKg).Qtd() kg</td>@if (p.Status == StatusPedido.RASCUNHO) { <td class="vazia"></td> }</tr></tfoot>
+    </table></div>
+    @if (p.Lotes.Count > 0)
+    {
+        <h3>Lotes separados</h3>
+        <ul class="lotes">@foreach (var l in p.Lotes) { <li><strong>@l.Codigo</strong> lote @l.Numero, de @l.FabricadoEm.Dia(): @l.Fardos.Fardos()</li> }</ul>
+    }
+    @if (!string.IsNullOrEmpty(p.Observacao)) { <h3>Observação</h3><p>@p.Observacao</p> }
+</section>

@@ -1,0 +1,20 @@
+@page "/Estoque/Movimentos"
+@model MovimentosModel
+@{ ViewData["Title"] = "Movimentos"; }
+<h1>Movimentos do estoque</h1>
+<form class="filtros" method="get"><campo asp-for="Caixa" rotulo="Caixa" opcoes="Model.Caixas" vazio="Todas" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
+@if (Model.Lista.Itens.Count == 0) { <p class="vazio">Nenhum movimento registrado.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Quando</th><th>Movimento</th><th>Caixa</th><th>Lote</th><th class="num">Fardos</th><th class="num">Saldo do lote</th><th>Origem</th><th>Usuário</th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Lista.Itens)
+        {
+            <tr><td data-rotulo="Quando">@m.OcorridoEm.DataHora()</td><td data-rotulo="Movimento">@m.Tipo.Rotulo()</td><td data-rotulo="Caixa"><strong>@m.Codigo</strong></td><td data-rotulo="Lote">@m.Lote</td><td data-rotulo="Fardos" class="num">@(m.Fardos > 0 ? "+" : "−")@Math.Abs(m.Fardos).Qtd()</td>
+                <td data-rotulo="Saldo" class="num">@m.Saldo.Qtd()</td><td data-rotulo="Origem">@if (m.PedidoId is { } p) { <a href="/Pedidos/@p">Pedido @p</a> } else { @(m.Motivo ?? "Produção") }</td><td data-rotulo="Usuário">@m.Usuario</td></tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Paginas" model="(Model.Lista.Numero, Model.Lista.TotalPaginas, Model.Lista.Total)" />
+}

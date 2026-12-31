@@ -1,0 +1,163 @@
+using EmbalaCaixasMVP.Application.Cadastros;
+using EmbalaCaixasMVP.Domain.Cadastros;
+
+namespace EmbalaCaixasMVP.Infrastructure.Repositorios;
+
+public sealed class ClienteRepository(SessaoDb db, IParametrosRepository parametros) : IClienteRepository
+{
+    private sealed record Linha
+    {
+        public long Id { get; init; }
+        public string Nome { get; init; } = "";
+        public string? Documento { get; init; }
+        public string? Contato { get; init; }
+        public string? Telefone { get; init; }
+        public string? Email { get; init; }
+        public string? Cep { get; init; }
+        public string? Logradouro { get; init; }
+        public string? Numero { get; init; }
+        public string? Complemento { get; init; }
+        public string? Bairro { get; init; }
+        public string Cidade { get; init; } = "";
+        public string Uf { get; init; } = "";
+        public string? Observacao { get; init; }
+        public bool Ativo { get; init; }
+        public decimal? Latitude { get; init; }
+        public decimal? Longitude { get; init; }
+    }
+
+    public Task<Pagina<ClienteResumo>> ListarAsync(string? busca, bool inativos, Paginacao pagina, CancellationToken ct)
+    {
+        var p = new DynamicParameters(new { busca = Sql.Contem(busca), digitos = Documento.SoDigitos(busca) is { } d ? $"{d}%" : null, inativos });
+        return db.PaginarAsync<ClienteResumo>(
+            "c.id, c.nome, c.documento, c.telefone, c.cidade, c.uf, c.ativo, (select count(*)::int from pedido p where p.cliente_id = c.id) as pedidos",
+            """
+            from cliente c where (@inativos or c.ativo)
+               and (@busca::text is null or c.nome ilike @busca or c.cidade ilike @busca or c.documento like @digitos)
+            """, "lower(c.nome), c.id", p, pagina, ct);
+    }
+
+    public async Task<ClienteDto?> ObterAsync(long id, CancellationToken ct)
+    {
+        if (await db.ObterAsync<Linha>("select * from cliente where id = @id", new { id }, ct) is not { } c) return null;
+        var fabrica = await parametros.ObterAsync(ct);
+        return new(c.Id, new()
+        {
+            Nome = c.Nome, Documento = c.Documento, Contato = c.Contato, Telefone = c.Telefone, Email = c.Email, Cep = c.Cep, Logradouro = c.Logradouro, Numero = c.Numero,
+            Complemento = c.Complemento, Bairro = c.Bairro, Cidade = c.Cidade, Uf = c.Uf, Observacao = c.Observacao, Ativo = c.Ativo
+        }, c.Latitude, c.Longitude, Frete.DistanciaKm(fabrica.Latitude, fabrica.Longitude, c.Latitude, c.Longitude));
+    }
+
+    public Task<bool> DocumentoEmUsoAsync(string documento, long? excetoId, CancellationToken ct) => db.ValorAsync<bool>(
+        "select exists (select 1 from cliente where documento = @documento and id is distinct from @excetoId)", new { documento, excetoId }, ct);
+
+    public Task<long> InserirAsync(ClienteDados dados, decimal? latitude, decimal? longitude, CancellationToken ct) => db.ValorAsync<long>("""
+        insert into cliente (nome, documento, contato, telefone, email, cep, logradouro, numero, complemento, bairro, cidade, uf, latitude, longitude, observacao, ativo)
+        values (@Nome, @Documento, @Contato, @Telefone, @Email, @Cep, @Logradouro, @Numero, @Complemento, @Bairro, @Cidade, @Uf, @latitude, @longitude, @Observacao, @Ativo) returning id
+        """, Parametros(null, dados, latitude, longitude), ct);
+
+    public async Task<bool> AtualizarAsync(long id, ClienteDados dados, decimal? latitude, decimal? longitude, CancellationToken ct) => await db.ExecutarAsync("""
+        update cliente set nome = @Nome, documento = @Documento, contato = @Contato, telefone = @Telefone, email = @Email, cep = @Cep, logradouro = @Logradouro, numero = @Numero,
+               complemento = @Complemento, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @latitude, longitude = @longitude, observacao = @Observacao, ativo = @Ativo
+         where id = @id
+        """, Parametros(id, dados, latitude, longitude), ct) == 1;
+
+    private static object Parametros(long? id, ClienteDados d, decimal? latitude, decimal? longitude) => new
+    {
+        id, Nome = d.Nome.Trim(), d.Documento, Contato = Sql.Nulo(d.Contato), d.Telefone, Email = Sql.Nulo(d.Email), d.Cep, Logradouro = Sql.Nulo(d.Logradouro), Numero = Sql.Nulo(d.Numero),
+        Complemento = Sql.Nulo(d.Complemento), Bairro = Sql.Nulo(d.Bairro), Cidade = d.Cidade.Trim(), d.Uf, latitude, longitude, Observacao = Sql.Nulo(d.Observacao), d.Ativo
+    };
+}
+
+public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
+{
+    internal const string Colunas = """
+        c.id, c.codigo, c.descricao, c.onda, c.comprimento, c.largura, c.altura, c.gramatura, c.caixas_por_fardo, c.fardo_comprimento, c.fardo_largura, c.fardo_altura, c.fardo_peso,
+        c.empilhamento_maximo::int as empilhamento_maximo, c.pode_tombar, c.ativo
+        """;
+
+    public Task<IReadOnlyList<CaixaDto>> ListarAsync(string? busca, bool inativas, CancellationToken ct) => db.ListarAsync<CaixaDto>(
+        $"select {Colunas} from caixa c where (@inativas or c.ativo) and (@busca::text is null or c.codigo ilike @busca or c.descricao ilike @busca) order by upper(c.codigo)", new { busca = Sql.Contem(busca), inativas }, ct);
+
+    public Task<CaixaDto?> ObterAsync(long id, CancellationToken ct) => db.ObterAsync<CaixaDto>($"select {Colunas} from caixa c where c.id = @id", new { id }, ct);
+
+    public Task<bool> CodigoEmUsoAsync(string codigo, long? excetoId, CancellationToken ct) => db.ValorAsync<bool>(
+        "select exists (select 1 from caixa where upper(codigo) = upper(@codigo) and id is distinct from @excetoId)", new { codigo, excetoId }, ct);
+
+    public Task<long> InserirAsync(CaixaDto caixa, CancellationToken ct) => db.ValorAsync<long>("""
+        insert into caixa (codigo, descricao, onda, comprimento, largura, altura, gramatura, caixas_por_fardo, fardo_comprimento, fardo_largura, fardo_altura, fardo_peso, empilhamento_maximo, pode_tombar, ativo)
+        values (@Codigo, @Descricao, @onda, @Comprimento, @Largura, @Altura, @Gramatura, @CaixasPorFardo, @FardoComprimento, @FardoLargura, @FardoAltura, @FardoPeso, @EmpilhamentoMaximo, @PodeTombar, @Ativo) returning id
+        """, Parametros(caixa), ct);
+
+    public async Task<bool> AtualizarAsync(CaixaDto caixa, CancellationToken ct) => await db.ExecutarAsync("""
+        update caixa set codigo = @Codigo, descricao = @Descricao, onda = @onda, comprimento = @Comprimento, largura = @Largura, altura = @Altura, gramatura = @Gramatura, caixas_por_fardo = @CaixasPorFardo,
+               fardo_comprimento = @FardoComprimento, fardo_largura = @FardoLargura, fardo_altura = @FardoAltura, fardo_peso = @FardoPeso, empilhamento_maximo = @EmpilhamentoMaximo, pode_tombar = @PodeTombar, ativo = @Ativo
+         where id = @Id
+        """, Parametros(caixa), ct) == 1;
+
+    // O Dapper gravaria o enum como número.
+    private static DynamicParameters Parametros(CaixaDto c)
+    {
+        var p = new DynamicParameters(c);
+        p.Add("onda", c.Onda.ToString());
+        return p;
+    }
+}
+
+public sealed class VeiculoRepository(SessaoDb db) : IVeiculoRepository
+{
+    private const string Consulta = """
+        select v.id, v.placa, v.descricao, v.tipo, v.comprimento, v.largura, v.altura, v.porta_largura, v.porta_altura, v.capacidade_kg, v.custo_saida, v.custo_km, v.situacao, v.ativo,
+               (select max(p.id) from carga_veiculo cv join carga c on c.id = cv.carga_id join pedido p on p.id = c.pedido_id where cv.veiculo_id = v.id and p.status in ('CONFIRMADO', 'EXPEDIDO')) as pedido_id
+          from veiculo v
+        """;
+
+    public Task<IReadOnlyList<VeiculoDto>> ListarAsync(bool inativos, CancellationToken ct) =>
+        db.ListarAsync<VeiculoDto>($"{Consulta} where @inativos or v.ativo order by v.comprimento::bigint * v.largura * v.altura, v.placa", new { inativos }, ct);
+
+    public Task<VeiculoDto?> ObterAsync(long id, CancellationToken ct) => db.ObterAsync<VeiculoDto>($"{Consulta} where v.id = @id", new { id }, ct);
+
+    public Task<bool> PlacaEmUsoAsync(string placa, long? excetoId, CancellationToken ct) => db.ValorAsync<bool>(
+        "select exists (select 1 from veiculo where placa = @placa and id is distinct from @excetoId)", new { placa, excetoId }, ct);
+
+    public Task<long> InserirAsync(VeiculoDto veiculo, CancellationToken ct) => db.ValorAsync<long>("""
+        insert into veiculo (placa, descricao, tipo, comprimento, largura, altura, porta_largura, porta_altura, capacidade_kg, custo_saida, custo_km, situacao, ativo)
+        values (@Placa, @Descricao, @tipo, @Comprimento, @Largura, @Altura, @PortaLargura, @PortaAltura, @CapacidadeKg, @CustoSaida, @CustoKm, @situacao, @Ativo) returning id
+        """, Parametros(veiculo), ct);
+
+    public async Task<bool> AtualizarAsync(VeiculoDto veiculo, CancellationToken ct) => await db.ExecutarAsync("""
+        update veiculo set placa = @Placa, descricao = @Descricao, tipo = @tipo, comprimento = @Comprimento, largura = @Largura, altura = @Altura, porta_largura = @PortaLargura, porta_altura = @PortaAltura,
+               capacidade_kg = @CapacidadeKg, custo_saida = @CustoSaida, custo_km = @CustoKm, situacao = @situacao, ativo = @Ativo
+         where id = @Id
+        """, Parametros(veiculo), ct) == 1;
+
+    public Task<IReadOnlyList<VeiculoDto>> TravarDaCargaAsync(long pedidoId, CancellationToken ct) => db.ListarAsync<VeiculoDto>("""
+        select v.id, v.placa, v.situacao, v.ativo from veiculo v
+         where v.id in (select cv.veiculo_id from carga_veiculo cv join carga c on c.id = cv.carga_id where c.pedido_id = @pedidoId) order by v.id for update
+        """, new { pedidoId }, ct);
+
+    public Task MudarSituacaoAsync(IReadOnlyCollection<long> ids, SituacaoVeiculo situacao, CancellationToken ct) =>
+        db.ExecutarAsync("update veiculo set situacao = @situacao where id = any(@ids)", new { ids = ids.ToArray(), situacao = situacao.ToString() }, ct);
+
+    private static DynamicParameters Parametros(VeiculoDto v)
+    {
+        var p = new DynamicParameters(v);
+        p.Add("tipo", v.Tipo.ToString());
+        p.Add("situacao", v.Situacao.ToString());
+        return p;
+    }
+}
+
+public sealed class ParametrosRepository(SessaoDb db) : IParametrosRepository
+{
+    public async Task<ParametrosDto> ObterAsync(CancellationToken ct) => (await db.ObterAsync<ParametrosDto>("""
+        select empresa, cep, logradouro, numero, bairro, cidade, uf, latitude, longitude, apoio_minimo_pct::int as apoio_minimo_pct,
+               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg from parametros
+        """, null, ct))!;
+
+    public Task SalvarAsync(ParametrosDto p, CancellationToken ct) => db.ExecutarAsync("""
+        update parametros set empresa = @Empresa, cep = @Cep, logradouro = @Logradouro, numero = @Numero, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @Latitude, longitude = @Longitude,
+               apoio_minimo_pct = @ApoioMinimoPct, palete_comprimento = @PaleteComprimento, palete_largura = @PaleteLargura, palete_altura_base = @PaleteAlturaBase,
+               palete_altura_maxima = @PaleteAlturaMaxima, palete_peso_kg = @PaletePesoKg, palete_carga_kg = @PaleteCargaKg
+        """, p with { Empresa = p.Empresa.Trim(), Logradouro = Sql.Nulo(p.Logradouro), Numero = Sql.Nulo(p.Numero), Bairro = Sql.Nulo(p.Bairro), Cidade = Sql.Nulo(p.Cidade), Uf = Sql.Nulo(p.Uf) }, ct);
+}

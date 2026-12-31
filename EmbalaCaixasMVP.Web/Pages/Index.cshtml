@@ -1,0 +1,68 @@
+@page
+@model InicioModel
+@{ ViewData["Title"] = "Painel"; var n = Model.Painel.Numeros; var frota = n.VeiculosDisponiveis + n.VeiculosEmViagem + n.VeiculosEmManutencao; }
+<div class="cabecalho">
+    <div>
+        <h1>@(n.Confirmados switch { 0 => "Nenhuma carga para expedir", 1 => "1 carga para expedir", var x => $"{x} cargas para expedir" })</h1>
+        @if (n.Atrasados > 0) { <p class="alerta">@(n.Atrasados == 1 ? "1 passou" : $"{n.Atrasados} passaram") da data de entrega.</p> }
+    </div>
+    <a class="botao principal" href="/Pedidos/Editar">@Icones.Svg("plus")Novo pedido</a>
+</div>
+<div class="duas">
+    <div class="principal-coluna">
+        @if (Model.Painel.AExpedir.Count == 0) { <p class="vazio">Quando um pedido é confirmado, a carga dele aparece aqui. @(n.Rascunhos > 0 ? $"Há {n.Rascunhos} em rascunho." : "")</p> }
+        <ul class="cargas">
+            @foreach (var p in Model.Painel.AExpedir)
+            {
+                <li>
+                    <a href="/Pedidos/@p.Id">
+                        <span class="quem"><strong>@p.Cliente</strong><small>Pedido @p.Id, @p.Cidade - @p.Uf</small></span>
+                        <span><small>Entregar até</small><b class="@(p.EntregarAte < Formatos.Hoje ? "alerta" : null)">@p.EntregarAte.Dia()</b></span>
+                        <span><small>Carga</small>@p.Fardos.Fardos(), @p.VolumeM3.Qtd() m³</span>
+                        <span class="onde"><small>Veículos</small>
+                            @if (p.AvisoCarga is not null) { <b class="alerta">Precisa de atenção</b> }
+                            else if (!p.TemCarga) { <text>Calculando</text> }
+                            else if (p.FardosFora > 0) { <b class="alerta">@p.FardosFora.Fardos() de fora</b> }
+                            else { @p.Veiculos }
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+        @if (Model.Painel.EmViagem.Count > 0)
+        {
+            <h2>Em viagem</h2>
+            <ul class="cargas">
+                @foreach (var p in Model.Painel.EmViagem)
+                {
+                    <li><a href="/Pedidos/@p.Id">
+                        <span class="quem"><strong>@p.Cliente</strong><small>Pedido @p.Id, @p.Cidade - @p.Uf</small></span>
+                        <span><small>Entregar até</small>@p.EntregarAte.Dia()</span>
+                        <span><small>Carga</small>@p.Fardos.Fardos()</span>
+                        <span class="onde"><small>Veículos</small>@p.Veiculos</span>
+                    </a></li>
+                }
+            </ul>
+        }
+    </div>
+    <aside class="lateral">
+        <section>
+            <h2>Galpão</h2>
+            <p class="numero">@n.FardosNoGalpao.Qtd() <span>fardos</span></p>
+            <meter min="0" max="@Math.Max(n.FardosNoGalpao, 1)" value="@n.FardosReservados">@n.FardosReservados</meter>
+            <p>@n.FardosReservados.Qtd() reservados, @((n.FardosNoGalpao - n.FardosReservados).Qtd()) livres</p>
+            <a href="/Estoque">Ver saldos</a>
+        </section>
+        <section>
+            <h2>Frota</h2>
+            <p class="numero">@n.VeiculosDisponiveis <span>de @frota disponíveis</span></p>
+            <p>@n.VeiculosEmViagem em viagem, @n.VeiculosEmManutencao em manutenção</p>
+            <a href="/Veiculos">Ver veículos</a>
+        </section>
+        <section>
+            <h2>Últimos 30 dias</h2>
+            @if (n.OcupacaoMedia is { } o) { <p class="numero">@o.Pct() <span>do baú ocupado, em média</span></p><p>@(n.Expedidos30Dias == 1 ? "1 pedido expedido" : $"{n.Expedidos30Dias} pedidos expedidos")</p> }
+            else { <p>Nenhum pedido expedido.</p> }
+        </section>
+    </aside>
+</div>

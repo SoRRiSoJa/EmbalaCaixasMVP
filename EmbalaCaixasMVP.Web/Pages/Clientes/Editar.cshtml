@@ -1,0 +1,32 @@
+@page "/Clientes/Editar/{id:long?}"
+@model ClienteEditarModel
+@{ ViewData["Title"] = Model.Id is null ? "Novo cliente" : Model.Cliente.Nome; }
+<a class="volta" href="/Clientes">@Icones.Svg("arrow-left")Clientes</a>
+<h1>@ViewData["Title"]</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Identificação</h2>
+        <campo asp-for="Cliente.Nome" rotulo="Nome ou razão social" obrigatorio="true" ctl-maxlength="120" classe="largo" />
+        <campo asp-for="Cliente.Documento" rotulo="CPF ou CNPJ" />
+        <campo asp-for="Cliente.Contato" rotulo="Pessoa de contato" ctl-maxlength="80" />
+        <campo asp-for="Cliente.Telefone" rotulo="Telefone com DDD" tipo="tel" />
+        <campo asp-for="Cliente.Email" rotulo="E-mail" tipo="email" />
+    </section>
+    <section class="folha campos" data-endereco>
+        <h2>Endereço de entrega</h2>
+        <campo asp-for="Cliente.Cep" rotulo="CEP" ajuda="Preenche o endereço e localiza o cliente para estimar o frete." ctl-inputmode="numeric" ctl-maxlength="9" ctl-data-cep="1" />
+        <campo asp-for="Cliente.Logradouro" rotulo="Endereço" classe="largo" ctl-data-parte="logradouro" />
+        <campo asp-for="Cliente.Numero" rotulo="Número" ctl-data-parte="numero" />
+        <campo asp-for="Cliente.Complemento" rotulo="Complemento" />
+        <campo asp-for="Cliente.Bairro" rotulo="Bairro" ctl-data-parte="bairro" />
+        <campo asp-for="Cliente.Cidade" rotulo="Cidade" obrigatorio="true" ctl-data-parte="cidade" />
+        <campo asp-for="Cliente.Uf" rotulo="Estado" opcoes="Estados.Opcoes" vazio="Escolha" obrigatorio="true" ctl-data-parte="uf" />
+        @if (Model.DistanciaKm is { } km) { <p class="largo">Cerca de @km.Qtd() km da fábrica.</p> }
+    </section>
+    <section class="folha campos">
+        <campo asp-for="Cliente.Observacao" rotulo="Observação" linhas="2" classe="largo" />
+        <campo asp-for="Cliente.Ativo" rotulo="Cliente ativo" classe="largo" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar cliente</button></div>
+</form>

@@ -1,0 +1,20 @@
+@page "/Clientes"
+@model ClientesModel
+@{ ViewData["Title"] = "Clientes"; }
+<div class="cabecalho"><h1>Clientes</h1><a class="botao principal" href="/Clientes/Editar">@Icones.Svg("plus")Novo cliente</a></div>
+<form class="filtros" method="get"><campo asp-for="Busca" rotulo="Nome, cidade, CPF ou CNPJ" tipo="search" /><campo asp-for="Inativos" rotulo="Mostrar inativos" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
+@if (Model.Lista.Itens.Count == 0) { <p class="vazio">Nenhum cliente encontrado.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Cliente</th><th>Cidade</th><th>Telefone</th><th class="num">Pedidos</th><th><span class="so-leitor">Ações</span></th></tr></thead>
+        <tbody>
+        @foreach (var c in Model.Lista.Itens)
+        {
+            <tr class="@(c.Ativo ? null : "inativo")"><td data-rotulo="Cliente"><a href="/Clientes/Editar/@c.Id"><strong>@c.Nome</strong></a><small>@Formatos.MascararDocumento(c.Documento)@(c.Ativo ? "" : " inativo")</small></td><td data-rotulo="Cidade">@c.Cidade - @c.Uf</td><td data-rotulo="Telefone">@Formatos.Telefone(c.Telefone)</td>
+                <td data-rotulo="Pedidos" class="num">@c.Pedidos</td><td>@if (c.Ativo) { <a href="/Pedidos/Editar?cliente=@c.Id">Novo pedido</a> }</td></tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Paginas" model="(Model.Lista.Numero, Model.Lista.TotalPaginas, Model.Lista.Total)" />
+}

@@ -1,0 +1,163 @@
+extern alias web;
+using System.Net;
+using System.Text.RegularExpressions;
+using EmbalaCaixasMVP.Application.Cargas;
+using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Seguranca;
+using EmbalaCaixasMVP.Arrumacao;
+using EmbalaCaixasMVP.Domain.Comum;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Http;
+
+namespace EmbalaCaixasMVP.Tests.Integracao;
+
+/// <summary>
+/// Abre todas as telas do Web, com a API e o banco reais. Erro de Razor só aparece quando a página é montada: a compilação não acusa.
+/// Tela nova sem parâmetro entra sozinha; com parâmetro, precisa de um endereço de exemplo, ou o teste falha.
+/// </summary>
+[Collection("api")]
+public sealed partial class TelasTests
+{
+    private static readonly HttpMethod Post = HttpMethod.Post;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Todas_as_telas_abrem_com_pedidos_em_todas_as_situacoes()
+    {
+        await using var fabrica = await Fabrica.AbrirAsync(demo: true);
+        var http = fabrica.Api.Admin;
+        var (cliente, caixa) = (await fabrica.Api.SqlAsync<long>("select min(id) from cliente"), await fabrica.Api.SqlAsync<long>("select min(id) from caixa"));
+
+        async Task<long> Novo(int fardos, params string[] acoes)
+        {
+            var id = await http.EnviarAsync<long>(Post, "pedidos", new SalvarPedido(null, cliente, null, "Teste <b>das telas</b>", [new(caixa, fardos)], Guid.NewGuid()));
+            foreach (var a in acoes)
+                if (a is "SOLTA" or "PALETIZADA") await http.EnviarAsync<long>(Post, $"pedidos/{id}/carga", new CalcularCarga(id, Enum.Parse<ModoCarga>(a), [await fabrica.Api.SqlAsync<long>("select id from veiculo v where situacao = 'DISPONIVEL' and ativo order by comprimento desc limit 1")]));
+                else await http.EnviarAsync<Nada>(Post, $"pedidos/{id}/{a}");
+            return id;
+        }
+        long rascunho = await Novo(5), confirmado = await Novo(5, "confirmar"), paletizado = await Novo(12, "confirmar", "PALETIZADA"), cancelado = await Novo(3, "confirmar", "SOLTA", "cancelar"),
+            entregue = await Novo(4, "confirmar", "SOLTA", "expedir", "entregar"), expedido = await Novo(4, "confirmar", "SOLTA", "expedir");
+        // Van pequena para um pedido grande: carga incompleta.
+        var van = await fabrica.Api.SqlAsync<long>("select id from veiculo where situacao = 'DISPONIVEL' and ativo order by comprimento::bigint * largura * altura limit 1");
+        var incompleto = await http.EnviarAsync<long>(Post, "pedidos", new SalvarPedido(null, cliente, null, null, [new(await fabrica.Api.SqlAsync<long>("select id from caixa order by fardo_comprimento::bigint * fardo_largura * fardo_altura desc limit 1"), 90)], Guid.NewGuid()));
+        await http.EnviarAsync<Nada>(Post, $"pedidos/{incompleto}/confirmar");
+        await http.EnviarAsync<long>(Post, $"pedidos/{incompleto}/carga", new CalcularCarga(incompleto, ModoCarga.SOLTA, [van]));
+        Assert.True((await http.ObterAsync<CargaDto>($"pedidos/{incompleto}/carga")).FardosFora > 0);
+
+        long[] pedidos = [rascunho, confirmado, paletizado, cancelado, entregue, expedido, incompleto], comCarga = [paletizado, entregue, expedido, incompleto];
+        var exemplos = new Dictionary<string, string[]>
+        {
+            ["/Apoio"] = ["/Apoio?handler=Cep&cep=19010000", "/Apoio?handler=Fardo&comprimento=40&largura=30,5&altura=20&onda=B&caixas=25&gramatura=0", $"/Apoio?handler=Situacao&pedido={rascunho}"],
+            ["/Pedidos/Index"] = ["/Pedidos", "/Pedidos?busca=naoexiste", "/Pedidos?status=CONFIRMADO"],
+            ["/Pedidos/Ver"] = [.. pedidos.Select(p => $"/Pedidos/{p}")],
+            ["/Pedidos/Editar"] = ["/Pedidos/Editar", $"/Pedidos/Editar/{rascunho}", $"/Pedidos/Editar?cliente={cliente}"],
+            ["/Cargas/Ver"] = [.. comCarga.Select(p => $"/Cargas/{p}"), $"/Cargas/{paletizado}?veiculo=99"],
+            ["/Cargas/Relatorio"] = [.. comCarga.Select(p => $"/Cargas/{p}/Relatorio")],
+            ["/Estoque/Lotes"] = ["/Estoque/Lotes", $"/Estoque/Lotes?caixa={caixa}&zerados=true", "/Estoque/Lotes?busca=naoexiste"],
+            ["/Caixas/Editar"] = ["/Caixas/Editar", $"/Caixas/Editar/{caixa}"],
+            ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}"],
+            ["/Veiculos/Editar"] = ["/Veiculos/Editar", $"/Veiculos/Editar/{van}"],
+            ["/Ajustes/Usuarios"] = ["/Ajustes/Usuarios", "/Ajustes/Usuarios?id=1"]
+        };
+        var telas = fabrica.Telas();
+        var semExemplo = telas.Where(t => t.Rota.Contains('{') && !exemplos.ContainsKey(t.Nome)).Select(t => $"{t.Nome} ({t.Rota})");
+        Assert.True(!semExemplo.Any(), $"Inclua em 'exemplos' um endereço para: {string.Join(", ", semExemplo)}");
+        Assert.Empty(exemplos.Keys.Except(telas.Select(t => t.Nome)));
+
+        using var admin = await fabrica.EntrarAsync("admin", ApiFixture.SenhaAdmin);
+        await AbrirAsync(admin, telas.Where(t => t.Nome != "/Entrar").SelectMany(t => exemplos.GetValueOrDefault(t.Nome) ?? [$"/{t.Rota}"]));
+        // O que a pessoa digita aparece como texto, nunca como marcação.
+        Assert.DoesNotContain("<b>das telas", await admin.GetStringAsync($"/Pedidos/{rascunho}", Ct));
+
+        // O operador trabalha sem os cadastros técnicos nem os ajustes.
+        await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
+        using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
+        await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", .. new[] { "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
+        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar" })
+        {
+            using var r = await operador.GetAsync(proibida, Ct);
+            Assert.NotEqual(HttpStatusCode.OK, r.StatusCode);
+        }
+
+        using var visitante = fabrica.Visitante();
+        await AbrirAsync(visitante, ["/Entrar", "/Erro"]);
+        using var semEntrar = await visitante.GetAsync("/Pedidos", Ct);
+        Assert.Equal(HttpStatusCode.Redirect, semEntrar.StatusCode);
+    }
+
+    [Fact]
+    public async Task Todas_as_telas_abrem_em_uma_fabrica_nova()
+    {
+        await using var fabrica = await Fabrica.AbrirAsync(demo: false);
+        using var admin = await fabrica.EntrarAsync("admin", ApiFixture.SenhaAdmin);
+        await AbrirAsync(admin, [.. fabrica.Telas().Where(t => !t.Rota.Contains('{') && t.Nome is not ("/Entrar" or "/Apoio")).Select(t => $"/{t.Rota}"), "/Pedidos/Editar", "/Caixas/Editar", "/Clientes/Editar", "/Veiculos/Editar"]);
+    }
+
+    // ------------------------------------------------------------ apoio
+    /// <summary>Percorre todos os endereços antes de falhar, para mostrar de uma vez tudo o que quebrou.</summary>
+    private static async Task AbrirAsync(HttpClient http, IEnumerable<string> enderecos)
+    {
+        var falhas = new List<string>();
+        foreach (var endereco in enderecos.Distinct())
+        {
+            using var r = await http.GetAsync(endereco, Ct);
+            if (r.StatusCode != HttpStatusCode.OK) falhas.Add($"{endereco}: {(int)r.StatusCode} {r.Headers.Location}");
+        }
+        Assert.True(falhas.Count == 0, string.Join(Environment.NewLine, falhas));
+    }
+
+    /// <summary>Quem já entrou não vê a tela de login: ela é aberta à parte.</summary>
+    private static bool DaEquipe(Tela t) => t.Nome is not "/Entrar";
+
+    private sealed record Tela(string Nome, string Rota);
+
+    /// <summary>API e Web ligados em memória, sobre um banco só deste teste.</summary>
+    private sealed partial class Fabrica(ApiFixture api, WebApplicationFactory<web::Program> site) : IAsyncDisposable
+    {
+        public ApiFixture Api => api;
+
+        public static async Task<Fabrica> AbrirAsync(bool demo)
+        {
+            var api = new ApiFixture { Demo = demo };
+            await api.InitializeAsync();
+            return new(api, new WebApplicationFactory<web::Program>().WithWebHostBuilder(b => b
+                .UseEnvironment("Production")
+                .UseSetting("Serilog:MinimumLevel:Default", "Error")
+                .ConfigureTestServices(s =>
+                {
+                    s.AddDataProtection().UseEphemeralDataProtectionProvider();
+                    s.ConfigureAll<HttpClientFactoryOptions>(o => o.HttpMessageHandlerBuilderActions.Add(h => h.PrimaryHandler = api.Canal()));
+                })));
+        }
+
+        public List<Tela> Telas() => [.. site.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<PageActionDescriptor>() is not null)
+            .Select(e => new Tela(e.Metadata.GetMetadata<PageActionDescriptor>()!.ViewEnginePath, e.RoutePattern.RawText!.TrimStart('/'))).DistinctBy(t => t.Nome)];
+
+        public HttpClient Visitante() => site.CreateClient(new() { AllowAutoRedirect = false });
+
+        public async Task<HttpClient> EntrarAsync(string login, string senha)
+        {
+            var http = Visitante();
+            var pagina = await http.GetStringAsync("/Entrar", Ct);
+            using var corpo = new FormUrlEncodedContent(new Dictionary<string, string> { ["Login"] = login, ["Senha"] = senha, ["__RequestVerificationToken"] = Antifalsificacao().Match(pagina).Groups[1].Value });
+            using var r = await http.PostAsync("/Entrar", corpo, Ct);
+            Assert.True(r.StatusCode == HttpStatusCode.Redirect, $"{login} não entrou: {(int)r.StatusCode}");
+            return http;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await site.DisposeAsync();
+            await api.DisposeAsync();
+        }
+
+        [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)")] private static partial Regex Antifalsificacao();
+    }
+}

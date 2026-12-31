@@ -1,0 +1,115 @@
+# Instalação
+
+## Requisitos
+
+- Linux de 64 bits. Verificado no Fedora 45 (kernel 7.3), com Docker 29 e Compose 5.
+- Git e Docker Engine com o plugin Compose. No Fedora, siga o [guia oficial](https://docs.docker.com/engine/install/fedora/) e adicione seu usuário ao grupo `docker`.
+- Portas 5390, 5380 e 5435 livres, ou outras no `.env`.
+- Internet para baixar as imagens e, no uso, para consultar CEP.
+
+## Primeira vez
+
+```bash
+git clone -b prd https://github.com/SoRRiSoJa/EmbalaCaixasMVP.git
+cd EmbalaCaixasMVP
+./iniciar.sh          # começa vazio
+./iniciar.sh --demo   # ou com uma fábrica fictícia
+```
+
+O script cria o `.env` com senhas sorteadas, monta as imagens, espera tudo responder e mostra o endereço e a senha do `admin`. As tabelas são criadas na primeira subida.
+
+`--demo` só vale na criação do banco. **Guarde uma cópia do `.env`**: sem ele, o banco não abre.
+
+Depois de entrar:
+
+1. **Ajustes > Fábrica e carga:** nome, CEP e medidas do palete.
+2. **Ajustes > Usuários:** crie um acesso para cada pessoa e troque a senha do `admin`.
+3. **Estoque > Modelos de caixa**, **Veículos** e **Clientes**.
+
+## Configuração (`.env`)
+
+| Variável | Para quê |
+|---|---|
+| `DB_SENHA` | Senha do PostgreSQL. Só vale na criação do volume |
+| `JWT_CHAVE` | Assina os acessos. Mínimo de 32 caracteres; trocar encerra as sessões |
+| `ADMIN_SENHA` | Senha inicial do `admin`. Só é usada na primeira subida |
+| `DEMO` | `true` carrega dados fictícios, só com o banco novo |
+| `SWAGGER` | `false` desliga a documentação interativa da API |
+| `WEB_PORTA`, `API_PORTA`, `DB_PORTA` | Portas no computador: 5390, 5380 e 5435 |
+| `WEB_ENDERECO` | `0.0.0.0` atende a rede local; `127.0.0.1`, só este computador |
+
+Depois de mudar, rode `./iniciar.sh` de novo.
+
+## Acesso por outros aparelhos
+
+Na mesma rede, abra `http://IP-DO-COMPUTADOR:5390`. No Fedora, libere a porta:
+
+```bash
+sudo firewall-cmd --add-port=5390/tcp --permanent && sudo firewall-cmd --reload
+```
+
+O acesso é por HTTP. Para usar fora da rede da fábrica, ponha um proxy com HTTPS na frente e deixe `WEB_ENDERECO=127.0.0.1`.
+
+## Parar, atualizar e remover
+
+```bash
+docker compose stop            # para; os dados ficam
+./iniciar.sh                   # liga de novo
+git pull && ./iniciar.sh       # atualiza; faça um backup antes
+docker compose down            # remove os contêineres; os dados ficam
+```
+
+⚠️ `docker compose down -v` **apaga o banco**.
+
+## Backup
+
+```bash
+docker compose exec -T db pg_dump -U embalacaixas -Fc embalacaixas > embalacaixas-$(date +%F).dump
+```
+
+Para restaurar por cima do banco atual, **que é substituído**:
+
+```bash
+docker compose stop api web
+docker compose exec -T db pg_restore -U embalacaixas -d embalacaixas --clean --if-exists < embalacaixas-AAAA-MM-DD.dump
+docker compose start api web
+```
+
+O arquivo tem dados de clientes. Guarde-o em lugar protegido, junto com o `.env`.
+
+## Sair da demonstração
+
+⚠️ Apaga todos os dados. Troque para `DEMO=false` no `.env` e rode:
+
+```bash
+docker compose down
+docker volume rm embalacaixas_dados
+./iniciar.sh
+```
+
+## Desenvolvimento
+
+Requer o SDK do .NET 11. O banco continua no Compose.
+
+```bash
+docker compose up -d db
+export ConnectionStrings__EmbalaCaixasMVP="Host=localhost;Port=5435;Database=embalacaixas;Username=embalacaixas;Password=<DB_SENHA>"
+export Jwt__Chave="<JWT_CHAVE>" Seed__AdminSenha="<ADMIN_SENHA>"
+dotnet run --project EmbalaCaixasMVP.API      # http://localhost:5380, Swagger em /swagger
+dotnet run --project EmbalaCaixasMVP.Web      # em outro terminal, http://localhost:5390
+dotnet test                                   # cria e descarta o próprio banco
+```
+
+## Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| `defina DB_SENHA no arquivo .env` | Falta o `.env`. Rode `./iniciar.sh` |
+| O script diz que já existe um banco, mas falta o `.env` | Traga o `.env` original de volta. Nada foi alterado |
+| API reinicia com erro de senha do banco | `DB_SENHA` mudou depois que o banco foi criado. Volte a senha antiga |
+| API não sobe e acusa alteração em migration | Um script já aplicado foi editado. Desfaça e crie outro |
+| CEP não preenche | Sem internet ou serviço fora do ar. Preencha à mão e salve de novo depois, para localizar |
+| Porta em uso | Troque a porta no `.env` |
+| 3D não abre | O navegador está sem WebGL. O relatório tem os mesmos dados |
+
+Registros: `docker compose logs -f api web`.

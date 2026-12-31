@@ -1,0 +1,46 @@
+@page "/Estoque/Lotes"
+@model LotesModel
+@{ ViewData["Title"] = "Lotes"; }
+<h1>Lotes no estoque</h1>
+<div class="duas">
+    <div class="principal-coluna">
+        <form class="filtros" method="get">
+            <campo asp-for="Busca" rotulo="Lote ou caixa" tipo="search" />
+            <campo asp-for="Zerados" rotulo="Mostrar lotes sem saldo" />
+            @if (Model.Caixa is not null) { <input type="hidden" name="caixa" value="@Model.Caixa"> }
+            <button class="botao">@Icones.Svg("search")Filtrar</button>
+        </form>
+        @if (Model.Lista.Itens.Count == 0) { <p class="vazio">Nenhum lote encontrado.</p> }
+        else
+        {
+            <div class="rolagem"><table class="lista">
+                <thead><tr><th>Lote</th><th>Caixa</th><th>Fabricado em</th><th class="num">Produzidos</th><th class="num">Saldo</th><th class="num">Reservados</th>@if (Model.Administra) { <th>Contagem</th> }</tr></thead>
+                <tbody>
+                @foreach (var l in Model.Lista.Itens)
+                {
+                    <tr><td data-rotulo="Lote"><strong>@l.Numero</strong>@if (l.Observacao is not null) { <small>@l.Observacao</small> }</td><td data-rotulo="Caixa">@l.Codigo<small>@l.Descricao</small></td><td data-rotulo="Fabricado em">@l.FabricadoEm.Dia()</td>
+                        <td data-rotulo="Produzidos" class="num">@l.Produzido.Qtd()</td><td data-rotulo="Saldo" class="num"><strong>@l.Saldo.Qtd()</strong></td><td data-rotulo="Reservados" class="num">@l.Reservado.Qtd()</td>
+                        @if (Model.Administra)
+                        {
+                            <td data-rotulo="Contagem"><details class="ajuste"><summary>Ajustar</summary><form method="post" asp-page-handler="Ajustar" data-uma-vez>
+                                <input type="hidden" name="id" value="@l.Id"><label>Fardos contados<input type="number" name="saldo" min="0" value="@l.Saldo" required></label><label>Motivo<input name="motivo" maxlength="200" required></label><button class="botao">Salvar contagem</button></form></details></td>
+                        }</tr>
+                }
+                </tbody>
+            </table></div>
+            <partial name="_Paginas" model="(Model.Lista.Numero, Model.Lista.TotalPaginas, Model.Lista.Total)" />
+        }
+    </div>
+    <aside class="lateral">
+        <form method="post" class="folha" id="novo" data-uma-vez>
+            <h2>Registrar lote produzido</h2>
+            <partial name="_Erros" />
+            <campo asp-for="Lote.CaixaId" rotulo="Caixa" opcoes="Model.Caixas" vazio="Escolha a caixa" obrigatorio="true" />
+            <campo asp-for="Lote.Numero" rotulo="Número do lote" obrigatorio="true" ctl-maxlength="30" />
+            <campo asp-for="Lote.FabricadoEm" rotulo="Fabricado em" obrigatorio="true" />
+            <campo asp-for="Lote.Fardos" rotulo="Fardos" obrigatorio="true" ctl-min="1" />
+            <campo asp-for="Lote.Observacao" rotulo="Observação" ctl-maxlength="200" />
+            <button class="botao principal">Registrar lote</button>
+        </form>
+    </aside>
+</div>

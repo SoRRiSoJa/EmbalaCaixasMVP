@@ -1,0 +1,20 @@
+@page "/Caixas"
+@model CaixasModel
+@{ ViewData["Title"] = "Modelos de caixa"; }
+<div class="cabecalho"><h1>Modelos de caixa</h1>@if (Model.Administra) { <a class="botao principal" href="/Caixas/Editar">@Icones.Svg("plus")Nova caixa</a> }</div>
+<form class="filtros" method="get"><campo asp-for="Busca" rotulo="Código ou descrição" tipo="search" /><campo asp-for="Inativas" rotulo="Mostrar inativas" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">Nenhuma caixa encontrada.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Caixa</th><th>Medidas internas</th><th>Papelão</th><th>Fardo</th><th class="num">Peso do fardo</th><th class="num">Empilha até</th></tr></thead>
+        <tbody>
+        @foreach (var c in Model.Lista)
+        {
+            <tr class="@(c.Ativo ? null : "inativo")"><td data-rotulo="Caixa">@if (Model.Administra) { <a href="/Caixas/Editar/@c.Id"><strong>@c.Codigo</strong></a> } else { <strong>@c.Codigo</strong> }<small>@c.Descricao@(c.Ativo ? "" : ", inativa")</small></td>
+                <td data-rotulo="Medidas">@c.Comprimento.Cm() × @c.Largura.Cm() × @c.Altura.Cm() cm</td><td data-rotulo="Papelão">@c.Onda.Rotulo()<small>@c.Gramatura g/m²</small></td>
+                <td data-rotulo="Fardo">@c.CaixasPorFardo caixas<small>@c.FardoComprimento.Cm() × @c.FardoLargura.Cm() × @c.FardoAltura.Cm() cm</small></td><td data-rotulo="Peso" class="num">@c.FardoPeso.Kg()</td><td data-rotulo="Empilha até" class="num">@c.EmpilhamentoMaximo.Fardos()</td></tr>
+        }
+        </tbody>
+    </table></div>
+}

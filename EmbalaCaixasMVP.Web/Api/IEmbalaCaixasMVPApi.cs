@@ -1,0 +1,72 @@
+using EmbalaCaixasMVP.Application.Cadastros;
+using EmbalaCaixasMVP.Application.Cargas;
+using EmbalaCaixasMVP.Application.Comum;
+using EmbalaCaixasMVP.Application.Estoque;
+using EmbalaCaixasMVP.Application.Painel;
+using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Seguranca;
+using EmbalaCaixasMVP.Domain.Comum;
+using Refit;
+
+namespace EmbalaCaixasMVP.Web.Api;
+
+/// <summary>
+/// A API do EmbalaCaixasMVP usada pelas telas. O Refit gera a implementação na compilação.
+/// Falha vira exceção (ver <see cref="ConfiguracaoApi"/>); em comandos, <see cref="Chamadas.Tentar{T}"/> a transforma em Resultado.
+/// </summary>
+public interface IEmbalaCaixasMVPApi : ISegurancaApi, ICadastrosApi, IEstoqueApi, IPedidosApi;
+
+public interface ISegurancaApi
+{
+    [Post("/auth/login")] Task<SessaoDto> EntrarAsync([Body] Entrar comando, CancellationToken ct);
+    [Get("/usuarios")] Task<IReadOnlyList<UsuarioDto>> UsuariosAsync(CancellationToken ct);
+    [Post("/usuarios")] Task<long> CriarUsuarioAsync([Body] SalvarUsuario comando, CancellationToken ct);
+    [Put("/usuarios/{id}")] Task<long> AlterarUsuarioAsync(long id, [Body] SalvarUsuario comando, CancellationToken ct);
+}
+
+public interface ICadastrosApi
+{
+    [Get("/clientes")] Task<Pagina<ClienteResumo>> ClientesAsync(string? busca, bool inativos, int pagina, int tamanho, CancellationToken ct);
+    [Get("/clientes/{id}")] Task<ClienteDto> ClienteAsync(long id, CancellationToken ct);
+    [Post("/clientes")] Task<long> CriarClienteAsync([Body] ClienteDados dados, CancellationToken ct);
+    [Put("/clientes/{id}")] Task<long> AlterarClienteAsync(long id, [Body] ClienteDados dados, CancellationToken ct);
+    [Get("/ceps/{cep}")] Task<EnderecoCep> CepAsync(string cep, CancellationToken ct);
+
+    [Get("/caixas")] Task<IReadOnlyList<CaixaDto>> CaixasAsync(string? busca, bool inativas, CancellationToken ct);
+    [Get("/caixas/{id}")] Task<CaixaDto> CaixaAsync(long id, CancellationToken ct);
+    [Get("/caixas/fardo-sugerido")] Task<FardoSugerido> FardoSugeridoAsync(int comprimento, int largura, int altura, TipoOnda onda, int caixasPorFardo, int gramatura, CancellationToken ct);
+    [Post("/caixas")] Task<long> CriarCaixaAsync([Body] CaixaDto caixa, CancellationToken ct);
+    [Put("/caixas/{id}")] Task<long> AlterarCaixaAsync(long id, [Body] CaixaDto caixa, CancellationToken ct);
+
+    [Get("/veiculos")] Task<IReadOnlyList<VeiculoDto>> VeiculosAsync(bool inativos, CancellationToken ct);
+    [Get("/veiculos/{id}")] Task<VeiculoDto> VeiculoAsync(long id, CancellationToken ct);
+    [Post("/veiculos")] Task<long> CriarVeiculoAsync([Body] VeiculoDto veiculo, CancellationToken ct);
+    [Put("/veiculos/{id}")] Task<long> AlterarVeiculoAsync(long id, [Body] VeiculoDto veiculo, CancellationToken ct);
+
+    [Get("/parametros")] Task<ParametrosDto> ParametrosAsync(CancellationToken ct);
+    [Put("/parametros")] Task SalvarParametrosAsync([Body] ParametrosDto dados, CancellationToken ct);
+}
+
+public interface IEstoqueApi
+{
+    [Get("/estoque/saldos")] Task<IReadOnlyList<SaldoCaixa>> SaldosAsync(string? busca, CancellationToken ct);
+    [Get("/estoque/lotes")] Task<Pagina<LoteDto>> LotesAsync(long? caixaId, string? busca, bool zerados, int pagina, int tamanho, CancellationToken ct);
+    [Get("/estoque/movimentos")] Task<Pagina<MovimentoDto>> MovimentosAsync(long? caixaId, int pagina, int tamanho, CancellationToken ct);
+    [Post("/estoque/lotes")] Task<long> RegistrarLoteAsync([Body] RegistrarLote comando, CancellationToken ct);
+    [Post("/estoque/lotes/{id}/ajuste")] Task AjustarLoteAsync(long id, [Body] AjustarLote comando, CancellationToken ct);
+}
+
+public interface IPedidosApi
+{
+    [Get("/painel")] Task<PainelDto> PainelAsync(CancellationToken ct);
+    [Get("/pedidos")] Task<Pagina<PedidoResumo>> PedidosAsync(string? busca, StatusPedido? status, int pagina, int tamanho, CancellationToken ct);
+    [Get("/pedidos/{id}")] Task<PedidoDto> PedidoAsync(long id, CancellationToken ct);
+    [Post("/pedidos")] Task<long> CriarPedidoAsync([Body] SalvarPedido comando, CancellationToken ct);
+    [Put("/pedidos/{id}")] Task<long> AlterarPedidoAsync(long id, [Body] SalvarPedido comando, CancellationToken ct);
+    [Post("/pedidos/{id}/confirmar")] Task ConfirmarPedidoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/expedir")] Task ExpedirPedidoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/entregar")] Task EntregarPedidoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/cancelar")] Task CancelarPedidoAsync(long id, CancellationToken ct);
+    [Get("/pedidos/{id}/carga")] Task<CargaDto> CargaAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/carga")] Task<long> CalcularCargaAsync(long id, [Body] CalcularCarga comando, CancellationToken ct);
+}

@@ -1,0 +1,21 @@
+@page "/Veiculos"
+@model VeiculosModel
+@{ ViewData["Title"] = "Veículos"; var maior = Math.Max(Model.Lista.Select(v => v.Comprimento).DefaultIfEmpty(1).Max(), 1); }
+<div class="cabecalho"><h1>Veículos</h1>@if (Model.Administra) { <a class="botao principal" href="/Veiculos/Editar">@Icones.Svg("plus")Novo veículo</a> }</div>
+<form class="filtros" method="get"><campo asp-for="Inativos" rotulo="Mostrar inativos" /><button class="botao">Atualizar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">Cadastre os veículos para o sistema poder montar as cargas.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Veículo</th><th>Baú em escala</th><th>Medidas internas</th><th class="num">Volume</th><th class="num">Capacidade</th><th class="num">Custo</th><th>Situação</th></tr></thead>
+        <tbody>
+        @foreach (var v in Model.Lista)
+        {
+            <tr class="@(v.Ativo ? null : "inativo")"><td data-rotulo="Veículo">@if (Model.Administra) { <a href="/Veiculos/Editar/@v.Id"><strong>@v.Descricao</strong></a> } else { <strong>@v.Descricao</strong> }<small>@v.Tipo.Rotulo(), @Formatos.Placa(v.Placa)@(v.Ativo ? "" : ", inativo")</small></td>
+                <td data-rotulo="Baú"><svg class="bau" viewBox="0 0 @maior 3000" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><rect x="20" y="@(2960 - v.Altura)" width="@(v.Comprimento - 40)" height="@v.Altura" /></svg></td>
+                <td data-rotulo="Medidas">@v.Comprimento.Metros() × @v.Largura.Metros() × @v.Altura.Metros() m</td><td data-rotulo="Volume" class="num">@v.VolumeM3.Qtd() m³</td><td data-rotulo="Capacidade" class="num">@v.CapacidadeKg.Qtd() kg</td>
+                <td data-rotulo="Custo" class="num">@v.CustoSaida.Moeda()<small>mais @v.CustoKm.Moeda() por km</small></td><td data-rotulo="Situação"><span class="@(v.Situacao == SituacaoVeiculo.DISPONIVEL ? null : "alerta")">@v.Situacao.Rotulo()</span>@if (v.PedidoId is { } p) { <small><a href="/Pedidos/@p">Na carga do pedido @p</a></small> }</td></tr>
+        }
+        </tbody>
+    </table></div>
+}
