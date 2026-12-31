@@ -44,6 +44,30 @@ public readonly record struct Separacao(long LoteId, long CaixaId, int Quantidad
 
 public static class Separador
 {
+    /// <summary>
+    /// Divide o estoque livre entre os pedidos da fila, na ordem recebida. Quem vem antes leva o que precisa, mesmo que não complete;
+    /// o próximo fica com o resto.
+    /// </summary>
+    public static IReadOnlyDictionary<long, IReadOnlyList<Separacao>> Repartir(IEnumerable<Lote> lotes, IEnumerable<(long PedidoId, long CaixaId, int Fardos)> fila)
+    {
+        var porCaixa = lotes.OrderBy(l => l.FabricadoEm).ThenBy(l => l.Id).ToLookup(l => l.CaixaId);
+        return fila.GroupBy(f => f.PedidoId).ToDictionary(g => g.Key, g => (IReadOnlyList<Separacao>)[.. g.SelectMany(f => Retirar(porCaixa[f.CaixaId], f.CaixaId, f.Fardos))]);
+    }
+
+    private static List<Separacao> Retirar(IEnumerable<Lote> lotes, long caixaId, int fardos)
+    {
+        var separacoes = new List<Separacao>();
+        foreach (var lote in lotes)
+        {
+            if (fardos == 0) break;
+            var reservado = lote.Reservar(fardos);
+            if (reservado == 0) continue;
+            separacoes.Add(new(lote.Id, caixaId, reservado));
+            fardos -= reservado;
+        }
+        return separacoes;
+    }
+
     /// <summary>Reserva do lote mais antigo para o mais novo. Ou separa tudo, ou não toca em nenhum lote.</summary>
     public static Resultado<IReadOnlyList<Separacao>> Separar(IEnumerable<Lote> lotes, IReadOnlyCollection<(long CaixaId, string Codigo, int Fardos)> itens)
     {
@@ -52,19 +76,6 @@ public static class Separador
         if (faltas.Count > 0)
             return Erro.Regra("estoque_insuficiente", "Estoque insuficiente. " + string.Join(" ", faltas.Select(f => $"{f.Codigo}: pedido de {f.Fardos}, {f.Livre} livres.")));
 
-        var separacoes = new List<Separacao>();
-        foreach (var (caixaId, _, fardos) in itens)
-        {
-            var falta = fardos;
-            foreach (var lote in porCaixa[caixaId])
-            {
-                if (falta == 0) break;
-                var reservado = lote.Reservar(falta);
-                if (reservado == 0) continue;
-                separacoes.Add(new(lote.Id, caixaId, reservado));
-                falta -= reservado;
-            }
-        }
-        return separacoes;
+        return itens.SelectMany(i => Retirar(porCaixa[i.CaixaId], i.CaixaId, i.Fardos)).ToList();
     }
 }

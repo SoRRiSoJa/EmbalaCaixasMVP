@@ -5,6 +5,7 @@ namespace EmbalaCaixasMVP.Application.Painel;
 public sealed record PainelNumeros
 {
     public int Rascunhos { get; init; }
+    public int NaFila { get; init; }
     public int Confirmados { get; init; }
     public int Expedidos { get; init; }
     /// <summary>Confirmados com a data de entrega vencida.</summary>
@@ -17,6 +18,8 @@ public sealed record PainelNumeros
     /// <summary>Ocupação média do volume nas cargas expedidas em 30 dias. Nula quando não houve expedição.</summary>
     public decimal? OcupacaoMedia { get; init; }
     public int Expedidos30Dias { get; init; }
+    public int ViagensPlanejadas { get; init; }
+    public int ViagensEmRota { get; init; }
 }
 
 public sealed record PainelDto(PainelNumeros Numeros, IReadOnlyList<PedidoResumo> AExpedir, IReadOnlyList<PedidoResumo> EmViagem);

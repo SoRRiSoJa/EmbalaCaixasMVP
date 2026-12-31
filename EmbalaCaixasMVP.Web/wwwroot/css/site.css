@@ -104,6 +104,7 @@ meter::-webkit-meter-optimum-value { background: var(--kraft); border-radius: 3p
 meter::-moz-meter-bar { background: var(--kraft); }
 .lista meter { min-width: 6rem; margin-top: .4rem; }
 .status { display: inline-block; padding: .0625rem .5rem; border-radius: 4px; font-weight: 600; font-size: .875rem; background: #e2e7e4; }
+.status.na_fila, .status.planejada { background: var(--kraft-claro); } .status.em_rota { background: #d7e5f5; } .status.concluida { background: var(--marca-clara); }
 .status.confirmado { background: #fbeebc; } .status.expedido { background: #d7e5f5; } .status.entregue { background: var(--marca-clara); } .status.cancelado { background: var(--alerta-claro); }
 .bau { width: 9rem; height: 1.9rem; display: block; } .bau rect { fill: var(--kraft-claro); stroke: var(--kraft); stroke-width: 60; }
 
@@ -137,6 +138,23 @@ legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 .lotes { columns: 20rem; }
 .ajuste form { display: flex; flex-direction: column; gap: .5rem; min-width: 13rem; padding: .5rem 0; }
 
+.larga { max-width: none; }
+.itens td:nth-child(5) input { width: 8rem; }
+.valores { display: grid; gap: .25rem; max-width: 24rem; } .valores div { display: flex; justify-content: space-between; gap: 1rem; } .valores dd { font-variant-numeric: tabular-nums; }
+.valores .total { border-top: 1px solid var(--linha-forte); padding-top: .25rem; font-weight: 630; font-size: 1.125rem; }
+
+/* Viagem */
+.escolher td:first-child { width: 3rem; } .escolher label { cursor: pointer; }
+.opcoes-veiculo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0 1.5rem; }
+.viagem { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.paradas { display: flex; flex-direction: column; }
+.paradas > li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0 .875rem; padding: .875rem 0; border-top: 1px solid var(--linha); } .paradas > li:first-child { border: 0; padding-top: 0; }
+.ordem { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 1px solid var(--tinta); font-weight: 650; }
+.paradas ul li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; padding-top: .5rem; } .paradas ul small { flex-basis: 100%; }
+.rota-svg { width: 100%; height: auto; display: block; background: #f4f6f5; border-radius: 6px; }
+.eixos { width: 100%; max-width: 44rem; border-collapse: collapse; font-size: .9375rem; } .eixos th { text-align: left; font-size: .8125rem; font-weight: 600; color: var(--tinta-2); vertical-align: bottom; } .eixos :is(th, td) { padding: .375rem .5rem .375rem 0; border-bottom: 1px solid var(--linha); }
+.papel .eixos small { display: inline; margin-left: .375rem; } .papel .entregas td { vertical-align: top; }
+
 /* Carga em 3D */
 .tela-carga { max-width: none; }
 .chapa { display: inline-block; width: .875rem; height: .875rem; border-radius: 3px; border: 1px solid rgb(0 0 0 / .35); margin-right: .375rem; vertical-align: -.09em; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -167,6 +185,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 .paredes button:hover, .legenda button:hover { background: #f4f6f5; }
 .paredes button[aria-pressed=true], .legenda button[aria-pressed=true] { background: var(--marca-clara); }
 .legenda button { padding: .5rem .25rem; }
+.bancada:has(#cor-por):not(.por-caixa) :is([data-caixa], .paredes i) .chapa, .bancada.por-caixa [data-parada] .chapa { display: none; }
 .fardo-escolhido { background: var(--kraft-claro); border-radius: 6px; padding: .75rem; }
 .fardo-escolhido dl { display: grid; grid-template-columns: auto 1fr; gap: .125rem .75rem; font-size: .9375rem; } .fardo-escolhido dt { color: var(--tinta-2); }
 .bancada:fullscreen { height: 100vh; border: 0; border-radius: 0; }
@@ -208,7 +227,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 }
 
 @media screen and (max-width: 68rem) {
-    .duas { grid-template-columns: minmax(0, 1fr); }
+    .duas, .viagem { grid-template-columns: minmax(0, 1fr); }
     .duas > .lateral:not(:has(form)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
     .bancada { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
     .cena { height: min(75vh, 44rem); } .painel { border-left: 0; border-top: 1px solid var(--linha); overflow: visible; }

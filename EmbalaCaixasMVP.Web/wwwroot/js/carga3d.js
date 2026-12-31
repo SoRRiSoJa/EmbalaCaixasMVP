@@ -32,7 +32,8 @@ function iniciar(dados) {
     cena.add(contorno);
 
     let veiculo, fardos = [], grupo, malha, malhaPaletes, visiveis = [];
-    const estado = { separar: 0, passo: 0, parede: 0, caixa: null, escolhido: null, tocando: null };
+    const paradas = new Map(dados.paradas.map(p => [p.parada, p]));
+    const estado = { porParada: dados.porParada, separar: 0, passo: 0, parede: 0, caixa: null, parada: null, escolhido: null, tocando: null };
 
     // ------------------------------------------------------------ desenho das faces
     /** Laterais com as chapas empilhadas e a cinta branca; topo liso com a emenda das abas. */
@@ -106,7 +107,7 @@ function iniciar(dados) {
     function abrir(ordem) {
         parar();
         veiculo = dados.veiculos.find(v => v.ordem === ordem);
-        fardos = veiculo.fardos.map(([passo, caixa, parede, nivel, palete, x, y, z, tx, ty, tz, lote]) => ({ passo, caixa, parede, nivel, palete, x, y, z, tx, ty, tz, lote }));
+        fardos = veiculo.fardos.map(([passo, caixa, parede, nivel, palete, x, y, z, tx, ty, tz, lote, parada, pedido]) => ({ passo, caixa, parede, nivel, palete, x, y, z, tx, ty, tz, lote, parada, pedido }));
         if (grupo) { cena.remove(grupo); grupo.traverse(o => { o.geometry?.dispose(); if (o.material && !Array.isArray(o.material)) o.material.dispose(); o.dispose?.(); }); }
         grupo = montarVeiculo();
         malha = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), materiais, fardos.length);
@@ -114,7 +115,7 @@ function iniciar(dados) {
         malhaPaletes = veiculo.paletes.length ? new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: '#a07a4c' }), veiculo.paletes.length) : null;
         if (malhaPaletes) grupo.add(malhaPaletes);
         cena.add(grupo);
-        Object.assign(estado, { passo: fardos.length, parede: 0, caixa: null, escolhido: null });
+        Object.assign(estado, { passo: fardos.length, parede: 0, caixa: null, parada: null, escolhido: null });
         const passo = $('#passo');
         [passo.max, passo.value] = [fardos.length, fardos.length];
         $$('[data-dados]').forEach(s => s.hidden = Number(s.dataset.dados) !== ordem);
@@ -149,8 +150,8 @@ function iniciar(dados) {
             visiveis[i] = mostra;
             if (!mostra) tamanho.set(0, 0, 0);
             malha.setMatrixAt(i, matriz.compose(lugar, giro, tamanho));
-            cor.set(caixas.get(f.caixa).cor);
-            if (estado.caixa && estado.caixa !== f.caixa) cor.lerp(branco, 0.8);
+            cor.set(estado.porParada ? paradas.get(f.parada).cor : caixas.get(f.caixa).cor);
+            if ((estado.caixa && estado.caixa !== f.caixa) || (estado.parada && estado.parada !== f.parada)) cor.lerp(branco, 0.8);
             if (f === estado.escolhido) cor.copy(realce);
             malha.setColorAt(i, cor);
         });
@@ -228,7 +229,7 @@ function iniciar(dados) {
         if (!f) { const p = document.createElement('p'); p.textContent = 'Clique em um fardo para ver a caixa, o lote e a posição.'; alvo.replaceChildren(titulo, p); return; }
         const lista = document.createElement('dl');
         for (const [nome, valor] of [
-            ['Caixa', `${caixa.codigo}, ${caixa.descricao}`], ['Conteúdo', `${caixa.caixasPorFardo} caixas, ${(caixa.peso / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`], ['Lote', f.lote],
+            ['Caixa', `${caixa.codigo}, ${caixa.descricao}`], ['Conteúdo', `${caixa.caixasPorFardo} caixas, ${(caixa.peso / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} kg`], ['Lote', f.lote], ...(dados.porParada ? [['Entrega', `${f.parada}, ${paradas.get(f.parada).cliente}`], ['Pedido', f.pedido]] : []),
             ['Lugar', `parede ${f.parede}, nível ${f.nivel}${f.palete ? `, palete ${f.palete}` : ''}`], ['Da frente', `${cm(f.x)} cm`], ['Da esquerda', `${cm(f.z)} cm`], ['Do piso', `${cm(f.y)} cm`], ['Tamanho', `${cm(f.tx)} × ${cm(f.tz)} × ${cm(f.ty)} cm`]
         ]) {
             const dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -242,6 +243,7 @@ function iniciar(dados) {
     function marcar() {
         $$('[data-parede]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.parede) === estado.parede));
         $$('[data-caixa]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.caixa) === estado.caixa));
+        $$('[data-parada]').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.parada) === estado.parada));
     }
     function parar() {
         clearInterval(estado.tocando);
@@ -253,6 +255,8 @@ function iniciar(dados) {
     $$('[data-vista]').forEach(b => b.addEventListener('click', () => enquadrar(b.dataset.vista)));
     $$('[data-parede]').forEach(b => b.addEventListener('click', () => { parar(); estado.parede = Number(b.dataset.parede); estado.passo = fardos.length; $('#passo').value = estado.passo; marcar(); arrumar(); }));
     $$('[data-caixa]').forEach(b => b.addEventListener('click', () => { const id = Number(b.dataset.caixa); estado.caixa = estado.caixa === id ? null : id; marcar(); arrumar(); }));
+    $$('[data-parada]').forEach(b => b.addEventListener('click', () => { const n = Number(b.dataset.parada); estado.parada = estado.parada === n ? null : n; marcar(); arrumar(); }));
+    $('#cor-por')?.addEventListener('click', e => { estado.porParada = !estado.porParada; e.currentTarget.setAttribute('aria-pressed', estado.porParada); document.querySelector('.bancada').classList.toggle('por-caixa', !estado.porParada); arrumar(); });
     $('#explodir').addEventListener('input', e => { estado.separar = e.target.value / 100; arrumar(); });
     // Só reenquadra ao soltar: mexer na câmera durante o gesto atrapalha.
     $('#explodir').addEventListener('change', () => enquadrar($('[data-vista][aria-pressed=true]')?.dataset.vista ?? 'geral'));

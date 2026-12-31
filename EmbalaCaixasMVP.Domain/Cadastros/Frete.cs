@@ -18,5 +18,6 @@ public static class Frete
     }
 
     /// <summary>Saída mais ida e volta. Sem distância, só a saída.</summary>
-    public static decimal Custo(decimal saida, decimal porKm, decimal? distanciaKm) => Math.Round(saida + porKm * 2 * (distanciaKm ?? 0), 2);
+    public static decimal Custo(decimal saida, decimal porKm, decimal? distanciaKm, decimal porHora = 0, int velocidade = 60) =>
+        Math.Round(saida + (porKm + porHora / velocidade) * 2 * (distanciaKm ?? 0), 2);
 }

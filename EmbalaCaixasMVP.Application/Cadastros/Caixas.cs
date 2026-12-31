@@ -8,6 +8,10 @@ public sealed record CaixaDto
     public long Id { get; init; }
     public string Codigo { get; init; } = "";
     public string Descricao { get; init; } = "";
+    public ModeloCaixa Modelo { get; init; }
+    public CorCapa Cor { get; init; }
+    /// <summary>Capa com resina, que resiste à umidade.</summary>
+    public bool Resina { get; init; }
     public TipoOnda Onda { get; init; }
     public int Comprimento { get; init; }
     public int Largura { get; init; }
@@ -21,6 +25,10 @@ public sealed record CaixaDto
     public int EmpilhamentoMaximo { get; init; } = 10;
     public bool PodeTombar { get; init; }
     public bool Ativo { get; init; } = true;
+    /// <summary>Preço por peça. Nulo usa a tabela por metro quadrado.</summary>
+    public decimal? Preco { get; init; }
+    /// <summary>Papelão gasto em uma peça.</summary>
+    public decimal AreaM2 => FardoPadrao.AreaM2(Modelo, Comprimento, Largura, Altura, Math.Max(Gramatura, 1), FardoPeso, Math.Max(CaixasPorFardo, 1));
 }
 
 public interface ICaixaRepository
@@ -37,7 +45,7 @@ public sealed record ObterCaixa(long Id) : IQuery<CaixaDto>;
 /// <summary>Cria quando o Id é zero.</summary>
 public sealed record SalvarCaixa(CaixaDto Caixa) : ICommand<long>;
 /// <summary>Medidas e peso esperados do fardo. Gramatura zero usa a mais comum para a onda.</summary>
-public sealed record SugerirFardo(int Comprimento, int Largura, int Altura, TipoOnda Onda, int Gramatura, int CaixasPorFardo) : IQuery<FardoSugerido>;
+public sealed record SugerirFardo(int Comprimento, int Largura, int Altura, TipoOnda Onda, int Gramatura, int CaixasPorFardo, ModeloCaixa Modelo = ModeloCaixa.MALETA) : IQuery<FardoSugerido>;
 public sealed record FardoSugerido(int Comprimento, int Largura, int Altura, int PesoGramas, int Gramatura);
 
 public sealed class SalvarCaixaValidator : AbstractValidator<SalvarCaixa>
@@ -49,7 +57,10 @@ public sealed class SalvarCaixaValidator : AbstractValidator<SalvarCaixa>
         RuleFor(c => c.Caixa.Onda).IsInEnum().WithName("Onda");
         RuleFor(c => c.Caixa.Comprimento).InclusiveBetween(50, 3000).WithName("Comprimento da caixa (mm)");
         RuleFor(c => c.Caixa.Largura).InclusiveBetween(50, 3000).WithName("Largura da caixa (mm)");
-        RuleFor(c => c.Caixa.Altura).InclusiveBetween(20, 3000).WithName("Altura da caixa (mm)");
+        RuleFor(c => c.Caixa.Altura).InclusiveBetween(20, 3000).When(c => c.Caixa.Modelo != ModeloCaixa.CHAPA).WithName("Altura da caixa (mm)");
+        RuleFor(c => c.Caixa.Modelo).IsInEnum().WithName("Modelo");
+        RuleFor(c => c.Caixa.Cor).IsInEnum().WithName("Cor");
+        RuleFor(c => c.Caixa.Preco).GreaterThan(0).LessThanOrEqualTo(99_999).WithName("Preço por peça");
         RuleFor(c => c.Caixa.Gramatura).InclusiveBetween(100, 3000).WithName("Gramatura");
         RuleFor(c => c.Caixa.CaixasPorFardo).InclusiveBetween(1, 500).WithName("Caixas por fardo");
         RuleFor(c => c.Caixa.FardoComprimento).InclusiveBetween(50, 6000).WithName("Comprimento do fardo (mm)");
@@ -66,7 +77,8 @@ public sealed class SugerirFardoValidator : AbstractValidator<SugerirFardo>
     {
         RuleFor(c => c.Comprimento).InclusiveBetween(50, 3000);
         RuleFor(c => c.Largura).InclusiveBetween(50, 3000);
-        RuleFor(c => c.Altura).InclusiveBetween(20, 3000);
+        RuleFor(c => c.Altura).InclusiveBetween(20, 3000).When(c => c.Modelo != ModeloCaixa.CHAPA);
+        RuleFor(c => c.Modelo).IsInEnum().NotEqual(ModeloCaixa.CORTE_VINCO).WithMessage("No corte e vinco, o tamanho do fardo depende da faca. Meça e pese um fardo pronto.");
         RuleFor(c => c.Onda).IsInEnum();
         RuleFor(c => c.Gramatura).InclusiveBetween(0, 3000);
         RuleFor(c => c.CaixasPorFardo).InclusiveBetween(1, 500).WithName("Caixas por fardo");
@@ -83,7 +95,7 @@ public sealed class CaixasHandler(ICaixaRepository caixas) :
 
     public async Task<Resultado<long>> Handle(SalvarCaixa c, CancellationToken ct)
     {
-        var caixa = c.Caixa with { Codigo = c.Caixa.Codigo.Trim().ToUpperInvariant(), Descricao = c.Caixa.Descricao.Trim() };
+        var caixa = c.Caixa with { Codigo = c.Caixa.Codigo.Trim().ToUpperInvariant(), Descricao = c.Caixa.Descricao.Trim(), Altura = c.Caixa.Modelo == ModeloCaixa.CHAPA ? 0 : c.Caixa.Altura };
         if (await caixas.CodigoEmUsoAsync(caixa.Codigo, caixa.Id == 0 ? null : caixa.Id, ct)) return Erro.Conflito("codigo_em_uso", "Já existe uma caixa com este código.");
         if (caixa.Id == 0) return await caixas.InserirAsync(caixa, ct);
         return await caixas.AtualizarAsync(caixa, ct) ? caixa.Id : Erro.NaoEncontrado("Caixa");
@@ -92,7 +104,7 @@ public sealed class CaixasHandler(ICaixaRepository caixas) :
     public Task<Resultado<FardoSugerido>> Handle(SugerirFardo q, CancellationToken ct)
     {
         var gramatura = q.Gramatura > 0 ? q.Gramatura : FardoPadrao.Gramatura(q.Onda);
-        var f = FardoPadrao.Calcular(q.Comprimento, q.Largura, q.Altura, q.Onda, gramatura, q.CaixasPorFardo);
+        var f = q.Modelo == ModeloCaixa.CHAPA ? FardoPadrao.Chapas(q.Comprimento, q.Largura, q.Onda, gramatura, q.CaixasPorFardo) : FardoPadrao.Calcular(q.Comprimento, q.Largura, q.Altura, q.Onda, gramatura, q.CaixasPorFardo);
         return Task.FromResult<Resultado<FardoSugerido>>(new FardoSugerido(f.Comprimento, f.Largura, f.Altura, f.PesoGramas, gramatura));
     }
 }

@@ -4,6 +4,8 @@ using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Painel;
 using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Producao;
+using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Comum;
 using MediatR;
@@ -31,6 +33,10 @@ public sealed class PedidosController(ISender m) : ApiController(m)
     [HttpPut("{id:long}")] public Task<ActionResult<long>> Alterar(long id, SalvarPedido c, CancellationToken ct) => Enviar(c with { Id = id }, ct);
     /// <summary>Reserva o estoque e manda calcular a carga em segundo plano.</summary>
     [HttpPost("{id:long}/confirmar")] public Task<ActionResult<Nada>> Confirmar(long id, CancellationToken ct) => Enviar(new ConfirmarPedido(id), ct);
+    /// <summary>Reserva o que houver e deixa o resto esperando a produção.</summary>
+    [HttpPost("{id:long}/produzir")] public Task<ActionResult<Nada>> Produzir(long id, CancellationToken ct) => Enviar(new EnviarParaProducao(id), ct);
+    /// <summary>Tira da fila de produção e volta a rascunho.</summary>
+    [HttpPost("{id:long}/rascunho")] public Task<ActionResult<Nada>> Rascunho(long id, CancellationToken ct) => Enviar(new TirarDaFila(id), ct);
     /// <summary>Baixa o estoque e põe os veículos em viagem.</summary>
     [HttpPost("{id:long}/expedir")] public Task<ActionResult<Nada>> Expedir(long id, CancellationToken ct) => Enviar(new ExpedirPedido(id), ct);
     /// <summary>Registra a entrega e libera os veículos.</summary>
@@ -41,6 +47,28 @@ public sealed class PedidosController(ISender m) : ApiController(m)
     [HttpGet("{id:long}/carga")] public Task<ActionResult<CargaDto>> Carga(long id, CancellationToken ct) => Enviar(new ObterCarga(id), ct);
     /// <summary>Calcula a carga agora e troca a anterior.</summary>
     [HttpPost("{id:long}/carga")] public Task<ActionResult<long>> Calcular(long id, CalcularCarga c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
+}
+
+public sealed class ProducaoController(ISender m) : ApiController(m)
+{
+    /// <summary>Pedidos que esperam produção, na ordem de atendimento, e quanto falta de cada produto.</summary>
+    [HttpGet("fila")] public Task<ActionResult<FilaDto>> Fila(CancellationToken ct) => Enviar(new ObterFila(), ct);
+}
+
+public sealed class ViagensController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<Pagina<ViagemResumo>>> Listar(StatusViagem? status, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarViagens(status, Pagina(pagina, tamanho)), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<ViagemDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterViagem(id), ct);
+    /// <summary>Carga da viagem, com a posição e a parada de cada fardo.</summary>
+    [HttpGet("{id:long}/carga")] public Task<ActionResult<CargaDto>> Carga(long id, CancellationToken ct) => Enviar(new ObterCargaDaViagem(id), ct);
+    /// <summary>Divide os pedidos entre os veículos, com ordem de entrega, carga e peso por eixo conferidos.</summary>
+    [HttpPost("planejar")] public Task<ActionResult<PlanoDeViagens>> Planejar(PlanejarViagens c, CancellationToken ct) => Enviar(c, ct);
+    /// <summary>Baixa o estoque dos pedidos e põe o veículo em rota.</summary>
+    [HttpPost("{id:long}/sair")] public Task<ActionResult<Nada>> Sair(long id, CancellationToken ct) => Enviar(new SairViagem(id), ct);
+    /// <summary>Registra uma entrega. A última libera o veículo.</summary>
+    [HttpPost("{id:long}/entregas/{pedidoId:long}")] public Task<ActionResult<Nada>> Entregar(long id, long pedidoId, CancellationToken ct) => Enviar(new EntregarNaViagem(id, pedidoId), ct);
+    /// <summary>Apaga uma viagem que ainda não saiu. Os pedidos continuam confirmados.</summary>
+    [HttpDelete("{id:long}")] public Task<ActionResult<Nada>> Desfazer(long id, CancellationToken ct) => Enviar(new DesfazerViagem(id), ct);
 }
 
 public sealed class ArrumacoesController(ISender m) : ApiController(m)

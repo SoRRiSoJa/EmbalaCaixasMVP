@@ -20,6 +20,18 @@ public static class FardoPadrao
     /// <summary>Gramatura usual da chapa, em g/m².</summary>
     public static int Gramatura(TipoOnda onda) => onda switch { TipoOnda.E => 380, TipoOnda.B => 400, TipoOnda.C => 440, _ => 700 };
 
+    /// <summary>Papelão gasto em uma peça, em m². No corte e vinco, que não tem fórmula, sai do peso e da gramatura.</summary>
+    public static decimal AreaM2(ModeloCaixa modelo, int comprimento, int largura, int altura, int gramatura, int fardoPeso, int caixasPorFardo) => modelo switch
+    {
+        ModeloCaixa.MALETA => (2L * (comprimento + largura) + AbaDeCola) * (altura + largura) / 1_000_000m,
+        ModeloCaixa.CHAPA => (long)comprimento * largura / 1_000_000m,
+        _ => (decimal)fardoPeso / caixasPorFardo / gramatura
+    };
+
+    /// <summary>Chapas empilhadas, sem dobra.</summary>
+    public static FardoCalculado Chapas(int comprimento, int largura, TipoOnda onda, int gramatura, int porFardo) =>
+        new(comprimento, largura, (int)Math.Ceiling(1m * Espessura(onda) * porFardo / 100), (int)Math.Round((decimal)comprimento * largura * gramatura * porFardo / 1_000_000m));
+
     public static FardoCalculado Calcular(int comprimento, int largura, int altura, TipoOnda onda, int gramatura, int caixasPorFardo)
     {
         long area = (2L * (comprimento + largura) + AbaDeCola) * (altura + largura);

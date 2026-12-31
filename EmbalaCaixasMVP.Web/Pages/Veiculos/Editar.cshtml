@@ -29,6 +29,18 @@
         <p class="apoio largo">É por este custo que o sistema escolhe entre os veículos que levam a carga.</p>
         <campo asp-for="Veiculo.CustoSaida" rotulo="Custo de saída (R$)" ajuda="Motorista, ajudante e diária." />
         <campo asp-for="Veiculo.CustoKm" rotulo="Custo por km (R$)" ajuda="Combustível, pneu e manutenção." />
+        <campo asp-for="Veiculo.CustoHora" rotulo="Custo por hora (R$)" ajuda="Só o que cresce com o tempo de viagem. Não repita o que já está na saída." />
+    </section>
+    <section class="folha campos">
+        <h2>Peso por eixo</h2>
+        <p class="apoio largo">Preencha os seis campos para o sistema conferir os eixos na saída e depois de cada entrega. Sem eles, só o peso total é conferido. Use o manual do veículo e a pesagem dele vazio, com motorista e tanque cheio. O limite é o menor entre o do fabricante, o dos pneus e o da lei.</p>
+        <campo asp-for="Veiculo.EixoDianteiro" rotulo="Eixo dianteiro (m)" ajuda="Da parede da frente do baú até o eixo. Eixo antes do baú é negativo: -0,85." />
+        <campo asp-for="Veiculo.TaraDianteira" rotulo="Peso vazio no dianteiro (kg)" />
+        <campo asp-for="Veiculo.LimiteDianteiro" rotulo="Limite do dianteiro (kg)" />
+        <campo asp-for="Veiculo.EixoTraseiro" rotulo="Eixo traseiro (m)" ajuda="Da parede da frente do baú até o eixo. Com dois eixos, use o meio entre eles." />
+        <campo asp-for="Veiculo.TaraTraseira" rotulo="Peso vazio no traseiro (kg)" />
+        <campo asp-for="Veiculo.LimiteTraseiro" rotulo="Limite do traseiro (kg)" />
+        <p class="apoio largo">Na carreta, o apoio dianteiro é o pino-rei.</p>
     </section>
     <div class="fecho"><button class="botao principal">Salvar veículo</button></div>
 </form>

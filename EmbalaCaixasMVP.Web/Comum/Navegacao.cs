@@ -15,12 +15,13 @@ public static class Navegacao
     private static readonly Area[] Todos =
     [
         new("Painel", "chart-column", new Aba("/", "Painel")),
-        new("Pedidos", "clipboard", new Aba("/Pedidos", "Pedidos")),
-        new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Modelos de caixa")),
+        new("Pedidos", "clipboard", new Aba("/Pedidos", "Pedidos"), new Aba("/Producao", "Fila de produção")),
+        new("Viagens", "route", new Aba("/Viagens", "Viagens"), new Aba("/Viagens/Planejar", "Planejar entregas")),
+        new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos")),
         new("Clientes", "users", new Aba("/Clientes", "Clientes")),
         new("Veículos", "truck", new Aba("/Veiculos", "Veículos"))
     ];
-    private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica e carga"), new Aba("/Ajustes/Usuarios", "Usuários"));
+    private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica, carga e preços"), new Aba("/Ajustes/Usuarios", "Usuários"));
 
     public static Area[] Para(ClaimsPrincipal usuario) => usuario.IsInRole("ADMINISTRADOR") ? [.. Todos, Ajustes] : Todos;
 

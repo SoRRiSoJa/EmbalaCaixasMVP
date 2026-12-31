@@ -13,8 +13,8 @@ else
         {
             <tr class="@(v.Ativo ? null : "inativo")"><td data-rotulo="Veículo">@if (Model.Administra) { <a href="/Veiculos/Editar/@v.Id"><strong>@v.Descricao</strong></a> } else { <strong>@v.Descricao</strong> }<small>@v.Tipo.Rotulo(), @Formatos.Placa(v.Placa)@(v.Ativo ? "" : ", inativo")</small></td>
                 <td data-rotulo="Baú"><svg class="bau" viewBox="0 0 @maior 3000" preserveAspectRatio="xMinYMax meet" aria-hidden="true"><rect x="20" y="@(2960 - v.Altura)" width="@(v.Comprimento - 40)" height="@v.Altura" /></svg></td>
-                <td data-rotulo="Medidas">@v.Comprimento.Metros() × @v.Largura.Metros() × @v.Altura.Metros() m</td><td data-rotulo="Volume" class="num">@v.VolumeM3.Qtd() m³</td><td data-rotulo="Capacidade" class="num">@v.CapacidadeKg.Qtd() kg</td>
-                <td data-rotulo="Custo" class="num">@v.CustoSaida.Moeda()<small>mais @v.CustoKm.Moeda() por km</small></td><td data-rotulo="Situação"><span class="@(v.Situacao == SituacaoVeiculo.DISPONIVEL ? null : "alerta")">@v.Situacao.Rotulo()</span>@if (v.PedidoId is { } p) { <small><a href="/Pedidos/@p">Na carga do pedido @p</a></small> }</td></tr>
+                <td data-rotulo="Medidas">@v.Comprimento.Metros() × @v.Largura.Metros() × @v.Altura.Metros() m</td><td data-rotulo="Volume" class="num">@v.VolumeM3.Qtd() m³</td><td data-rotulo="Capacidade" class="num">@v.CapacidadeKg.Qtd() kg<small>@(v.TemEixos ? "confere os eixos" : "sem dados dos eixos")</small></td>
+                <td data-rotulo="Custo" class="num">@v.CustoSaida.Moeda()<small>mais @v.CustoKm.Moeda() por km@(v.CustoHora > 0 ? $" e {v.CustoHora.Moeda()} por hora" : "")</small></td><td data-rotulo="Situação"><span class="@(v.Situacao == SituacaoVeiculo.DISPONIVEL ? null : "alerta")">@v.Situacao.Rotulo()</span>@if (v.ViagemId is { } vg) { <small><a href="/Viagens/@vg">Na viagem @vg</a></small> } else if (v.PedidoId is { } p) { <small><a href="/Pedidos/@p">Na carga do pedido @p</a></small> }</td></tr>
         }
         </tbody>
     </table></div>

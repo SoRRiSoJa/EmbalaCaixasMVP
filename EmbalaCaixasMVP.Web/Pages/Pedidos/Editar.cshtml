@@ -5,33 +5,42 @@
 <h1>@(Model.Id is null ? "Novo pedido" : $"Alterar pedido {Model.Id}")</h1>
 <partial name="_Erros" />
 @if (Model.Clientes.Count == 0) { <p class="aviso falha">Cadastre um cliente antes de montar o pedido. <a href="/Clientes/Editar">Novo cliente</a></p> }
-<form method="post" class="formulario" data-pedido>
+<form method="post" class="formulario larga" data-pedido data-ipi="@Model.IpiPct.ToString(System.Globalization.CultureInfo.InvariantCulture)">
     <input type="hidden" asp-for="Pedido.Chave">
     <section class="folha campos">
         <campo asp-for="Pedido.ClienteId" rotulo="Cliente" opcoes="Model.Clientes" vazio="Escolha o cliente" obrigatorio="true" classe="largo" />
         <campo asp-for="Pedido.EntregarAte" rotulo="Entregar até" />
+        <campo asp-for="Pedido.Urgente" rotulo="Urgente: passa na frente na fila de produção e na viagem" classe="largo" />
         <campo asp-for="Pedido.Observacao" rotulo="Observação para a expedição" ctl-maxlength="500" classe="largo" />
     </section>
     <section class="folha">
-        <h2>Caixas do pedido</h2>
-        <p class="apoio">Informe quantos fardos de cada caixa. As linhas vazias ficam fora do pedido.</p>
+        <h2>Produtos do pedido</h2>
+        <p class="apoio">Informe quantos fardos de cada produto. As linhas vazias ficam fora do pedido.</p>
         <div class="rolagem"><table class="lista itens">
-            <thead><tr><th>Caixa</th><th>Fardo</th><th class="num">Livres no estoque</th><th>Fardos</th><th class="num">Caixas</th></tr></thead>
+            <thead><tr><th>Produto</th><th>Fardo</th><th class="num">Livres no estoque</th><th>Fardos</th><th>Preço por peça (R$)</th><th class="num">Valor</th></tr></thead>
             <tbody>
-            @foreach (var (c, livre) in Model.Caixas)
+            @foreach (var (c, livre, tabela) in Model.Caixas)
             {
                 var valor = Model.Pedido.Fardos.GetValueOrDefault(c.Id);
-                <tr data-volume="@(((long)c.FardoComprimento * c.FardoLargura * c.FardoAltura).ToString())" data-peso="@c.FardoPeso" data-caixas="@c.CaixasPorFardo" data-livre="@livre">
-                    <td data-rotulo="Caixa"><strong>@c.Codigo</strong><small>@c.Descricao</small></td>
-                    <td data-rotulo="Fardo">@c.CaixasPorFardo caixas<small>@c.FardoComprimento.Cm() × @c.FardoLargura.Cm() × @c.FardoAltura.Cm() cm, @c.FardoPeso.Kg()</small></td>
+                <tr data-volume="@(((long)c.FardoComprimento * c.FardoLargura * c.FardoAltura).ToString())" data-peso="@c.FardoPeso" data-caixas="@c.CaixasPorFardo" data-livre="@livre" data-preco="@tabela?.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                    <td data-rotulo="Produto"><strong>@c.Codigo</strong><small>@c.Descricao</small></td>
+                    <td data-rotulo="Fardo">@c.CaixasPorFardo peças<small>@c.FardoComprimento.Cm() × @c.FardoLargura.Cm() × @c.FardoAltura.Cm() cm, @c.FardoPeso.Kg()</small></td>
                     <td data-rotulo="Livres" class="num">@livre.Qtd()</td>
                     <td data-rotulo="Fardos"><input type="number" name="Pedido.Fardos[@c.Id]" value="@valor" min="0" max="5000" step="1" inputmode="numeric" aria-label="Fardos de @c.Codigo"><small class="alerta" data-falta hidden>Acima do estoque livre</small></td>
-                    <td data-rotulo="Caixas" class="num" data-total>–</td>
+                    <td data-rotulo="Preço"><input type="text" name="Pedido.Precos[@c.Id]" value="@Model.Pedido.Precos.GetValueOrDefault(c.Id)?.ToString("0.####", Formatos.Br)" inputmode="decimal" autocomplete="off" placeholder="@(tabela?.ToString("0.####", Formatos.Br) ?? "sem preço")" aria-label="Preço por peça de @c.Codigo"></td>
+                    <td data-rotulo="Valor" class="num" data-total>–</td>
                 </tr>
             }
             </tbody>
         </table></div>
-        @if (Model.Caixas.Count == 0) { <p class="vazio">Nenhuma caixa cadastrada. <a href="/Caixas/Editar">Nova caixa</a></p> }
+        @if (Model.Caixas.Count == 0) { <p class="vazio">Nenhum produto cadastrado. <a href="/Caixas/Editar">Novo produto</a></p> }
+    </section>
+    <section class="folha campos">
+        <h2>Valores</h2>
+        <p class="apoio largo">Preço em branco usa o do cadastro ou o da tabela por m². O preço fica gravado no pedido.</p>
+        <campo asp-for="Pedido.Desconto" rotulo="Desconto (%)" />
+        <campo asp-for="Pedido.Frete" rotulo="Frete cobrado (R$)" />
+        <dl class="valores largo" data-valores aria-live="polite"></dl>
     </section>
     <div class="fecho">
         <p aria-live="polite" data-soma>Nenhum fardo no pedido.</p>

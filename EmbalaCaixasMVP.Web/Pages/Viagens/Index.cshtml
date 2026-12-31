@@ -1,0 +1,25 @@
+@page "/Viagens"
+@model ViagensModel
+@{ ViewData["Title"] = "Viagens"; }
+<div class="cabecalho"><h1>Viagens</h1><a class="botao principal" href="/Viagens/Planejar">@Icones.Svg("route")Planejar entregas</a></div>
+<form class="filtros" method="get"><campo asp-for="Status" rotulo="Situação" opcoes="PaginaBase.OpcoesEnum<StatusViagem>()" vazio="Todas" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
+@if (Model.Lista.Itens.Count == 0) { <p class="vazio">Nenhuma viagem aqui. Junte os pedidos confirmados em <a href="/Viagens/Planejar">Planejar entregas</a>.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Viagem</th><th>Entregas, na ordem</th><th>Situação</th><th>Veículo</th><th class="num">Percurso</th><th class="num">Ocupação</th><th class="num">Custo</th><th>Primeiro prazo</th></tr></thead>
+        <tbody>
+        @foreach (var v in Model.Lista.Itens)
+        {
+            <tr><td data-rotulo="Viagem"><a href="/Viagens/@v.Id"><strong>@v.Id</strong></a></td>
+                <td data-rotulo="Entregas"><a href="/Viagens/@v.Id">@v.Clientes</a><small>@(v.Pedidos == 1 ? "1 pedido" : $"{v.Pedidos} pedidos"), @v.Fardos.Fardos()</small></td>
+                <td data-rotulo="Situação"><partial name="_StatusViagem" model="v.Status" />@if (v.Status == StatusViagem.EM_ROTA) { <small>@v.Entregues de @v.Pedidos entregues</small> }</td>
+                <td data-rotulo="Veículo">@v.Veiculo<small>@Formatos.Placa(v.Placa)</small></td>
+                <td data-rotulo="Percurso" class="num">@v.Metros.Km()<small>@v.Segundos.Duracao()</small></td>
+                <td data-rotulo="Ocupação" class="num">@v.VolumeOcupado.Pct() do baú<small>@v.PesoOcupado.Pct() do peso</small></td>
+                <td data-rotulo="Custo" class="num">@v.Custo.Moeda()</td><td data-rotulo="Primeiro prazo">@v.EntregarAte.Dia()</td></tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Paginas" model="(Model.Lista.Numero, Model.Lista.TotalPaginas, Model.Lista.Total)" />
+}

@@ -1,0 +1,44 @@
+@page "/Viagens/Planejar"
+@model PlanejarModel
+@{ ViewData["Title"] = "Planejar entregas"; }
+<div class="cabecalho"><div><h1>Planejar entregas</h1><p class="apoio">O sistema reparte os pedidos entre os veículos e define a ordem de entrega que custa menos.</p></div></div>
+<partial name="_Erros" />
+@if (Model.Lista.Count == 0) { <p class="vazio">Nenhum pedido confirmado esperando viagem. <a href="/Pedidos">Ver pedidos</a></p> }
+else
+{
+<form method="post" class="formulario larga" data-planejar data-uma-vez data-ocupado="Procurando o melhor plano…">
+    <input type="hidden" name="Chave" value="@Model.Chave">
+    <section class="folha">
+        <h2>Pedidos confirmados</h2>
+        <div class="rolagem"><table class="lista escolher">
+            <thead><tr><th><span class="so-leitor">Levar</span></th><th>Cliente</th><th>Entregar até</th><th class="num">Fardos</th><th class="num">Volume</th><th class="num">Peso</th></tr></thead>
+            <tbody>
+            @foreach (var p in Model.Lista)
+            {
+                <tr><td><input type="checkbox" name="Pedidos" value="@p.Id" id="p@(p.Id)" checked="@Model.Pedidos.Contains(p.Id)" data-volume="@p.VolumeM3.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-peso="@p.PesoKg.ToString(System.Globalization.CultureInfo.InvariantCulture)"></td>
+                    <td data-rotulo="Cliente"><label for="p@(p.Id)"><strong>@p.Cliente</strong></label><small><a href="/Pedidos/@p.Id">Pedido @p.Id</a>, @p.Cidade - @p.Uf@if (p.Urgente) { <b class="alerta">urgente</b> }</small></td>
+                    <td data-rotulo="Entregar até"><span class="@(p.EntregarAte < Formatos.Hoje ? "alerta" : null)">@p.EntregarAte.Dia()</span></td>
+                    <td data-rotulo="Fardos" class="num">@p.Fardos.Qtd()</td><td data-rotulo="Volume" class="num">@p.VolumeM3.Qtd() m³</td><td data-rotulo="Peso" class="num">@p.PesoKg.Qtd() kg</td></tr>
+            }
+            </tbody>
+        </table></div>
+    </section>
+    <section class="folha">
+        <h2>Veículos que podem sair</h2>
+        @if (Model.Frota.Count == 0) { <p>Nenhum veículo livre. <a href="/Veiculos">Ver veículos</a></p> }
+        <div class="opcoes-veiculo">
+        @foreach (var v in Model.Frota)
+        {
+            <label class="marcar"><input type="checkbox" name="Veiculos" value="@v.Id" checked="@Model.Veiculos.Contains(v.Id)"><span>@v.Descricao (@Formatos.Placa(v.Placa))<small>@v.VolumeM3.Qtd() m³, @v.CapacidadeKg.Qtd() kg@(v.TemEixos ? ", confere eixos" : "")@(v.PedidoId is { } x ? $". Hoje na carga do pedido {x}" : "")</small></span></label>
+        }
+        </div>
+        <fieldset><legend>Como carregar</legend>
+            <div class="opcoes-veiculo">
+            <label class="marcar"><input type="radio" name="Modo" value="SOLTA" checked="@(Model.Modo == ModoCarga.SOLTA)"><span>Fardos soltos, do piso ao teto</span></label>
+            <label class="marcar"><input type="radio" name="Modo" value="PALETIZADA" checked="@(Model.Modo == ModoCarga.PALETIZADA)"><span>Fardos sobre paletes</span></label>
+            </div>
+        </fieldset>
+    </section>
+    <div class="fecho"><p aria-live="polite" data-soma></p><button class="botao principal">Planejar viagens</button></div>
+</form>
+}

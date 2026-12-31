@@ -28,8 +28,8 @@ public sealed class CaixasController(ISender m) : ApiController(m)
     [HttpGet("{id:long}")] public Task<ActionResult<CaixaDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterCaixa(id), ct);
     /// <summary>Medidas e peso esperados do fardo, pela planificação da caixa normal (FEFCO 0201).</summary>
     [HttpGet("fardo-sugerido")]
-    public Task<ActionResult<FardoSugerido>> Sugerir(int comprimento, int largura, int altura, TipoOnda onda, int caixasPorFardo, int gramatura = 0, CancellationToken ct = default) =>
-        Enviar(new SugerirFardo(comprimento, largura, altura, onda, gramatura, caixasPorFardo), ct);
+    public Task<ActionResult<FardoSugerido>> Sugerir(int comprimento, int largura, int altura, TipoOnda onda, int caixasPorFardo, int gramatura = 0, ModeloCaixa modelo = ModeloCaixa.MALETA, CancellationToken ct = default) =>
+        Enviar(new SugerirFardo(comprimento, largura, altura, onda, gramatura, caixasPorFardo, modelo), ct);
     [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(CaixaDto caixa, CancellationToken ct) => Enviar(new SalvarCaixa(caixa with { Id = 0 }), ct);
     [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, CaixaDto caixa, CancellationToken ct) => Enviar(new SalvarCaixa(caixa with { Id = id }), ct);
 }

@@ -19,10 +19,12 @@ internal sealed class Item
     public required Orientacao[] Orientacoes { get; init; }
     public required int Peso { get; init; }
     public required long PesoSuportado { get; init; }
+    /// <summary>Parada em que desce. Um número maior desce depois e entra antes.</summary>
+    public int Entrega { get; init; } = 1;
     public long Volume { get; private init; }
     public int Base { get; private init; }
 
-    public static Item Criar(long id, Medidas m, int peso, int empilhamento, bool podeTombar)
+    public static Item Criar(long id, Medidas m, int peso, int empilhamento, bool podeTombar, int entrega = 1)
     {
         Orientacao[] todas = podeTombar
             ? [new(m.Comprimento, m.Altura, m.Largura), new(m.Largura, m.Altura, m.Comprimento), new(m.Comprimento, m.Largura, m.Altura),
@@ -31,7 +33,7 @@ internal sealed class Item
         return new()
         {
             Id = id, Orientacoes = [.. todas.Distinct()], Peso = peso, PesoSuportado = (long)(Math.Max(empilhamento, 1) - 1) * peso,
-            Volume = m.Volume, Base = m.Comprimento * m.Largura
+            Volume = m.Volume, Base = m.Comprimento * m.Largura, Entrega = entrega
         };
     }
 
@@ -40,7 +42,7 @@ internal sealed class Item
     {
         var cabem = Orientacoes.Where(o => o.X <= espaco.X && o.Y <= espaco.Y && o.Z <= espaco.Z
             && (portaAltura <= 0 || o.Y <= portaAltura) && (portaLargura <= 0 || Math.Min(o.X, o.Z) <= portaLargura)).ToArray();
-        return cabem.Length == 0 ? null : new() { Id = Id, Orientacoes = cabem, Peso = Peso, PesoSuportado = PesoSuportado, Volume = Volume, Base = Base };
+        return cabem.Length == 0 ? null : new() { Id = Id, Orientacoes = cabem, Peso = Peso, PesoSuportado = PesoSuportado, Volume = Volume, Base = Base, Entrega = Entrega };
     }
 }
 

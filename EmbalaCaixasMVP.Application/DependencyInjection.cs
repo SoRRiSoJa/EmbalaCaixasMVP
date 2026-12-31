@@ -1,5 +1,7 @@
 using System.Globalization;
 using EmbalaCaixasMVP.Application.Cargas;
+using EmbalaCaixasMVP.Application.Producao;
+using EmbalaCaixasMVP.Application.Viagens;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EmbalaCaixasMVP.Application;
@@ -17,6 +19,8 @@ public static class DependencyInjection
         });
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<CargaServico>();
+        services.AddScoped<FilaServico>();
+        services.AddScoped<PlanoServico>();
         return services;
     }
 }

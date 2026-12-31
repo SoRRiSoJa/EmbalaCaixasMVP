@@ -1,4 +1,5 @@
 using System.Globalization;
+using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Comum;
 
@@ -26,6 +27,11 @@ public static class Formatos
     public static string Kg(this int gramas) => (gramas / 1000m).ToString("#,##0.0", Br) + "\u00a0kg";
     public static string Fardos(this int n) => n == 1 ? "1 fardo" : $"{n.Qtd()} fardos";
 
+    public static string Km(this int metros) => (metros / 1000m).ToString("#,##0", Br) + "\u00a0km";
+    public static string Duracao(this int segundos) => segundos < 3600 ? $"{(segundos + 59) / 60}\u00a0min" : $"{segundos / 3600}h{segundos % 3600 / 60:00}";
+    /// <summary>Preço de uma peça: abaixo de um real, o centavo não basta.</summary>
+    public static string Unitario(this decimal v) => v.ToString("C4", Br).Replace(' ', '\u00a0');
+
     public static string Placa(string p) => p.Length == 7 && char.IsAsciiDigit(p[4]) ? $"{p[..3]}-{p[3..]}" : p;
     public static string Telefone(string? t) => t?.Length switch { 11 => $"({t[..2]}) {t[2..7]}-{t[7..]}", 10 => $"({t[..2]}) {t[2..6]}-{t[6..]}", _ => t ?? "" };
     public static string Cep(string? c) => c is { Length: 8 } ? $"{c[..5]}-{c[5..]}" : c ?? "";
@@ -43,7 +49,10 @@ public static class Formatos
         TipoOnda.E => "Onda E (1,6 mm)", TipoOnda.B => "Onda B (3 mm)", TipoOnda.C => "Onda C (4 mm)", TipoOnda.BC => "Parede dupla BC (6,5 mm)",
         TipoVeiculo.VAN => "Van", TipoVeiculo.VUC => "VUC", TipoVeiculo.TRES_QUARTOS => "Três-quartos", TipoVeiculo.TOCO => "Toco", TipoVeiculo.TRUCK => "Truck", TipoVeiculo.CARRETA => "Carreta",
         SituacaoVeiculo.DISPONIVEL => "Disponível", SituacaoVeiculo.EM_VIAGEM => "Em viagem", SituacaoVeiculo.MANUTENCAO => "Em manutenção",
-        StatusPedido.RASCUNHO => "Rascunho", StatusPedido.CONFIRMADO => "Confirmado", StatusPedido.EXPEDIDO => "Expedido", StatusPedido.ENTREGUE => "Entregue", StatusPedido.CANCELADO => "Cancelado",
+        ModeloCaixa.MALETA => "Maleta", ModeloCaixa.CORTE_VINCO => "Corte e vinco", ModeloCaixa.CHAPA => "Chapa", CorCapa.PARDA => "Parda", CorCapa.BRANCA => "Branca",
+        StatusViagem.PLANEJADA => "Planejada", StatusViagem.EM_ROTA => "Em rota", StatusViagem.CONCLUIDA => "Concluída",
+        MotivoSemViagem.SEM_LOCALIZACAO => "o cliente está sem localização: informe o CEP no cadastro", MotivoSemViagem.NAO_CABE => "não cabe inteiro em nenhum dos veículos: use a carga própria do pedido", MotivoSemViagem.LONGE_DEMAIS => "ir e voltar passa da duração máxima da viagem", MotivoSemViagem.SEM_VEICULO => "faltou veículo",
+        StatusPedido.RASCUNHO => "Rascunho", StatusPedido.NA_FILA => "Na fila", StatusPedido.CONFIRMADO => "Confirmado", StatusPedido.EXPEDIDO => "Expedido", StatusPedido.ENTREGUE => "Entregue", StatusPedido.CANCELADO => "Cancelado",
         TipoMovimento.ENTRADA => "Entrada", TipoMovimento.EXPEDICAO => "Expedição", TipoMovimento.AJUSTE => "Ajuste",
         ModoCarga.SOLTA => "Fardos soltos", ModoCarga.PALETIZADA => "Paletizada",
         MotivoSobra.SEM_ESPACO => "faltou espaço ou capacidade nos veículos", MotivoSobra.NAO_CABE_EM_NENHUM_VEICULO => "não cabe em nenhum dos veículos", MotivoSobra.NAO_CABE_NO_PALETE => "não cabe no palete",

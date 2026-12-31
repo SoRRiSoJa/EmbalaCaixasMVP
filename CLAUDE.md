@@ -1,12 +1,13 @@
 # EmbalaCaixasMVP
 
-Gestão da expedição de uma fábrica de caixas de papelão: caixas e lotes, estoque, clientes, veículos e pedidos. Confirmado o pedido, o sistema escolhe a combinação de veículos mais barata que leva a carga e mostra onde vai cada fardo, em 3D e em relatório.
+Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e lotes, estoque, fila de produção, preço, clientes, veículos e pedidos. Pedidos prontos são divididos em viagens pelo menor custo, e o sistema mostra onde vai cada fardo, em 3D e em relatório.
 
 ## Glossário
 
 - **Caixa**: modelo fabricado, com medidas internas e onda. **Fardo**: maço de caixas desmontadas e amarradas; é o que se empilha e carrega.
 - **Lote**: produção de uma caixa, contada em fardos. **Reserva**: fardos separados para um pedido confirmado que ainda estão no galpão.
-- **Carga**: arrumação calculada para um pedido. **Parede**: fatia da carroceria, da frente para a porta; é a unidade de trabalho de quem carrega.
+- **Viagem**: um veículo, os pedidos que leva e a ordem de entrega. **Parada**: um cliente da viagem. **Plano**: viagens calculadas juntas.
+- **Carga**: arrumação calculada para um pedido ou uma viagem. **Parede**: fatia da carroceria, da frente para a porta; é a unidade de trabalho de quem carrega.
 
 ## Regras
 
@@ -16,7 +17,15 @@ Gestão da expedição de uma fábrica de caixas de papelão: caixas e lotes, es
 
 **Estoque.** `saldo` é o que está no galpão, `reservado` é parte dele. Confirmar reserva (lote mais antigo primeiro), expedir baixa, cancelar devolve. Lotes alterados são travados em ordem de id.
 
-**Pedido.** RASCUNHO → CONFIRMADO → EXPEDIDO → ENTREGUE; CANCELADO sai dos dois primeiros. Só se expede com carga atual, completa e com veículos disponíveis.
+**Pedido.** RASCUNHO → (NA_FILA) → CONFIRMADO → EXPEDIDO → ENTREGUE; CANCELADO sai antes de expedir. Pedido em viagem expede e entrega por ela. Só se expede com carga atual, completa e com veículos disponíveis.
+
+**Fila de produção.** Urgente, prazo, chegada. Lote novo é repartido do zero nesta ordem; pedido completo é confirmado sozinho. A trava da fila vem antes da de pedidos e lotes.
+
+**Preço.** Por peça: o do pedido, o do produto ou área × tabela por m². Preço e IPI são copiados para o pedido ao salvar.
+
+**Viagem (`EmbalaCaixasMVP.Roteirizacao`, sem dependências).** Até 12 pedidos: Held-Karp, partição e A* sobre as ordens, com prova. Acima: pedaços, sem prova. O limite inferior (`CustoMinimo`) só pode usar o que nenhuma arrumação fura (`Limites`): recusa da heurística nunca vira prova.
+
+**Eixos.** Seis campos no veículo, todos ou nenhum. Conferidos a cada fardo e, pelo `Verificador`, em cada trecho.
 
 **Arrumação (`EmbalaCaixasMVP.Arrumacao`, sem dependências).**
 1. EB-AFIT: camadas com espessura escolhida pelas medidas dos fardos, seis orientações da carroceria, camada dentro de camada, preenchimento pelo ponto mais recuado da borda.
@@ -25,7 +34,9 @@ Gestão da expedição de uma fábrica de caixas de papelão: caixas e lotes, es
 4. Frota: combinações em ordem de custo; vence a primeira que leva tudo. Se nenhuma levar, devolve a melhor parcial e o que ficou de fora.
 5. Sequência: fundo antes da porta, baixo antes de cima; numeração por parede. Em cada parede, termina uma caixa antes de passar para outra, quando dá.
 
-Orientações e montagens rodam em paralelo, até `Opcoes.LimiteNucleos` (padrão 4). O número de núcleos não pode mudar a carga: resultado sempre na ordem original, nunca na de chegada.
+Orientações e montagens rodam em paralelo, até `Opcoes.LimiteNucleos` (padrão 4). O número de núcleos não pode mudar a carga: resultado sempre na ordem original, nunca na de chegada. A insistência é limitada por tempo e só troca a carga por outra mais barata.
+
+Entregas entram na ordem inversa, e nenhum fardo fica no caminho de quem desce antes. Palete não mistura paradas.
 
 O `Verificador` confere o resultado por um caminho independente (colisão, limites, apoio, peso) antes de gravar. É heurística: não promete o ótimo.
 
@@ -38,8 +49,9 @@ O `Verificador` confere o resultado por um caminho independente (colisão, limit
 ```
 EmbalaCaixasMVP.Domain          entidades, enums, Result, cálculo do fardo — sem dependências
 EmbalaCaixasMVP.Arrumacao       módulo de arrumação de carga, reutilizável — sem dependências
+EmbalaCaixasMVP.Roteirizacao    divisão dos pedidos em viagens e ordem de entrega — sem dependências
 EmbalaCaixasMVP.Application     slices (comando/consulta, validator, handler), DTOs, interfaces
-EmbalaCaixasMVP.Infrastructure  Dapper, UnitOfWork, migrator, CEP (Refit), outbox/inbox, JWT
+EmbalaCaixasMVP.Infrastructure  Dapper, UnitOfWork, migrator, CEP e OSRM (Refit), outbox/inbox, JWT
 EmbalaCaixasMVP.API             controllers, middleware, Swagger, composition root
 EmbalaCaixasMVP.Web             Razor Pages; fala com a API só por Refit; visão 3D em three.js
 EmbalaCaixasMVP.Tests           xUnit + Bogus; integração com Testcontainers
@@ -70,6 +82,7 @@ Convenções:
 - [x] Testes de integração e de telas
 - [x] ERS, README, instalação e guia de uso
 - [x] Publicação no GitHub
+- [x] 1.1: fila de produção, preço, peso por eixo, viagens com vários clientes, prova de custo
 
 ## Git
 
@@ -80,6 +93,7 @@ Convenções:
 ```bash
 ./iniciar.sh                     # cria o .env na primeira vez e sobe tudo
 docker compose up -d --build     # web 5390, api 5380 (Swagger em /swagger), db 5435
+./mapa.sh sudeste                # opcional: distâncias pelas ruas (OSRM)
 dotnet build
 dotnet test                      # a integração precisa do Docker
 docs/ers/fonte/gerar.sh          # PDF da ERS

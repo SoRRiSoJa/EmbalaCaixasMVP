@@ -51,7 +51,7 @@ public sealed partial class ClienteWebTests(ApiFixture api)
         var confirmados = await web.PedidosAsync(null, StatusPedido.CONFIRMADO, 1, 200, default);
         Assert.NotEmpty(confirmados.Itens);
         Assert.All(confirmados.Itens, p => Assert.Equal(StatusPedido.CONFIRMADO, p.Status));
-        Assert.Equal(700, (await web.FardoSugeridoAsync(400, 300, 200, TipoOnda.BC, 10, 0, default)).Comprimento);
+        Assert.Equal(700, (await web.FardoSugeridoAsync(400, 300, 200, TipoOnda.BC, 10, 0, ModeloCaixa.MALETA, default)).Comprimento);
         // Barra e acento viajam escapados na busca.
         Assert.Empty((await web.ClientesAsync("não/existe & nada", false, 1, 10, default)).Itens);
         await web.SalvarParametrosAsync(await web.ParametrosAsync(default), default);

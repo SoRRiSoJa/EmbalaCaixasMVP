@@ -1,0 +1,4 @@
+@page "/Viagens/{id:long}/Relatorio"
+@model ViagemRelatorioModel
+@{ Layout = "_Simples"; ViewData["Title"] = $"Relatório da carga {Model.Carga.Id}"; ViewData["Classe"] = "relatorio"; }
+<partial name="_CargaPapel" model="(CargaModel)Model" />
