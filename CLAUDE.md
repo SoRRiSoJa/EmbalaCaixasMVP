@@ -1,0 +1,83 @@
+# EmbalaCaixasMVP
+
+Gestão da expedição de uma fábrica de caixas de papelão: caixas e lotes, estoque, clientes, veículos e pedidos. Confirmado o pedido, o sistema escolhe a combinação de veículos mais barata que leva a carga e mostra onde vai cada fardo, em 3D e em relatório.
+
+## Glossário
+
+- **Caixa**: modelo fabricado, com medidas internas e onda. **Fardo**: maço de caixas desmontadas e amarradas; é o que se empilha e carrega.
+- **Lote**: produção de uma caixa, contada em fardos. **Reserva**: fardos separados para um pedido confirmado que ainda estão no galpão.
+- **Carga**: arrumação calculada para um pedido. **Parede**: fatia da carroceria, da frente para a porta; é a unidade de trabalho de quem carrega.
+
+## Regras
+
+**Medidas.** Tudo em milímetros e gramas, inteiros. Eixos: X da frente da carroceria para a porta, Y do piso para o teto, Z da esquerda para a direita (de quem olha da porta para dentro). Tela e relatório mostram centímetros.
+
+**Fardo.** Medidas e peso são sugeridos pela planificação da caixa normal (FEFCO 0201): comprimento C+L, largura A+L, altura 2 × espessura × quantidade. A medida real, tirada com trena, sempre vale mais.
+
+**Estoque.** `saldo` é o que está no galpão, `reservado` é parte dele. Confirmar reserva (lote mais antigo primeiro), expedir baixa, cancelar devolve. Lotes alterados são travados em ordem de id.
+
+**Pedido.** RASCUNHO → CONFIRMADO → EXPEDIDO → ENTREGUE; CANCELADO sai dos dois primeiros. Só se expede com carga atual, completa e com veículos disponíveis.
+
+**Arrumação (`EmbalaCaixasMVP.Arrumacao`, sem dependências).**
+1. EB-AFIT: camadas com espessura escolhida pelas medidas dos fardos, seis orientações da carroceria, camada dentro de camada, preenchimento pelo ponto mais recuado da borda.
+2. Assentamento: cada fardo desce até encostar e só fica se tiver apoio mínimo, se a pilha aguentar e se o peso total couber.
+3. Complemento: o que sobrou entra nos vãos, com as mesmas regras.
+4. Frota: combinações em ordem de custo; vence a primeira que leva tudo. Se nenhuma levar, devolve a melhor parcial e o que ficou de fora.
+5. Sequência: fundo antes da porta, baixo antes de cima; numeração por parede.
+
+O `Verificador` confere o resultado por um caminho independente (colisão, limites, apoio, peso) antes de gravar. É heurística: não promete o ótimo.
+
+**Paletizada.** O mesmo algoritmo monta os paletes e depois arruma os paletes no veículo.
+
+**Mensageria.** Confirmar o pedido publica `PedidoConfirmado` no outbox; o consumidor (inbox) calcula a carga. Falha de negócio vira aviso no pedido, não exceção repetida.
+
+## Arquitetura
+
+```
+EmbalaCaixasMVP.Domain          entidades, enums, Result, cálculo do fardo — sem dependências
+EmbalaCaixasMVP.Arrumacao       módulo de arrumação de carga, reutilizável — sem dependências
+EmbalaCaixasMVP.Application     slices (comando/consulta, validator, handler), DTOs, interfaces
+EmbalaCaixasMVP.Infrastructure  Dapper, UnitOfWork, migrator, CEP (Refit), outbox/inbox, JWT
+EmbalaCaixasMVP.API             controllers, middleware, Swagger, composition root
+EmbalaCaixasMVP.Web             Razor Pages; fala com a API só por Refit; visão 3D em three.js
+EmbalaCaixasMVP.Tests           xUnit + Bogus; integração com Testcontainers
+Sql/migrations, Sql/seeds       docs/
+```
+
+Convenções:
+- Falha de negócio esperada é `Resultado`, não exceção.
+- Comando que grava implementa `ICommand<T>`: o `TransacaoBehavior` só confirma se der certo. O que não pode repetir implementa `IIdempotente`.
+- Mapeamento Entity ↔ DTO manual. **Sem AutoMapper e sem EF Core.** Toda chamada HTTP de saída passa por Refit.
+- MediatR fica na 12.5.0, a última Apache 2.0.
+- Options tipadas com validação na subida.
+- Migration aplicada não se edita; cria-se outra. O migrator confere o hash.
+- `TelasTests` abre todas as telas; página nova com parâmetro precisa de um endereço em `exemplos`.
+- Teste nunca chama serviço externo.
+- Domínio em português; banco em snake_case. Texto de tela usa a palavra do ofício.
+- Tela nova: conferir em 390 e 1.280 pontos, sem rolagem lateral. Skill de design: `taste-skill`, instalada em `.claude/skills`, fora do git.
+
+## Etapas
+
+1. Estrutura, branches e plano
+2. Módulo de arrumação com testes
+3. Banco: migrations e seeds
+4. Domain, Application e Infrastructure
+5. API com Swagger
+6. Web: cadastros, pedido, visão 3D, relatório
+7. Testes de integração e de telas
+8. ERS, README, instalação e guia de uso
+9. Publicação no GitHub
+
+## Git
+
+`main` só tem a estrutura. Todo desenvolvimento em `test`. `prd` recebe apenas merge/PR de `test`, nunca commit direto.
+
+## Comandos
+
+```bash
+./iniciar.sh                     # cria o .env na primeira vez e sobe tudo
+docker compose up -d --build     # web 5390, api 5380 (Swagger em /swagger), db 5435
+dotnet build
+dotnet test                      # a integração precisa do Docker
+docs/ers/fonte/gerar.sh          # PDF da ERS
+```

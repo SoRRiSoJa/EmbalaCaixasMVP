@@ -1,0 +1,4 @@
+# Scripts precisam de LF, mesmo baixados no Windows.
+*.sh text eol=lf
+*.png binary
+*.pdf binary
