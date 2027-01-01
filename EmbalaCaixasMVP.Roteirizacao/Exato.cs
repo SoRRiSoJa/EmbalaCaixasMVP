@@ -23,21 +23,21 @@ internal sealed class Exato
     private const double OcupacaoFolgada = 0.7;
     /// <summary>Passos do A* de cada vez e no total, para um conjunto. Só os horários de recebimento chegam perto disso.</summary>
     private const int PassosPorVez = 2_000, PassosNoTotal = 60_000;
-    private const long Nunca = long.MaxValue / 4;
+    private const long Nunca = Divisao.Nunca;
 
     private readonly Contexto _x;
     private readonly IReadOnlyList<Trecho> _trechos;
-    private readonly int[] _usar;
     private readonly int _n, _todos;
     private readonly long[] _volume, _peso, _multa;
     private readonly int[] _clientes;
     private readonly double[] _piso;
     private readonly Tabela?[] _tabelas;
+    private readonly Divisao _divisao;
 
     /// <param name="usar">Quantos veículos de cada classe podem ser usados.</param>
     public Exato(Contexto contexto, IReadOnlyList<Trecho> trechos, int[] usar)
     {
-        (_x, _trechos, _usar, _n) = (contexto, trechos, usar, trechos.Count);
+        (_x, _trechos, _n) = (contexto, trechos, trechos.Count);
         _todos = (1 << _n) - 1;
         _piso = new double[_todos + 1];
         var piso = _x.Problema.Entregas.Count <= MaximoDeTrechos ? _x.Problema.PisoMinimo : null;
@@ -48,11 +48,12 @@ internal sealed class Exato
             var entregas = _trechos[i].Entregas.Select(e => _x.Problema.Entregas[e]).ToList();
             _volume[s] = _volume[resto] + entregas.Sum(e => e.Volume);
             _peso[s] = _peso[resto] + entregas.Sum(e => e.PesoGramas);
-            if (piso is not null) _piso[s] = piso([.. Membros(s).SelectMany(t => _trechos[t].Entregas)]);
             _multa[s] = _multa[resto] + entregas.Sum(e => Contexto.Multa * e.Prioridade);
             _clientes[s] = Membros(s).SelectMany(t => _trechos[t].Entregas).Select(e => _x.Problema.Entregas[e].ClienteId).Distinct().Count();
         }
+        if (piso is not null) for (var s = 1; s <= _todos; s++) _piso[s] = piso([.. Membros(s).SelectMany(t => _trechos[t].Entregas)]);
         _tabelas = [.. _x.Classes.Select((c, k) => usar[k] > 0 ? new Tabela(this, k) : null)];
+        _divisao = new(_n, usar, _multa);
     }
 
     /// <param name="Minimo">Limite inferior do custo, com as multas. Nenhuma arrumação o melhora.</param>
@@ -80,6 +81,8 @@ internal sealed class Exato
         var meio = inicio + (prazo - inicio) / 2;
         while (_x.Relogio.Elapsed < prazo)
         {
+            var folgadas = _x.Relogio.Elapsed > meio;
+            Adiantar(divisao, c => c.Conferido || !folgadas || c.Folgado ? c.Custo : Nunca, teto);
             var mudou = false;
             foreach (var (k, s) in divisao) mudou |= _tabelas[k]!.Conferir(s);
             if (!mudou) return Montar(divisao, total, minimo);
@@ -88,50 +91,49 @@ internal sealed class Exato
             while (divisao.Count(d => _tabelas[d.Classe]!.Buscar(d.Conjunto)) > 0 && _x.Relogio.Elapsed < prazo);
             if (total >= teto) return new([], long.MaxValue, minimo);
         }
-        // Acabou o tempo: a melhor divisão entre as cargas que já se sabe que cabem.
+        // Acabou o tempo: a melhor divisão entre as cargas que já se sabe que cabem, aqui ou em outro grupo. Cada pedido sozinho foi testado no começo.
+        foreach (var t in _tabelas) t?.Lembrar();
         (divisao, total) = Dividir(c => c.Conferido ? c.Custo : Nunca);
         return Montar(divisao, total, minimo);
+    }
+
+    /// <summary>
+    /// Ocupa os núcleos com as próximas cargas: as da divisão atual e, enquanto sobrar núcleo, as das divisões que viriam se estas fossem recusadas,
+    /// que é o que quase sempre acontece.
+    /// </summary>
+    private void Adiantar(List<(int Classe, int Conjunto)> divisao, Func<Candidato, long> valor, long teto)
+    {
+        var nucleos = 1 + _x.Livres;
+        if (nucleos < 2) return;
+        var consultas = new List<Contexto.Consulta>();
+        var supostas = new List<(int Classe, int Conjunto)>();
+        Divisao? copia = null;
+        for (var total = 0L; total < teto && divisao.Count > 0;)
+        {
+            var antes = supostas.Count;
+            foreach (var (k, s) in divisao)
+            {
+                if (_tabelas[k]!.Proximo(s, supostas.Count > 0) is not { } consulta) continue;
+                supostas.Add((k, s));
+                if (!_x.Sabida(consulta)) consultas.Add(consulta);
+            }
+            if (supostas.Count == antes || consultas.Count >= nucleos || supostas.Count > 4 * nucleos) break;
+            (divisao, total) = (copia ??= _divisao.Clonar()).Resolver(k =>
+            {
+                var custos = _tabelas[k]!.Custos(valor);
+                // Quem não cabe também não cabe com mais entregas.
+                foreach (var (classe, s) in supostas) if (classe == k) for (var maior = s; maior <= _todos; maior = (maior + 1) | s) custos[maior] = Nunca;
+                return custos;
+            });
+        }
+        _x.Adiantar(consultas);
     }
 
     private Resultado Montar(List<(int Classe, int Conjunto)> divisao, long total, long minimo) =>
         new([.. divisao.Select(d => new Viagem(d.Classe, _tabelas[d.Classe]!.Ordem(d.Conjunto), _tabelas[d.Classe]!.Custo(d.Conjunto)))], total, minimo);
 
     /// <summary>Melhor divisão das entregas com os custos conhecidos até aqui. O que fica de fora paga multa.</summary>
-    private (List<(int Classe, int Conjunto)>, long Total) Dividir(Func<Candidato, long> valor)
-    {
-        var melhor = new long[_todos + 1];
-        Array.Fill(melhor, Nunca);
-        melhor[0] = 0;
-        var camadas = new List<(int Classe, int[] Escolha)>();
-        for (var k = 0; k < _tabelas.Length; k++)
-        {
-            if (_tabelas[k] is not { } tabela) continue;
-            var custos = tabela.Custos(valor);
-            for (var v = 0; v < Math.Min(_usar[k], _n); v++)
-            {
-                long[] novo = [.. melhor];
-                var escolha = new int[_todos + 1];
-                for (var s = 1; s <= _todos; s++)
-                    for (var t = s; t > 0; t = (t - 1) & s)
-                    {
-                        if (custos[t] >= Nunca || melhor[s ^ t] >= Nunca) continue;
-                        var custo = custos[t] + melhor[s ^ t];
-                        if (custo < novo[s]) (novo[s], escolha[s]) = (custo, t);
-                    }
-                camadas.Add((k, escolha));
-                melhor = novo;
-            }
-        }
-        var (total, conjunto) = Enumerable.Range(0, _todos + 1).Where(s => melhor[s] < Nunca).Select(s => (melhor[s] + _multa[_todos ^ s], s)).Min();
-        var divisao = new List<(int, int)>();
-        for (var c = camadas.Count - 1; c >= 0; c--)
-        {
-            if (camadas[c].Escolha[conjunto] is not (> 0 and var t)) continue;
-            divisao.Add((camadas[c].Classe, t));
-            conjunto ^= t;
-        }
-        return (divisao, total);
-    }
+    private (List<(int Classe, int Conjunto)>, long Total) Dividir(Func<Candidato, long> valor) => _divisao.Resolver(k => _tabelas[k]!.Custos(valor));
 
     private static IEnumerable<int> Membros(int conjunto)
     {
@@ -209,6 +211,16 @@ internal sealed class Exato
         }
 
         public long[] Custos(Func<Candidato, long> valor) => [.. _candidatos.Select(c => c is null ? Nunca : valor(c))];
+
+        /// <summary>A carga que <see cref="Conferir"/> testaria agora, sem mudar nada. Nulo quando o conjunto já foi conferido ou não há o que adiantar.</summary>
+        /// <param name="suposicao">A divisão é só provável: testa apenas se cabe com a ordem livre, que é a pergunta que mais recusa.</param>
+        public Contexto.Consulta? Proximo(int s, bool suposicao)
+        {
+            if (_candidatos[s] is not { Conferido: false } c) return null;
+            var livre = c.Testadas == 0 && _p._clientes[s] > 1 ? Membros(s).SelectMany(t => _p._trechos[t].Entregas).Order().ToArray() : null;
+            return livre is null && c.Ordem is null ? null : new(_k, livre, suposicao && livre is not null ? null : c.Ordem);
+        }
+
         public long Custo(int s) => _candidatos[s]!.Custo;
         public int[] Ordem(int s) => _candidatos[s]!.Ordem!;
 
@@ -243,6 +255,17 @@ internal sealed class Exato
             (c.Custo, c.Ordem) = (c.Ordens.Current.Custo + _p._x.Saida(_k), c.Ordens.Current.Ordem);
             if (c.Exato) c.Limite = c.Custo;
             return c.Custo != antes || c.Ordem is null;
+        }
+
+        /// <summary>Dá por conferido o que já foi aceito antes, sem testar nada.</summary>
+        public void Lembrar()
+        {
+            for (var s = 1; s <= _p._todos; s++)
+            {
+                if (_candidatos[s] is not { Conferido: false } c || (c.Ordem is null && !BitOperations.IsPow2(s))) continue;
+                while (_candidatos[s] is { Ordem: null }) Proxima(s);
+                if (_candidatos[s] is { Ordem: { } ordem }) c.Conferido = _p._x.JaCoube(_k, ordem);
+            }
         }
 
         /// <summary>Arruma a carga na ordem atual. Verdadeiro quando não coube e a divisão precisa ser refeita.</summary>

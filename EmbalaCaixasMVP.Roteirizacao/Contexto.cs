@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 
 namespace EmbalaCaixasMVP.Roteirizacao;
@@ -15,15 +16,44 @@ internal sealed class Contexto(Problema problema, Cabe cabe, CancellationToken c
     public sealed record Classe(Transporte Modelo, List<Transporte> Veiculos);
 
     public const int EsforcoMaximo = 3;
-    private readonly HashSet<string> _aceitas = [];
-    private readonly Dictionary<string, int> _recusadas = [];
+    private readonly ConcurrentDictionary<string, bool> _aceitas = new();
+    private readonly ConcurrentDictionary<string, int> _recusadas = new();
+    private int _testadas;
     /// <summary>Quanto insistir em cada carga. Só o que foi recusado é testado de novo quando ele sobe.</summary>
-    public int Esforco { get; set; }
-    public bool HouveRecusa => _recusadas.Count > 0;
+    public int Esforco { get; private set; }
+
+    public void Insistir(int esforco)
+    {
+        if (esforco == Esforco) return;
+        Esforco = esforco;
+        foreach (var r in _semOrdem) r.Clear();
+    }
+
+    /// <summary>Conjuntos que não couberam nem com a ordem livre, no esforço atual, por classe de veículo. Quem os contém também não cabe.</summary>
+    private readonly ConcurrentQueue<UInt128>[] _semOrdem = [.. problema.Frota.Select(_ => new ConcurrentQueue<UInt128>())];
+    public bool HouveRecusa => !_recusadas.IsEmpty;
     public Problema Problema => problema;
     public Stopwatch Relogio { get; } = Stopwatch.StartNew();
     public int Jornada { get; } = problema.JornadaSegundos > 0 ? problema.JornadaSegundos : int.MaxValue;
-    public int CargasTestadas { get; private set; }
+    public int CargasTestadas => _testadas;
+    public CancellationToken Cancelamento => ct;
+    public int Nucleos { get; } = Math.Min(problema.LimiteNucleos, Environment.ProcessorCount);
+    /// <summary>Núcleos parados agora. Quem calcula já ocupa um.</summary>
+    public int Livres => _livres;
+    private int _livres = Math.Min(problema.LimiteNucleos, Environment.ProcessorCount) - 1;
+
+    /// <summary>Pede núcleos emprestados. Devolve quantos conseguiu, que pode ser nenhum.</summary>
+    public int Pegar(int ate)
+    {
+        while (true)
+        {
+            var (ha, pega) = (_livres, Math.Min(ate, _livres));
+            if (pega <= 0) return 0;
+            if (Interlocked.CompareExchange(ref _livres, ha - pega, ha) == ha) return pega;
+        }
+    }
+
+    public void Soltar(int quantos) => Interlocked.Add(ref _livres, quantos);
     public List<Classe> Classes { get; } = [.. problema.Frota.GroupBy(v => v with { Id = 0 }).Select(g => new Classe(g.First(), [.. g])).OrderBy(c => c.Modelo.CustoSaida).ThenBy(c => c.Modelo.Id)];
 
     public long Saida(int classe) => (long)Math.Round(Classes[classe].Modelo.CustoSaida * Escala);
@@ -92,12 +122,83 @@ internal sealed class Contexto(Problema problema, Cabe cabe, CancellationToken c
     public bool Cabe(int classe, int[] entregas, bool ordemLivre)
     {
         ct.ThrowIfCancellationRequested();
-        var chave = $"{classe}|{ordemLivre}|{string.Join(',', entregas)}";
-        if (_aceitas.Contains(chave)) return true;
+        if (Resposta(classe, entregas, ordemLivre) is { } sabida) return sabida;
+        var emprestados = Pegar(Nucleos);
+        try
+        {
+            return Guardar(classe, entregas, ordemLivre, cabe(Classes[classe].Modelo, entregas, ordemLivre, Esforco, 1 + emprestados));
+        }
+        finally
+        {
+            Soltar(emprestados);
+        }
+    }
+
+    public bool JaCoube(int classe, int[] entregas) => _aceitas.ContainsKey(Chave(classe, entregas, false));
+
+    private static string Chave(int classe, int[] entregas, bool ordemLivre) => $"{classe}|{ordemLivre}|{string.Join(',', entregas)}";
+
+    /// <summary>O que já se sabe desta carga, no esforço atual. Nulo quando ainda precisa ser testada.</summary>
+    private bool? Resposta(int classe, int[] entregas, bool ordemLivre)
+    {
+        var chave = Chave(classe, entregas, ordemLivre);
+        if (_aceitas.ContainsKey(chave)) return true;
         if (_recusadas.TryGetValue(chave, out var esforco) && esforco >= Esforco) return false;
-        CargasTestadas++;
-        if (cabe(Classes[classe].Modelo, entregas, ordemLivre, Esforco)) { _recusadas.Remove(chave); return _aceitas.Add(chave); }
-        _recusadas[chave] = Esforco;
-        return false;
+        if (!ordemLivre || Conjunto(entregas) is not { } conjunto) return null;
+        foreach (var r in _semOrdem[classe]) if ((conjunto & r) == r) return false;
+        return null;
+    }
+
+    /// <summary>Nulo acima de 128 pedidos: aí cada conjunto é testado.</summary>
+    private UInt128? Conjunto(int[] entregas)
+    {
+        if (problema.Entregas.Count > 128) return null;
+        UInt128 conjunto = 0;
+        foreach (var e in entregas) conjunto |= UInt128.One << e;
+        return conjunto;
+    }
+
+    private bool Guardar(int classe, int[] entregas, bool ordemLivre, bool coube)
+    {
+        var chave = Chave(classe, entregas, ordemLivre);
+        Interlocked.Increment(ref _testadas);
+        if (coube) { _recusadas.TryRemove(chave, out _); _aceitas[chave] = true; }
+        else
+        {
+            _recusadas[chave] = Esforco;
+            if (ordemLivre && Conjunto(entregas) is { } conjunto) _semOrdem[classe].Enqueue(conjunto);
+        }
+        return coube;
+    }
+
+    /// <summary>Uma carga que a busca vai perguntar, ou deve perguntar, em seguida.</summary>
+    /// <param name="Livre">Entregas em ordem crescente, quando a primeira pergunta é se cabe com a ordem livre.</param>
+    /// <param name="Ordem">Ordem de visita a testar depois, se a primeira resposta for sim.</param>
+    public readonly record struct Consulta(int Classe, int[]? Livre, int[]? Ordem);
+
+    public bool Sabida(Consulta c) => (c.Livre is null || Resposta(c.Classe, c.Livre, true) is not null) && (c.Ordem is null || (c.Livre is not null && Resposta(c.Classe, c.Livre, true) == false) || Resposta(c.Classe, c.Ordem, false) is not null);
+
+    /// <summary>
+    /// Testa várias cargas ao mesmo tempo e guarda as respostas. Não decide nada: a busca continua fazendo as mesmas perguntas, na mesma ordem,
+    /// e só encontra a resposta pronta. Por isso o número de núcleos não muda o plano.
+    /// </summary>
+    public void Adiantar(List<Consulta> consultas)
+    {
+        consultas.RemoveAll(Sabida);
+        if (consultas.Count < 2) return;
+        var emprestados = Pegar(consultas.Count - 1);
+        try
+        {
+            if (emprestados == 0) return;
+            Parallel.For(0, consultas.Count, new ParallelOptions { MaxDegreeOfParallelism = 1 + emprestados, CancellationToken = ct }, i =>
+            {
+                var c = consultas[i];
+                if ((c.Livre is null || Cabe(c.Classe, c.Livre, true)) && c.Ordem is not null) Cabe(c.Classe, c.Ordem, false);
+            });
+        }
+        finally
+        {
+            Soltar(emprestados);
+        }
     }
 }

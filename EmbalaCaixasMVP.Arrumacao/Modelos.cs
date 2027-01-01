@@ -65,6 +65,12 @@ public sealed record Opcoes
     /// </summary>
     public TimeSpan TempoInsistencia { get; init; } = TimeSpan.Zero;
 
+    /// <summary>
+    /// A resposta só interessa se levar tudo: o cálculo para assim que fica certo que não leva, e o plano que volta está incompleto.
+    /// Quando leva tudo, a carga é a mesma do cálculo inteiro.
+    /// </summary>
+    public bool SoCompleto { get; init; }
+
     internal int NucleosEmUso => Math.Min(LimiteNucleos, Environment.ProcessorCount);
 }
 

@@ -8,13 +8,13 @@ public sealed class ViagemRepository(SessaoDb db) : IViagemRepository
 {
     public Task<Pagina<ViagemResumo>> ListarAsync(StatusViagem? status, Paginacao pagina, CancellationToken ct) => db.PaginarAsync<ViagemResumo>(
         "g.id, g.status, v.descricao as veiculo, v.placa, t.clientes, t.paradas, t.pedidos, t.entregues, t.fardos, g.metros, g.segundos, g.custo, cv.volume_ocupado, cv.peso_ocupado, t.entregar_ate, g.criado_em, g.saida_em",
+        "g", "from viagem g where @status::text is null or g.status = @status",
         """
-        from viagem g join veiculo v on v.id = g.veiculo_id join carga c on c.viagem_id = g.id join carga_veiculo cv on cv.carga_id = c.id
+        join veiculo v on v.id = g.veiculo_id join carga c on c.viagem_id = g.id join carga_veiculo cv on cv.carga_id = c.id
           cross join lateral (select count(distinct vp.parada)::int as paradas, count(*)::int as pedidos, count(vp.entregue_em)::int as entregues, min(p.entregar_ate) as entregar_ate,
                                      sum((select sum(i.fardos) from pedido_item i where i.pedido_id = p.id))::int as fardos,
                                      (select string_agg(x.nome, ', ' order by x.parada) from (select distinct vq.parada, cl.nome from viagem_parada vq join pedido q on q.id = vq.pedido_id join cliente cl on cl.id = q.cliente_id where vq.viagem_id = g.id) x) as clientes
                                 from viagem_parada vp join pedido p on p.id = vp.pedido_id where vp.viagem_id = g.id) t
-         where @status::text is null or g.status = @status
         """, "case g.status when 'EM_ROTA' then 0 when 'PLANEJADA' then 1 else 2 end, g.id desc", new DynamicParameters(new { status = status?.ToString() }), pagina, ct);
 
     public async Task<ViagemDto?> ObterAsync(long id, CancellationToken ct)

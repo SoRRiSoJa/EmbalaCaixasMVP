@@ -53,6 +53,19 @@ public sealed class SessaoDb(NpgsqlDataSource fonte) : IUnidadeDeTrabalho, IAsyn
         return new Pagina<T>(itens, total, Math.Max(pagina.Numero, 1), pagina.Limite);
     }
 
+    /// <summary>
+    /// Escolhe a página primeiro e só então busca os detalhes dela: somar itens de milhares de linhas que não aparecem custa segundos.
+    /// O filtro e a ordem só podem usar a origem; <paramref name="detalhes"/> não pode tirar nem repetir linhas.
+    /// </summary>
+    public async Task<Pagina<T>> PaginarAsync<T>(string colunas, string alvo, string origem, string detalhes, string ordem, DynamicParameters p, Paginacao pagina, CancellationToken ct)
+    {
+        p.Add("limite", pagina.Limite);
+        p.Add("deslocamento", pagina.Deslocamento);
+        var total = await ValorAsync<int>($"select count(*)::int {origem}", p, ct);
+        var itens = await ListarAsync<T>($"select {colunas} from (select {alvo}.* {origem} order by {ordem} limit @limite offset @deslocamento) {alvo} {detalhes} order by {ordem}", p, ct);
+        return new Pagina<T>(itens, total, Math.Max(pagina.Numero, 1), pagina.Limite);
+    }
+
     private CommandDefinition Comando(string sql, object? p, CancellationToken ct) => new(sql, p, _transacao, cancellationToken: ct);
 
     public async ValueTask DisposeAsync()

@@ -47,11 +47,12 @@ public sealed class EstoqueRepository(SessaoDb db) : IEstoqueRepository
           from unnest(@ids, @saldos, @reservados) as n (id, saldo, reservado) where l.id = n.id
         """, new { ids = lotes.Select(l => l.Id).ToArray(), saldos = lotes.Select(l => l.Saldo).ToArray(), reservados = lotes.Select(l => l.Reservado).ToArray() }, ct);
 
-    public async Task MovimentarAsync(IReadOnlyCollection<NovoMovimento> movimentos, CancellationToken ct)
+    public Task MovimentarAsync(IReadOnlyCollection<NovoMovimento> movimentos, CancellationToken ct) => db.ExecutarAsync("""
+        insert into movimento_estoque (lote_id, tipo, fardos, saldo, pedido_id, motivo, usuario_id)
+        select * from unnest(@lotes, @tipos, @fardos, @saldos, @pedidos, @motivos, @usuarios)
+        """, new
     {
-        foreach (var m in movimentos)
-            await db.ExecutarAsync("""
-                insert into movimento_estoque (lote_id, tipo, fardos, saldo, pedido_id, motivo, usuario_id) values (@LoteId, @tipo, @Fardos, @Saldo, @PedidoId, @Motivo, @UsuarioId)
-                """, new { m.LoteId, tipo = m.Tipo.ToString(), m.Fardos, m.Saldo, m.PedidoId, m.Motivo, m.UsuarioId }, ct);
-    }
+        lotes = movimentos.Select(m => m.LoteId).ToArray(), tipos = movimentos.Select(m => m.Tipo.ToString()).ToArray(), fardos = movimentos.Select(m => m.Fardos).ToArray(), saldos = movimentos.Select(m => m.Saldo).ToArray(),
+        pedidos = movimentos.Select(m => m.PedidoId).ToArray(), motivos = movimentos.Select(m => m.Motivo).ToArray(), usuarios = movimentos.Select(m => m.UsuarioId).ToArray()
+    }, ct);
 }

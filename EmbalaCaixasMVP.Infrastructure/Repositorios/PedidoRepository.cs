@@ -18,12 +18,16 @@ public sealed class PedidoRepository(SessaoDb db, IParametrosRepository parametr
         g.id is not null as tem_carga, coalesce(g.fardos_fora, 0) as fardos_fora,
         (select string_agg(v.descricao || ' (' || v.placa || ')', ', ' order by cv.ordem) from carga_veiculo cv join veiculo v on v.id = cv.veiculo_id where cv.carga_id = g.id) as veiculos
         """,
+        "p",
+        """
+        from pedido p join cliente cl on cl.id = p.cliente_id
+         where (@status::text is null or p.status = @status) and (@busca::text is null or cl.nome ilike @busca or cl.cidade ilike @busca or p.id = @numero)
+        """,
         $"""
-        from pedido p join cliente cl on cl.id = p.cliente_id left join viagem_parada vp on vp.pedido_id = p.id left join carga g on g.pedido_id = p.id or g.viagem_id = vp.viagem_id
+        join cliente cl on cl.id = p.cliente_id left join viagem_parada vp on vp.pedido_id = p.id left join carga g on g.pedido_id = p.id or g.viagem_id = vp.viagem_id
           cross join lateral (select coalesce(sum(i.fardos), 0)::int as fardos, round(coalesce(sum(i.fardos * {Volume}), 0), 1) as volume_m3, round(coalesce(sum(i.fardos * c.fardo_peso / 1000.0), 0), 0) as peso_kg,
                                      case when count(*) = count(i.preco_unitario) then sum(round(i.fardos * c.caixas_por_fardo * i.preco_unitario, 2)) end as produtos
                                 from pedido_item i join caixa c on c.id = i.caixa_id where i.pedido_id = p.id) t
-         where (@status::text is null or p.status = @status) and (@busca::text is null or cl.nome ilike @busca or cl.cidade ilike @busca or p.id = @numero)
         """,
         "case p.status when 'CONFIRMADO' then 0 when 'NA_FILA' then 1 when 'RASCUNHO' then 2 when 'EXPEDIDO' then 3 else 4 end, p.urgente desc, p.entregar_ate nulls last, p.id desc",
         new DynamicParameters(new { status = status?.ToString(), busca = Sql.Contem(busca), numero = long.TryParse(busca, out var n) ? n : (long?)null }), pagina, ct);
