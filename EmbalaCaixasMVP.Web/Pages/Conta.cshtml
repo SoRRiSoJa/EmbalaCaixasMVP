@@ -1,0 +1,15 @@
+@page
+@model ContaModel
+@{ ViewData["Title"] = "Sua conta"; }
+<h1>Sua conta</h1>
+<form method="post" class="folha estreita" data-uma-vez>
+    <h2>Trocar a senha</h2>
+    <p class="apoio">Você entrou como <strong>@User.Identity?.Name</strong>. Trocar a senha encerra as sessões abertas em outros aparelhos.</p>
+    <partial name="_Erros" />
+    <input type="hidden" autocomplete="username" value="@User.Identity?.Name">
+    <campo asp-for="Atual" rotulo="Senha atual" tipo="password" obrigatorio="true" ctl-autocomplete="current-password" />
+    <campo asp-for="Nova" rotulo="Senha nova" tipo="password" obrigatorio="true" ajuda="Ao menos 8 caracteres." ctl-autocomplete="new-password" />
+    <campo asp-for="Repetida" rotulo="Senha nova, de novo" tipo="password" obrigatorio="true" ctl-autocomplete="new-password" />
+    <div class="acoes"><button class="botao principal">Trocar senha</button></div>
+</form>
+<p><a href="/Privacidade">Aviso de privacidade</a></p>

@@ -204,6 +204,26 @@ Na carga paletizada, monte cada palete fora do veículo e coloque-o no lugar mos
 
 O número da carga muda a cada cálculo. Antes de começar, confira se o do papel é o da tela.
 
+## Dados pessoais
+
+Quando um cliente pedir para ver, corrigir ou apagar os dados dele:
+
+1. Abra o cadastro em **Clientes** e clique em **Cópia ou eliminação dos dados pessoais**.
+2. Para entregar a cópia, **imprima** ou **baixe o arquivo**.
+3. Para apagar, use o botão no fim da página. Sem pedidos, o cadastro é excluído. Com pedidos, ele perde o nome e tudo o que identifica, e o histórico continua. **Não pode ser desfeito.**
+
+Cliente com pedido em andamento não pode ser apagado: entregue ou cancele antes.
+
+Em **Ajustes > Privacidade** ficam o contato que aparece no aviso, o prazo de guarda, os cadastros parados há mais tempo que isso e o que já foi atendido. Quando alguém sai da empresa, desative o usuário e depois clique em **Anonimizar usuário**.
+
+![Dados pessoais de um cliente](imagens/dados.png)
+
+Na observação, escreva só o que ajuda na venda e na entrega. O que a empresa precisa fazer está em [lgpd.md](lgpd.md).
+
+## Trocar a senha
+
+Clique no seu nome, no alto. No celular, no desenho da pessoa. A troca encerra as sessões abertas em outros aparelhos.
+
 ## Quem pode o quê
 
-O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, máquinas, veículos, saldos, ajustes e usuários, e corrige horários da produção.
+O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, máquinas, veículos, saldos, ajustes e usuários, corrige horários da produção e atende pedidos sobre dados pessoais.

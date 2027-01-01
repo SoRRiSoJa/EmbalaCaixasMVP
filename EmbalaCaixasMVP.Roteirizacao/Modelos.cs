@@ -32,6 +32,11 @@ public sealed record Problema(IReadOnlyList<Entrega> Entregas, IReadOnlyList<Tra
     /// <summary>Área de piso que estas entregas juntas exigem, no mínimo. Opcional: aperta o limite que serve de prova, nos problemas resolvidos inteiros.</summary>
     public Func<IReadOnlyList<int>, double>? PisoMinimo { get; init; }
     public TimeSpan TempoLimite { get; init; } = TimeSpan.FromSeconds(12);
+    /// <summary>
+    /// Núcleos que o cálculo pode usar ao mesmo tempo, somando a busca e os testes de carga. Acima de 1, <see cref="Cabe"/> é chamado por mais de uma
+    /// linha de execução. Serve para testar mais cargas no mesmo tempo. Com tempo de sobra, e se quem não cabe também não cabe com mais pedidos, o plano é o mesmo com qualquer valor.
+    /// </summary>
+    public int LimiteNucleos { get; init; } = 1;
 }
 
 /// <summary>
@@ -40,7 +45,8 @@ public sealed record Problema(IReadOnlyList<Entrega> Entregas, IReadOnlyList<Tra
 /// </summary>
 /// <param name="entregas">Posições na lista de entregas, da primeira parada para a última.</param>
 /// <param name="esforco">De 0 a 3. Zero é a resposta rápida; os outros voltam ao que foi recusado, com mais tempo para achar uma arrumação.</param>
-public delegate bool Cabe(Transporte veiculo, IReadOnlyList<int> entregas, bool ordemLivre, int esforco);
+/// <param name="nucleos">Quantos núcleos este teste pode usar. Os outros estão com os testes que correm ao mesmo tempo.</param>
+public delegate bool Cabe(Transporte veiculo, IReadOnlyList<int> entregas, bool ordemLivre, int esforco, int nucleos);
 
 public enum MotivoFora
 {

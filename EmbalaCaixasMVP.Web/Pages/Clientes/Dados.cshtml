@@ -1,0 +1,47 @@
+@page "/Clientes/Dados/{id:long}"
+@model ClienteDadosModel
+@{ var x = Model.Copia; var c = x.Cadastro; Layout = "_Simples"; ViewData["Classe"] = "relatorio"; ViewData["Title"] = $"Dados pessoais de {c.Nome}"; }
+@functions { static string Ou(string? texto) => string.IsNullOrWhiteSpace(texto) ? "não informado" : texto; }
+<div class="barra-relatorio"><a class="volta" href="/Clientes/Editar/@x.Cliente">@Icones.Svg("arrow-left")Cadastro do cliente</a>
+    <a class="botao" href="/Clientes/Dados/@x.Cliente?handler=Arquivo" download>@Icones.Svg("download")Baixar arquivo</a><button type="button" class="botao principal" data-imprimir>@Icones.Svg("printer")Imprimir</button></div>
+<article class="papel">
+    <header><div><h1>Dados pessoais de @c.Nome</h1><p>Cópia gerada em @x.GeradaEm.DataHora() por @x.Controlador.Empresa.</p></div></header>
+    <section>
+        <h2>Cadastro</h2>
+        <dl class="ficha">
+            <div><dt>Nome ou razão social</dt><dd>@c.Nome</dd></div><div><dt>CPF ou CNPJ</dt><dd>@Ou(Formatos.MascararDocumento(c.Documento))</dd></div><div><dt>Pessoa de contato</dt><dd>@Ou(c.Contato)</dd></div>
+            <div><dt>Telefone</dt><dd>@Ou(Formatos.Telefone(c.Telefone))</dd></div><div><dt>E-mail</dt><dd>@Ou(c.Email)</dd></div><div><dt>Cliente desde</dt><dd>@x.ClienteDesde.DataHora()</dd></div>
+            <div class="largo"><dt>Endereço</dt><dd>@string.Join(", ", new[] { c.Logradouro, c.Numero, c.Complemento, c.Bairro, $"{c.Cidade} - {c.Uf}", Formatos.Cep(c.Cep) }.Where(t => !string.IsNullOrWhiteSpace(t)))</dd></div>
+            <div><dt>Localização pelo CEP</dt><dd>@(x.Latitude is { } la && x.Longitude is { } lo ? $"{la:0.0000}; {lo:0.0000}" : "não informado")</dd></div>
+            <div class="largo"><dt>Horário de recebimento</dt><dd>@(c.Recebimento.Livre ? "qualquer hora" : c.Recebimento.Texto())</dd></div><div><dt>Situação</dt><dd>@(c.Ativo ? "Ativo" : "Inativo")</dd></div>
+            <div class="largo"><dt>Observação</dt><dd>@Ou(c.Observacao)</dd></div>
+        </dl>
+    </section>
+    <section>
+        <h2>Pedidos</h2>
+        @if (x.Pedidos.Count == 0) { <p>Não há pedidos.</p> }
+        else
+        {
+            <div class="rolagem"><table class="lista">
+                <thead><tr><th>Pedido</th><th>Feito em</th><th>Situação</th><th>Entregue em</th><th>Produtos e observação</th></tr></thead>
+                <tbody>@foreach (var p in x.Pedidos) { <tr><td data-rotulo="Pedido">@p.Id</td><td data-rotulo="Feito em">@p.CriadoEm.DataHora()</td><td data-rotulo="Situação">@p.Status.Rotulo()</td><td data-rotulo="Entregue em">@(p.EntregueEm is { } em ? em.DataHora() : "ainda não")</td><td data-rotulo="Produtos">@string.Join("; ", p.Itens.Select(i => $"{i.Codigo}, {i.Fardos.Fardos()}"))@if (p.Observacao is not null) { <br>@p.Observacao }</td></tr> }</tbody>
+            </table></div>
+        }
+    </section>
+    <section>
+        <h2>De onde vêm e para que servem</h2>
+        <p>Os dados foram informados pelo cliente ou por quem compra em nome dele; a localização vem do CEP. Servem para vender, produzir e entregar. Quem faz a entrega recebe o nome, o endereço e o horário. O número do CEP, sem o nome, é enviado a um serviço público de consulta.</p>
+        <p>@(x.Controlador.Contato is null ? "" : $"Dúvidas e pedidos sobre estes dados: {(x.Controlador.Encarregado is null ? "" : $"{x.Controlador.Encarregado}, ")}{x.Controlador.Contato}.")</p>
+    </section>
+</article>
+<section class="folha so-tela">
+    <h2>Eliminar os dados pessoais</h2>
+    @if (Model.Abertos > 0) { <p>Este cliente tem @(Model.Abertos == 1 ? "1 pedido" : $"{Model.Abertos} pedidos") em andamento. Entregue ou cancele antes de eliminar os dados.</p> }
+    else
+    {
+        <p>@(x.Pedidos.Count == 0 ? "Não há pedidos: o cadastro será excluído." : "Há pedidos no histórico: o cadastro perde nome, documento, contatos, endereço e observações, inclusive as dos pedidos. Ficam os produtos, as datas, a cidade e o estado.") Não pode ser desfeito.</p>
+        <p class="apoio">As notas fiscais têm prazo de guarda por lei e ficam no sistema fiscal. As cópias de segurança antigas ainda têm os dados até serem descartadas.</p>
+        <partial name="_Erros" />
+        <form method="post" data-uma-vez data-confirmar="Eliminar os dados pessoais de @c.Nome? Não pode ser desfeito."><button class="botao perigo">@(x.Pedidos.Count == 0 ? "Excluir cadastro" : "Anonimizar cadastro")</button></form>
+    }
+</section>

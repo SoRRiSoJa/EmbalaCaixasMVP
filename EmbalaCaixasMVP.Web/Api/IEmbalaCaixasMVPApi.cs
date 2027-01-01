@@ -4,6 +4,7 @@ using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Painel;
 using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Privacidade;
 using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Application.Seguranca;
@@ -16,14 +17,25 @@ namespace EmbalaCaixasMVP.Web.Api;
 /// A API do EmbalaCaixasMVP usada pelas telas. O Refit gera a implementação na compilação.
 /// Falha vira exceção (ver <see cref="ConfiguracaoApi"/>); em comandos, <see cref="Chamadas.Tentar{T}"/> a transforma em Resultado.
 /// </summary>
-public interface IEmbalaCaixasMVPApi : ISegurancaApi, ICadastrosApi, IEstoqueApi, IPedidosApi, IViagensApi;
+public interface IEmbalaCaixasMVPApi : ISegurancaApi, ICadastrosApi, IEstoqueApi, IPedidosApi, IViagensApi, IPrivacidadeApi;
 
 public interface ISegurancaApi
 {
     [Post("/auth/login")] Task<SessaoDto> EntrarAsync([Body] Entrar comando, CancellationToken ct);
+    [Post("/auth/senha")] Task<SessaoDto> TrocarSenhaAsync([Body] TrocarSenha comando, CancellationToken ct);
     [Get("/usuarios")] Task<IReadOnlyList<UsuarioDto>> UsuariosAsync(CancellationToken ct);
     [Post("/usuarios")] Task<long> CriarUsuarioAsync([Body] SalvarUsuario comando, CancellationToken ct);
     [Put("/usuarios/{id}")] Task<long> AlterarUsuarioAsync(long id, [Body] SalvarUsuario comando, CancellationToken ct);
+}
+
+public interface IPrivacidadeApi
+{
+    [Get("/privacidade/aviso")] Task<AvisoPrivacidade> AvisoPrivacidadeAsync(CancellationToken ct);
+    [Get("/privacidade")] Task<PrivacidadeDto> PrivacidadeAsync(CancellationToken ct);
+    [Put("/privacidade")] Task SalvarPrivacidadeAsync([Body] SalvarPrivacidade comando, CancellationToken ct);
+    [Post("/privacidade/clientes/{id}/copia")] Task<CopiaDados> CopiarDadosAsync(long id, CancellationToken ct);
+    [Post("/privacidade/clientes/{id}/eliminar")] Task<TipoRegistroPrivacidade> EliminarDadosAsync(long id, CancellationToken ct);
+    [Post("/privacidade/usuarios/{id}/anonimizar")] Task AnonimizarUsuarioAsync(long id, CancellationToken ct);
 }
 
 public interface ICadastrosApi

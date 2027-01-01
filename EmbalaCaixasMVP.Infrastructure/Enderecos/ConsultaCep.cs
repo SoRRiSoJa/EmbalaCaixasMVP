@@ -44,7 +44,7 @@ public sealed class ConsultaCep(ICepApi api, ILogger<ConsultaCep> log) : IConsul
                 if (latitude is null || longitude is null) (latitude, longitude) = (null, null);
                 return new EnderecoCep(cep, c.Endereco, c.Bairro, c.Cidade, c.Uf, latitude, longitude);
             }
-            if (r.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.BadRequest)) log.LogWarning(r.Error, "Consulta de CEP respondeu {Status}", r.StatusCode);
+            if (r.StatusCode is not (HttpStatusCode.NotFound or HttpStatusCode.BadRequest)) log.LogWarning("Consulta de CEP respondeu {Status}", r.StatusCode);
         }
         // O cadastro não pode parar porque um serviço de terceiros caiu.
         catch (Exception e) when (!ct.IsCancellationRequested)

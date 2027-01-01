@@ -47,10 +47,15 @@ public sealed class EntrarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     {
         var sessao = await Tentar(Api.EntrarAsync(new Entrar(Login ?? "", Senha ?? ""), ct));
         if (!Aceitar(sessao)) return Page();
-        var s = sessao.Valor;
-        var identidade = new ClaimsIdentity([new("sub", s.UsuarioId.ToString()), new(ClaimTypes.Name, s.Login), new(ClaimTypes.Role, s.Nivel.ToString()), new("token", s.Token)], "Cookies");
-        await HttpContext.SignInAsync(new ClaimsPrincipal(identidade), new AuthenticationProperties { ExpiresUtc = s.ExpiraEm });
+        await AbrirSessaoAsync(HttpContext, sessao.Valor);
         return LocalRedirect(Url.IsLocalUrl(Volta) ? Volta : "/");
+    }
+
+    /// <summary>Guarda o token em um cookie cifrado, que o navegador não deixa nenhum script ler.</summary>
+    internal static Task AbrirSessaoAsync(HttpContext http, SessaoDto s)
+    {
+        var identidade = new ClaimsIdentity([new("sub", s.UsuarioId.ToString()), new(ClaimTypes.Name, s.Login), new(ClaimTypes.Role, s.Nivel.ToString()), new("token", s.Token)], "Cookies");
+        return http.SignInAsync(new ClaimsPrincipal(identidade), new AuthenticationProperties { ExpiresUtc = s.ExpiraEm });
     }
 
     public async Task<IActionResult> OnPostSairAsync()

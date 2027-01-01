@@ -1,4 +1,5 @@
 using System.Globalization;
+using EmbalaCaixasMVP.Application.Privacidade;
 using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Arrumacao;
@@ -58,6 +59,7 @@ public static class Formatos
 
     public static string Rotulo(this Enum valor) => valor switch
     {
+        TipoRegistroPrivacidade.COPIA => "Cópia dos dados", TipoRegistroPrivacidade.EXCLUSAO => "Cadastro excluído", TipoRegistroPrivacidade.ANONIMIZACAO => "Cadastro anonimizado", TipoRegistroPrivacidade.USUARIO => "Usuário anonimizado",
         NivelAcesso.ADMINISTRADOR => "Administrador", NivelAcesso.OPERADOR => "Operador",
         TipoOnda.E => "Onda E (1,6 mm)", TipoOnda.B => "Onda B (3 mm)", TipoOnda.C => "Onda C (4 mm)", TipoOnda.BC => "Parede dupla BC (6,5 mm)",
         TipoVeiculo.VAN => "Van", TipoVeiculo.VUC => "VUC", TipoVeiculo.TRES_QUARTOS => "Três-quartos", TipoVeiculo.TOCO => "Toco", TipoVeiculo.TRUCK => "Truck", TipoVeiculo.CARRETA => "Carreta",

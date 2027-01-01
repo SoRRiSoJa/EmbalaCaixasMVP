@@ -74,7 +74,7 @@ public sealed class Migrador(NpgsqlDataSource fonte, ISenhaServico senhas, IOpti
         var seed = opcoes.Value;
         if (seed.AdminSenha is not { Length: >= 8 })
             throw new InvalidOperationException("Defina Seed__AdminSenha (mínimo de 8 caracteres) para criar o administrador inicial.");
-        await conexao.ExecuteAsync("insert into usuario (login, senha_hash, nivel) values (@AdminLogin, @hash, 'ADMINISTRADOR')",
+        await conexao.ExecuteAsync("insert into usuario (login, senha_hash, nivel, senha_em) values (@AdminLogin, @hash, 'ADMINISTRADOR', to_timestamp(0))",
             new { seed.AdminLogin, hash = senhas.Gerar(seed.AdminSenha) });
         log.LogInformation("Administrador inicial {Login} criado", seed.AdminLogin);
     }

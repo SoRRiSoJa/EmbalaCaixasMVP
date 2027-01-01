@@ -52,6 +52,8 @@ Mediana de 25 cálculos, com o programa já aquecido, em um Ryzen 9 5900X:
 | 1.830 fardos, 5 tipos | 114 ms | 70 ms | 46 ms |
 | 30 tipos | 376 ms | 207 ms | 126 ms |
 
+As combinações de veículos são montadas uma a partir da outra, com volume, piso e peso já somados. Com 40 veículos todos diferentes, a escolha caiu de 2,1 s para 0,4 s, com o mesmo resultado.
+
 O primeiro cálculo depois de ligar o sistema demora mais. O limite padrão é de 10 s; ao esgotar, fica a melhor carga encontrada.
 
 ### Insistência
@@ -115,6 +117,14 @@ O problema é o de rotas com carga em três dimensões e frota variada (3L-CVRP)
 
 Acima de 12 pedidos, o plano começa por vizinhança, e grupos de viagens próximas são refeitos com o mesmo método até nenhum melhorar.
 
+### Desempenho e paralelismo
+
+- **Divisão incremental.** A cada carga recusada, só se refaz a parte da tabela que dependia daquele conjunto. O que era recalculado por inteiro levava 8,1 s de um plano grande; passou a 0,7 s.
+- **Núcleos.** Acima de 12 pedidos, os grupos são resolvidos em paralelo. Até 12, as próximas cargas prováveis são adiantadas nos núcleos ociosos. O total respeita `ARRUMACAO_NUCLEOS`.
+- **Carga que só interessa inteira** para de ser calculada assim que um fardo fica de fora.
+
+Em 24 problemas sorteados, de 20 a 60 pedidos, com os mesmos 12 s de busca, são testadas de 1,7 a 3,8 vezes mais cargas. Os pedidos que ficavam de fora por falta de tempo caíram de 344 para nenhum. Nos problemas em que o método anterior já atendia todos, o custo ficou quase igual, entre 0,8% menor e 1,3% maior na média de cada tamanho: o ganho é atender tudo, não pagar menos. De 4 para 12 núcleos quase não há ganho.
+
 ### Horário de recebimento
 
 Cada cliente vira uma lista de períodos, em segundos desde a primeira saída possível. Quem chega antes espera, e a espera custa como hora de viagem.
@@ -134,6 +144,28 @@ O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não 
 | A\* rua a rua | Um cálculo por par de pontos; o OSRM já faz isso com o mapa preparado |
 | Busca genética | Muito boa acima de 100 entregas, mas sem prova e sem a carga em 3D |
 | [Branch-and-cut exato](https://arxiv.org/abs/2402.14868) | Prova o ótimo, mas exige um resolvedor de programação inteira |
+
+## Banco de dados
+
+As listas escolhem primeiro a página e só depois calculam os detalhes das suas linhas. Medido com 60 mil pedidos, 1,5 mil clientes e 30 mil lotes, com as respostas idênticas às de antes:
+
+| Consulta | Antes | Depois |
+|---|---|---|
+| Pedidos, primeira página | 3,8 s | 0,04 s |
+| Pedidos, página 500 | 3,9 s | 0,1 s |
+| Viagens | 0,25 s | 0,01 s |
+
+As demais consultas já respondiam em até 0,07 s. Entregar um lote esperado por 300 pedidos leva 0,2 s.
+
+## Privacidade
+
+- **Dados pessoais ficam em `cliente`**, na observação do pedido e em `usuario`. As outras tabelas guardam só o número. Assim, eliminar é alterar poucas linhas, e um teste procura o que poderia ter sobrado.
+- **Eliminar** exclui o cliente sem pedidos. Com pedidos, apaga o que identifica e mantém o histórico. Cliente com pedido em andamento é recusado, com a linha travada.
+- **`privacidade_registro`** guarda o que foi feito, quando, por quem e o número do cadastro, nunca o nome.
+- **Sessão.** O token é recusado se foi emitido antes da última troca de senha (`senha_em`).
+- **HTTPS opcional**, por um proxy Caddy no perfil `https` do Compose. Com ele, o cookie só viaja cifrado.
+
+O que a lei pede e como o sistema atende está em [lgpd.md](lgpd.md).
 
 ## Testes
 

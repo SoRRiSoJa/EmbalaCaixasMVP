@@ -14,6 +14,10 @@ public sealed class AuthController(ISender m) : ApiController(m)
     /// <summary>Autentica e devolve o token JWT.</summary>
     [HttpPost("login"), AllowAnonymous, EnableRateLimiting("login")]
     public Task<ActionResult<SessaoDto>> Login(Entrar c, CancellationToken ct) => Enviar(c, ct);
+
+    /// <summary>Troca a própria senha, encerra as outras sessões e devolve um token novo.</summary>
+    [HttpPost("senha"), EnableRateLimiting("login")]
+    public Task<ActionResult<SessaoDto>> TrocarSenha(TrocarSenha c, CancellationToken ct) => Enviar(c, ct);
 }
 
 [Authorize(Roles = Perfis.Administracao)]

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Cargas;
@@ -62,7 +63,7 @@ public sealed class PlanoServico(IViagemRepository viagens, IPedidoRepository pe
 
         var matriz = await rotas.CalcularAsync([(lat, lon), .. entregas.Select(e => (e.Latitude!.Value, e.Longitude!.Value))], p.VelocidadeMedia, ct);
         var modelos = frota.ToDictionary(v => v.Id, v => Conversoes.Veiculo(v, 0));
-        var opcoes = Conversoes.Opcoes(p, c.Modo, arrumacao.Value.LimiteNucleos) with { TempoLimite = TimeSpan.FromSeconds(5) };
+        var opcoes = Conversoes.Opcoes(p, c.Modo, arrumacao.Value.LimiteNucleos) with { TempoLimite = TimeSpan.FromSeconds(5), SoCompleto = true };
         Fardo[] tipos = [.. itens.SelectMany(x => x).Select((x, i) => Conversoes.Fardo(i, x.Caixa, x.Fardos))];
 
         // Ninguém sai no passado: para hoje, a primeira saída é, no mínimo, agora.
@@ -79,15 +80,16 @@ public sealed class PlanoServico(IViagemRepository viagens, IPedidoRepository pe
             new(matriz.Metros, matriz.Segundos))
         {
             PisoMinimo = conjunto => Limites.PisoMinimo([.. conjunto.SelectMany(e => itens[e]).Select((x, i) => Conversoes.Fardo(i, x.Caixa, x.Fardos))]),
-            JornadaSegundos = jornada, UltimaSaidaSegundos = ultimaSaida, SegundosPorParada = p.MinutosParada * 60, TempoLimite = TimeSpan.FromSeconds(opcoesRota.Value.SegundosBusca)
+            JornadaSegundos = jornada, UltimaSaidaSegundos = ultimaSaida, SegundosPorParada = p.MinutosParada * 60, TempoLimite = TimeSpan.FromSeconds(opcoesRota.Value.SegundosBusca),
+            LimiteNucleos = arrumacao.Value.LimiteNucleos
         };
 
         // A carga aprovada na busca é a mesma que vai para o papel: não é calculada de novo.
-        var prontas = new Dictionary<string, Carregado>();
+        var prontas = new ConcurrentDictionary<string, Carregado>();
         static string Chave(Transporte v, IReadOnlyList<int> ordem) => $"{v.Forma}|{string.Join(',', ordem)}";
-        var solucao = Roteirizador.Planejar(problema, (v, ordem, livre, esforco) =>
+        var solucao = Roteirizador.Planejar(problema, (v, ordem, livre, esforco, nucleos) =>
         {
-            var carga = Carregar(modelos[v.Id], ordem, livre, entregas, itens, opcoes with { TempoInsistencia = Insistencia[esforco] }, ct);
+            var carga = Carregar(modelos[v.Id], ordem, livre, entregas, itens, opcoes with { TempoInsistencia = Insistencia[esforco], LimiteNucleos = nucleos }, ct);
             if (!carga.Plano.Completo) return false;
             if (!livre) prontas[Chave(v, ordem)] = carga;
             return true;

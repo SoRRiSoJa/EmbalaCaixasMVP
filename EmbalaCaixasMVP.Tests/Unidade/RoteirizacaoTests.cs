@@ -4,7 +4,7 @@ namespace EmbalaCaixasMVP.Tests.Unidade;
 
 public sealed class RoteirizacaoTests
 {
-    private static readonly Cabe Sempre = (_, _, _, _) => true;
+    private static readonly Cabe Sempre = (_, _, _, _, _) => true;
 
     /// <summary>Locais sorteados em um mapa, com ida e volta diferentes, como em ruas de mão única.</summary>
     private static Problema Sortear(Random r, int entregas, int veiculos, int jornada = 0)
@@ -94,7 +94,7 @@ public sealed class RoteirizacaoTests
                 foreach (var o in Ordens(itens))
                 {
                     var c = Custo(p, veiculo, o, out var s);
-                    if (c < decimal.MaxValue && (p.JornadaSegundos == 0 || s <= p.JornadaSegundos) && (m is null || c < m) && cabe(veiculo, o, false, 0)) m = c;
+                    if (c < decimal.MaxValue && (p.JornadaSegundos == 0 || s <= p.JornadaSegundos) && (m is null || c < m) && cabe(veiculo, o, false, 0, 1)) m = c;
                 }
             return melhores[(v, conjunto)] = m;
         }
@@ -134,7 +134,7 @@ public sealed class RoteirizacaoTests
             var r = new Random(semente);
             var p = ComHorario(Sortear(r, 5, 3, semente % 2 == 0 ? 30_000 : 0), r, semente % 3 * 10_800);
             if (semente % 4 == 0) p = p with { OrdensPorConjunto = 1000 };
-            Cabe cabe = semente % 4 == 0 ? (_, o, livre, _) => livre || !o.Zip(o.Skip(1)).Any(x => p.Entregas[x.First].ClienteId % 2 == 0 && p.Entregas[x.Second].ClienteId % 2 == 1) : Sempre;
+            Cabe cabe = semente % 4 == 0 ? (_, o, livre, _, _) => livre || !o.Zip(o.Skip(1)).Any(x => p.Entregas[x.First].ClienteId % 2 == 0 && p.Entregas[x.Second].ClienteId % 2 == 1) : Sempre;
             var (fora, custo) = ForcaBruta(p, cabe);
             var s = Roteirizador.Planejar(p, cabe);
             Assert.Equal(fora, s.DeFora.Count);
@@ -202,10 +202,10 @@ public sealed class RoteirizacaoTests
         {
             var p = Sortear(new Random(semente), 5, 2) with { OrdensPorConjunto = 1000 };
             // Uma regra que depende da ordem, como a do peso no eixo: a entrega ímpar não pode vir logo depois da par.
-            Cabe cabe = (_, o, livre, _) => livre || !o.Zip(o.Skip(1)).Any(x => x.First % 2 == 0 && x.Second % 2 == 1);
+            Cabe cabe = (_, o, livre, _, _) => livre || !o.Zip(o.Skip(1)).Any(x => x.First % 2 == 0 && x.Second % 2 == 1);
             var (fora, custo) = ForcaBruta(p, cabe);
             var s = Roteirizador.Planejar(p, cabe);
-            Assert.All(s.Rotas, r => Assert.True(cabe(r.Veiculo, r.Entregas, false, 0)));
+            Assert.All(s.Rotas, r => Assert.True(cabe(r.Veiculo, r.Entregas, false, 0, 1)));
             Assert.Equal(fora, s.DeFora.Count);
             Assert.InRange(s.Custo, custo - 0.05m, custo + 0.05m);
             // O limite continua valendo mesmo quando a carga encarece o plano.
@@ -261,12 +261,46 @@ public sealed class RoteirizacaoTests
         int[,] metros = { { 0, 100_000, 100_000 }, { 100_000, 0, 5_000 }, { 100_000, 5_000, 0 } };
         var p = new Problema([new(1, 1, 10, 1), new(2, 2, 10, 1)], [new(1, 50, 100, 100, 2, 0), new(2, 50, 100, 100, 2, 0)], new(metros, metros));
         // As duas entregas juntas só cabem para quem procura mais.
-        var s = Roteirizador.Planejar(p, (_, o, _, esforco) => o.Count == 1 || esforco >= 2);
+        var s = Roteirizador.Planejar(p, (_, o, _, esforco, _) => o.Count == 1 || esforco >= 2);
         Assert.Single(s.Rotas);
         Assert.True(s.Comprovada);
-        var nunca = Roteirizador.Planejar(p, (_, o, _, _) => o.Count == 1);
+        var nunca = Roteirizador.Planejar(p, (_, o, _, _, _) => o.Count == 1);
         Assert.Equal(2, nunca.Rotas.Count);
         Assert.False(nunca.Comprovada);
         Assert.Equal(s.Custo, nunca.CustoMinimo);
+    }
+
+    [Theory]
+    [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)] [InlineData(6)]
+    public void Mais_nucleos_testam_cargas_juntas_sem_mudar_o_plano(int semente)
+    {
+        // Acima de 12 entregas a busca anda em pedaços, com vários grupos ao mesmo tempo.
+        var r = new Random(semente);
+        var p = Sortear(r, semente % 2 == 0 ? 10 : 13, 5);
+        if (semente > 4) p = ComHorario(p, r);
+        // Recusa que depende só do conjunto e da ordem, e que piora quando entra mais um.
+        Cabe cabe = (v, o, livre, _, nucleos) =>
+        {
+            Assert.InRange(nucleos, 1, 8);
+            return o.Sum(e => p.Entregas[e].Volume) <= v.VolumeUtil * 0.8 && (livre || !o.Zip(o.Skip(1)).Any(x => x.First % 5 == 0 && x.Second % 3 == 1));
+        };
+        string Plano(int nucleos)
+        {
+            var s = Roteirizador.Planejar(p with { LimiteNucleos = nucleos }, cabe);
+            return $"{s.Custo} {s.CustoMinimo} {s.Comprovada} {string.Join(',', s.DeFora)} {string.Join('|', s.Rotas.Select(x => $"{x.Veiculo.Id}:{string.Join(',', x.Entregas)}"))}";
+        }
+        var sozinho = Plano(1);
+        foreach (var nucleos in new[] { 2, 4, 8 }) Assert.Equal(sozinho, Plano(nucleos));
+    }
+
+    [Fact]
+    public void Sem_tempo_para_procurar_ninguem_fica_de_fora_com_veiculo_parado()
+    {
+        // Cada teste de carga demora: o tempo acaba logo no primeiro pedaço.
+        var p = Sortear(new Random(7), 30, 1) with { TempoLimite = TimeSpan.FromMilliseconds(300) };
+        p = p with { Frota = [.. Enumerable.Range(1, 30).Select(i => new Transporte(i, 120, 120, 100, 1, 0))] };
+        var s = Roteirizador.Planejar(p, (_, o, _, _, _) => { if (o.Count > 1) Thread.Sleep(40); return o.Count <= 3; });
+        Assert.Empty(s.DeFora);
+        Assert.Equal(30, s.Rotas.Sum(r => r.Entregas.Count));
     }
 }

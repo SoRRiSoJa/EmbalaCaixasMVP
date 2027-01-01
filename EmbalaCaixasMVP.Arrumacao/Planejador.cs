@@ -20,8 +20,14 @@ public static class Planejador
         Validar(veiculos, fardos, opcoes);
         var relogio = Stopwatch.StartNew();
         var pedidos = fardos.Where(f => f.Quantidade > 0).ToList();
+        if (opcoes.Modo == ModoCarga.SOLTA)
+        {
+            // A procura passa pelas mesmas combinações que dão o custo mínimo: anota no caminho, em vez de percorrer tudo duas vezes.
+            var busca = new Busca(veiculos, Unidades.Soltas(pedidos), opcoes, relogio, opcoes.TempoLimite, ct);
+            var solta = busca.Executar();
+            return solta with { CustoMinimo = busca.Percorrido ? busca.Minimo : Busca.CustoMinimo(veiculos, pedidos, opcoes, ct), Duracao = relogio.Elapsed };
+        }
         var minimo = Busca.CustoMinimo(veiculos, pedidos, opcoes, ct);
-        if (opcoes.Modo == ModoCarga.SOLTA) return new Busca(veiculos, Unidades.Soltas(pedidos), opcoes, relogio, opcoes.TempoLimite, ct).Executar() with { CustoMinimo = minimo };
 
         // A altura do palete depende de onde ele vai viajar: testa uma montagem para cada altura de carroceria.
         var alturas = veiculos.Select(v => Math.Min(opcoes.Palete.AlturaMaxima, v.PortaAltura > 0 ? Math.Min(v.PortaAltura, v.Interno.Altura) : v.Interno.Altura))
@@ -104,7 +110,12 @@ public static class Planejador
     /// <summary>Procura a combinação mais barata que leva tudo.</summary>
     private sealed class Busca(IReadOnlyList<Veiculo> veiculos, Unidades unidades, Opcoes opcoes, Stopwatch relogio, TimeSpan prazo, CancellationToken ct)
     {
-        private sealed record Classe(Veiculo Modelo, List<Veiculo> Veiculos);
+        /// <summary>Veículos iguais em tudo que importa, com o que os limites perguntam já calculado. Cada bit de Aceita é um item que cabe nele.</summary>
+        private sealed record Classe(Veiculo Modelo, List<Veiculo> Veiculos, long VolumeUtil, long Piso, ulong[] Aceita);
+
+        /// <summary>Uma combinação: a anterior mais um veículo da classe. As somas vêm prontas, e a lista só é montada para quem passa nos limites.</summary>
+        private sealed record Combinado(Combinado? Anterior, int Classe, int Quantos, long VolumeUtil, long CapacidadeGramas, long Piso, decimal Custo);
+
         private sealed record Tentativa(List<(Veiculo Veiculo, Arranjo Arranjo)> Cargas, int[] Restam, int FardosFora, decimal Custo, List<Veiculo>? Combinacao = null)
         {
             public decimal CustoDaCombinacao { get; } = Combinacao?.Sum(v => v.Custo) ?? Custo;
@@ -114,22 +125,30 @@ public static class Planejador
         private readonly List<Tentativa> _tentativas = [];
         private readonly long _volume = unidades.Itens.Zip(unidades.Quantidades, (i, q) => i.Volume * q).Sum();
         private readonly double _piso = Limites.PisoMinimo(unidades.Itens, unidades.Quantidades);
-        private readonly Dictionary<Medidas, long> _volumeUtil = [];
         private readonly long _peso = unidades.Itens.Zip(unidades.Quantidades, (i, q) => (long)i.Peso * q).Sum();
+
+        /// <summary>Custo da combinação mais barata que os limites não descartam. Só vale com <see cref="Percorrido"/>: o tempo pode acabar antes.</summary>
+        public decimal? Minimo { get; private set; }
+        public bool Percorrido { get; private set; }
 
         public Plano Executar()
         {
             // Veículos iguais em tudo que importa são intercambiáveis: testar um basta.
-            var classes = Classes(veiculos);
+            var classes = Classes();
 
             Tentativa? escolhida = null;
             if (_volume > 0 && classes.Count > 0)
             {
-                foreach (var combinacao in EmOrdemDeCusto(classes))
+                var vistas = 0;
+                foreach (var combinado in EmOrdemDeCusto(classes))
                 {
                     if (relogio.Elapsed > prazo) break;
-                    if (!PodeLevar(combinacao, relogio.Elapsed > prazo / 2 ? OcupacaoFolgada : 1)) continue;
-                    var tentativa = Carregar(combinacao);
+                    vistas++;
+                    var pode = PodeLevar(classes, combinado, 1);
+                    // Nem tudo é percorrido: no fim, vale o custo até onde se chegou, que também é um limite.
+                    if (!Percorrido && (pode || vistas >= LimiteDeBusca - 1)) (Minimo, Percorrido) = (combinado.Custo, true);
+                    if (!pode || (relogio.Elapsed > prazo / 2 && !PodeLevar(classes, combinado, OcupacaoFolgada))) continue;
+                    var tentativa = Carregar(Lista(classes, combinado));
                     _tentativas.Add(tentativa);
                     if (tentativa.FardosFora == 0) { escolhida = tentativa; break; }
                 }
@@ -151,6 +170,7 @@ public static class Planejador
         {
             var fim = relogio.Elapsed + opcoes.TempoInsistencia;
             if (fim > prazo) fim = prazo;
+            var prontas = new Dictionary<(List<Veiculo>, int), Tentativa>();
             for (var rodada = 1; rodada <= Rodadas && relogio.Elapsed < fim; rodada++)
             {
                 var pendentes = _tentativas.Where(t => t.FardosFora > 0 && t.Combinacao is not null && (escolhida is null || t.CustoDaCombinacao < escolhida.CustoDaCombinacao)).OrderBy(t => t.FardosFora).ThenBy(t => t.CustoDaCombinacao).ToList();
@@ -159,13 +179,32 @@ public static class Planejador
                 {
                     if (relogio.Elapsed >= fim) break;
                     if (escolhida is not null && pendente.CustoDaCombinacao >= escolhida.CustoDaCombinacao) continue;
-                    var nova = Carregar(pendente.Combinacao!, rodada);
-                    if (nova.FardosFora >= pendente.FardosFora) continue;
+                    if (!prontas.Remove((pendente.Combinacao!, rodada), out var nova))
+                    {
+                        Adiantar(prontas, pendentes, pendente, rodada);
+                        prontas.Remove((pendente.Combinacao!, rodada), out nova);
+                    }
+                    if (nova!.FardosFora >= pendente.FardosFora) continue;
                     _tentativas[_tentativas.IndexOf(pendente)] = nova;
                     if (nova.FardosFora == 0) escolhida = nova;
                 }
             }
             return escolhida;
+        }
+
+        /// <summary>
+        /// Calcula ao mesmo tempo esta tentativa e as que viriam a seguir, uma por núcleo: cada uma não depende das outras, e rende mais do que dividir uma só.
+        /// Quem decide continua lendo na ordem, e o resultado é o mesmo de uma por vez.
+        /// </summary>
+        private void Adiantar(Dictionary<(List<Veiculo>, int), Tentativa> prontas, List<Tentativa> pendentes, Tentativa primeira, int rodada)
+        {
+            var proximas = new List<(List<Veiculo> Combinacao, int Rodada)>();
+            for (var (i, r) = (pendentes.IndexOf(primeira), rodada); proximas.Count < opcoes.NucleosEmUso && r <= Rodadas; i = 0, r++)
+                for (; i < pendentes.Count && proximas.Count < opcoes.NucleosEmUso; i++)
+                    if (!prontas.ContainsKey((pendentes[i].Combinacao!, r))) proximas.Add((pendentes[i].Combinacao!, r));
+            var novas = new Tentativa[proximas.Count];
+            Parallel.For(0, novas.Length, new ParallelOptions { MaxDegreeOfParallelism = opcoes.NucleosEmUso, CancellationToken = ct }, i => novas[i] = Carregar(proximas[i].Combinacao, proximas[i].Rodada, 1));
+            for (var i = 0; i < novas.Length; i++) prontas[proximas[i]] = novas[i];
         }
 
         /// <summary>Custo da combinação mais barata que os limites não descartam. Usa os fardos, e não os paletes, que já são uma escolha.</summary>
@@ -174,50 +213,66 @@ public static class Planejador
             var busca = new Busca(veiculos, Unidades.Soltas(pedidos), opcoes, Stopwatch.StartNew(), opcoes.TempoLimite, ct);
             if (busca._volume == 0) return 0;
             var vistas = 0;
-            foreach (var combinacao in EmOrdemDeCusto(Classes(veiculos)))
+            var classes = busca.Classes();
+            foreach (var combinado in EmOrdemDeCusto(classes))
             {
                 vistas++;
-                var custo = combinacao.Sum(v => v.Custo);
                 // Nem tudo foi percorrido: vale o custo até onde se chegou, que também é um limite.
-                if (vistas >= LimiteDeBusca - 1 || busca.PodeLevar(combinacao, 1)) return custo;
+                if (vistas >= LimiteDeBusca - 1 || busca.PodeLevar(classes, combinado, 1)) return combinado.Custo;
             }
             return null;
         }
 
-        private static List<Classe> Classes(IReadOnlyList<Veiculo> veiculos) => [.. veiculos.GroupBy(v => (v.Interno, v.CapacidadeKg, v.Custo, v.PortaLargura, v.PortaAltura, v.Eixos))
-            .Select(g => new Classe(g.First(), [.. g])).OrderBy(c => c.Modelo.Custo).ThenBy(c => c.Modelo.Interno.Volume)];
-
-        private long VolumeUtil(Veiculo v)
+        private List<Classe> Classes() => [.. veiculos.GroupBy(v => (v.Interno, v.CapacidadeKg, v.Custo, v.PortaLargura, v.PortaAltura, v.Eixos)).Select(g =>
         {
-            if (!_volumeUtil.TryGetValue(v.Interno, out var volume)) _volumeUtil[v.Interno] = volume = Limites.VolumeUtil(Vao(v), unidades.Itens);
-            return volume;
-        }
+            var v = g.First();
+            var aceita = new ulong[(unidades.Itens.Length + 63) / 64];
+            for (var i = 0; i < unidades.Itens.Length; i++)
+                if (unidades.Itens[i].Para(Vao(v), v.PortaLargura, v.PortaAltura) is not null && unidades.Itens[i].Peso <= v.CapacidadeKg * 1000L) aceita[i / 64] |= 1UL << (i % 64);
+            return new Classe(v, [.. g], Limites.VolumeUtil(Vao(v), unidades.Itens), (long)v.Interno.Comprimento * v.Interno.Largura, aceita);
+        }).OrderBy(c => c.Modelo.Custo).ThenBy(c => c.Modelo.Interno.Volume)];
 
         /// <summary>Limites que nenhuma arrumação consegue furar: volume, peso e ao menos um veículo onde cada item caiba.</summary>
-        private bool PodeLevar(List<Veiculo> combinacao, double ocupacao) =>
-            combinacao.Sum(VolumeUtil) * ocupacao >= _volume && combinacao.Sum(v => v.CapacidadeKg * 1000L) >= _peso
-            && combinacao.Sum(v => (double)v.Interno.Comprimento * v.Interno.Largura) >= _piso * 0.999999
-            && unidades.Itens.All(i => combinacao.Any(v => i.Para(Vao(v), v.PortaLargura, v.PortaAltura) is not null && i.Peso <= v.CapacidadeKg * 1000L));
-
-        private static IEnumerable<List<Veiculo>> EmOrdemDeCusto(List<Classe> classes)
+        private bool PodeLevar(List<Classe> classes, Combinado c, double ocupacao)
         {
-            var fila = new PriorityQueue<(int[] Usados, int Ultima), (decimal Custo, int Veiculos, long Volume)>();
-            fila.Enqueue((new int[classes.Count], 0), (0, 0, 0));
+            if (c.VolumeUtil * ocupacao < _volume || c.CapacidadeGramas < _peso || c.Piso < _piso * 0.999999) return false;
+            for (var i = 0; i < unidades.Itens.Length; i += 64)
+            {
+                var aceita = 0UL;
+                for (var n = c; n is not null; n = n.Anterior) aceita |= classes[n.Classe].Aceita[i / 64];
+                var todos = unidades.Itens.Length - i >= 64 ? ulong.MaxValue : (1UL << (unidades.Itens.Length - i)) - 1;
+                if (aceita != todos) return false;
+            }
+            return true;
+        }
+
+        private static List<Veiculo> Lista(List<Classe> classes, Combinado c)
+        {
+            var lista = new List<Veiculo>();
+            for (var n = c; n is not null; n = n.Anterior) lista.Add(classes[n.Classe].Veiculos[n.Quantos - 1]);
+            lista.Reverse();
+            return lista;
+        }
+
+        private static IEnumerable<Combinado> EmOrdemDeCusto(List<Classe> classes)
+        {
+            var fila = new PriorityQueue<Combinado?, (decimal Custo, int Veiculos, long Volume)>();
+            fila.Enqueue(null, (0, 0, 0));
             for (var vistos = 0; vistos < LimiteDeBusca && fila.TryDequeue(out var atual, out var nota); vistos++)
             {
-                if (nota.Veiculos > 0) yield return [.. classes.SelectMany((c, i) => c.Veiculos.Take(atual.Usados[i]))];
+                if (atual is not null) yield return atual;
                 // Só acrescenta da última classe usada em diante: cada combinação aparece uma vez.
-                for (var i = atual.Ultima; i < classes.Count; i++)
+                for (var i = atual?.Classe ?? 0; i < classes.Count; i++)
                 {
-                    if (atual.Usados[i] == classes[i].Veiculos.Count) continue;
-                    int[] usados = [.. atual.Usados];
-                    usados[i]++;
-                    fila.Enqueue((usados, i), (nota.Custo + classes[i].Modelo.Custo, nota.Veiculos + 1, nota.Volume + classes[i].Modelo.Interno.Volume));
+                    var (c, quantos) = (classes[i], atual?.Classe == i ? atual.Quantos + 1 : 1);
+                    if (quantos > c.Veiculos.Count) continue;
+                    fila.Enqueue(new(atual, i, quantos, (atual?.VolumeUtil ?? 0) + c.VolumeUtil, (atual?.CapacidadeGramas ?? 0) + c.Modelo.CapacidadeKg * 1000L, (atual?.Piso ?? 0) + c.Piso, nota.Custo + c.Modelo.Custo),
+                        (nota.Custo + c.Modelo.Custo, nota.Veiculos + 1, nota.Volume + c.Modelo.Interno.Volume));
                 }
             }
         }
 
-        private Tentativa Carregar(List<Veiculo> combinacao, int rodada = 0)
+        private Tentativa Carregar(List<Veiculo> combinacao, int rodada = 0, int? nucleos = null)
         {
             var restam = unidades.Quantidades;
             var cargas = new List<(Veiculo, Arranjo)>();
@@ -225,10 +280,11 @@ public static class Planejador
             {
                 if (restam.Sum() == 0) break;
                 var chave = $"{rodada}|{v.Interno}|{v.CapacidadeKg}|{v.PortaLargura}|{v.PortaAltura}|{v.Eixos}|{string.Join(',', restam)}";
-                if (!_memoria.TryGetValue(chave, out var arranjo))
+                // As rodadas de insistência são muitas, não se repetem e correm ao mesmo tempo: só a primeira é guardada.
+                Arranjo? arranjo = null;
+                if (rodada > 0 || !_memoria.TryGetValue(chave, out arranjo))
                 {
-                    arranjo = Arrumador.Arrumar(new(Vao(v), v.CapacidadeKg * 1000L, v.PortaLargura, v.PortaAltura, v.Eixos), unidades.Itens, restam, opcoes.ApoioMinimo, opcoes.NucleosEmUso, ct, rodada);
-                    // As rodadas de insistência são muitas e não se repetem.
+                    arranjo = Arrumador.Arrumar(new(Vao(v), v.CapacidadeKg * 1000L, v.PortaLargura, v.PortaAltura, v.Eixos), unidades.Itens, restam, opcoes.ApoioMinimo, nucleos ?? opcoes.NucleosEmUso, ct, rodada, opcoes.SoCompleto && combinacao.Count == 1 && unidades.JaDeFora.Count == 0);
                     if (rodada == 0) _memoria[chave] = arranjo;
                 }
                 if (arranjo.Colocados.Count == 0) continue;

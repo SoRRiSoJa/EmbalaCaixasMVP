@@ -1,0 +1,52 @@
+@page
+@model PrivacidadeModel
+@{ Layout = "_Simples"; ViewData["Title"] = "Aviso de privacidade"; ViewData["Classe"] = "texto"; var a = Model.Aviso; }
+<a class="volta" href="/">@Icones.Svg("arrow-left")Voltar</a>
+<h1>Aviso de privacidade</h1>
+<div class="folha">
+    <section>
+        <h2>Quem cuida dos dados</h2>
+        <p><strong>@a.Empresa</strong>@(a.Endereco is null ? "" : $", {a.Endereco}"). Esta empresa decide como os dados deste sistema são usados e responde por eles.</p>
+        @if (a.Contato is not null) { <p>Para tirar dúvidas ou fazer um pedido: @(a.Encarregado is null ? "" : $"{a.Encarregado}, ")<strong>@a.Contato</strong>.</p> }
+        else { <p class="alerta">O contato para assuntos de privacidade ainda não foi informado pela empresa.</p> }
+    </section>
+    <section>
+        <h2>Que dados são usados e para quê</h2>
+        <ul>
+            <li><strong>Clientes e pessoas de contato:</strong> nome, CPF ou CNPJ, telefone, e-mail, endereço com a localização aproximada do CEP, horário de recebimento e pedidos. Servem para vender, produzir, planejar a entrega e falar sobre ela.</li>
+            <li><strong>Quem trabalha na empresa:</strong> usuário, nível de acesso e a autoria e a hora do que é registrado no estoque, na produção e nos pedidos. Servem para controlar o acesso e organizar o trabalho.</li>
+        </ul>
+        <p>O sistema não pede dados sensíveis, como saúde ou religião, e não toma decisões sobre pessoas.</p>
+    </section>
+    <section>
+        <h2>Com quem são compartilhados</h2>
+        <ul>
+            <li>Quem faz a entrega recebe o nome, o endereço e o horário do cliente.</li>
+            <li>Para preencher o endereço, só o número do CEP é enviado a um serviço público de consulta, sem dizer de quem é.</li>
+            <li>Se alguém da empresa abrir a rota em um mapa da internet, as coordenadas das entregas vão para esse serviço, sem os nomes.</li>
+        </ul>
+    </section>
+    <section>
+        <h2>Por quanto tempo</h2>
+        <p>Cadastros sem pedido em andamento são revistos depois de @Prazo(a.RetencaoMeses) sem movimento. O que não for mais necessário é excluído ou perde a identificação. Ficam os registros que a lei manda guardar.</p>
+    </section>
+    <section>
+        <h2>Seus direitos</h2>
+        <p>Pela Lei Geral de Proteção de Dados (Lei 13.709/2018, artigo 18), você pode pedir, sem custo:</p>
+        <ul>
+            <li>a confirmação de que seus dados são usados e uma cópia deles;</li>
+            <li>a correção do que estiver errado ou desatualizado;</li>
+            <li>a anonimização, o bloqueio ou a eliminação do que for desnecessário, excessivo ou usado fora da lei;</li>
+            <li>a portabilidade para outro fornecedor;</li>
+            <li>a lista de com quem os dados foram compartilhados;</li>
+            <li>a eliminação de dados tratados com o seu consentimento e a revogação dele, quando for o caso.</li>
+        </ul>
+        <p>Você também pode se opor a um uso que descumpra a lei e reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+    </section>
+    <section>
+        <h2>Cookies</h2>
+        <p>O sistema usa só os cookies necessários para manter a sessão e proteger os formulários. Não há publicidade nem rastreamento.</p>
+    </section>
+    @if (a.Complemento is not null) { <section><h2>Mais informações</h2><p class="linhas">@a.Complemento</p></section> }
+</div>
+@functions { static string Prazo(int meses) => meses % 12 == 0 ? meses == 12 ? "1 ano" : $"{meses / 12} anos" : meses == 1 ? "1 mês" : $"{meses} meses"; }

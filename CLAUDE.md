@@ -28,7 +28,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 
 **Preço.** Por peça: o do pedido, o do produto ou área × tabela por m². Preço e IPI são copiados para o pedido ao salvar.
 
-**Viagem (`EmbalaCaixasMVP.Roteirizacao`, sem dependências).** Até 12 pedidos: Held-Karp, partição e A* sobre as ordens, com prova. Acima: pedaços, sem prova. O limite inferior (`CustoMinimo`) só pode usar o que nenhuma arrumação fura (`Limites`): recusa da heurística nunca vira prova.
+**Viagem (`EmbalaCaixasMVP.Roteirizacao`, sem dependências).** Até 12 pedidos: Held-Karp, partição e A* sobre as ordens, com prova. Acima: pedaços, sem prova. O limite inferior (`CustoMinimo`) só pode usar o que nenhuma arrumação fura (`Limites`): recusa da heurística nunca vira prova. `Cabe` é chamado por várias threads ao mesmo tempo; `Divisao` refaz só o que a recusa mudou.
 
 **Horário de recebimento.** Do cliente: até dois períodos e os dias. Vale a chegada; quem chega antes espera, e a espera custa. A hora de saída é escolhida pelo cálculo, entre a primeira do plano e a última dos ajustes. O limite pode ignorar espera, nunca inventar.
 
@@ -48,6 +48,8 @@ Entregas entram na ordem inversa, e nenhum fardo fica no caminho de quem desce a
 O `Verificador` confere o resultado por um caminho independente (colisão, limites, apoio, peso) antes de gravar. É heurística: não promete o ótimo.
 
 **Paletizada.** O mesmo algoritmo monta os paletes e depois arruma os paletes no veículo.
+
+**Privacidade (LGPD, `docs/lgpd.md`).** Dado pessoal só em `cliente`, na observação do pedido e em `usuario`; outra tabela guarda o número. Campo pessoal novo entra na cópia (`CopiaDados`), na anonimização e no teste que procura sobras. Eliminar: exclui sem pedidos, anonimiza com pedidos, recusa com pedido aberto. Nada é apagado sozinho. `privacidade_registro` nunca guarda nome. Registro técnico não leva nome, documento, CEP nem busca. Lista mostra o CPF com `Documento.Ocultar`. Trocar a senha invalida os tokens anteriores (`senha_em`).
 
 **Mensageria.** Confirmar o pedido publica `PedidoConfirmado` no outbox; o consumidor (inbox) calcula a carga. Falha de negócio vira aviso no pedido, não exceção repetida.
 
@@ -71,6 +73,7 @@ Convenções:
 - Mapeamento Entity ↔ DTO manual. **Sem AutoMapper e sem EF Core.** Toda chamada HTTP de saída passa por Refit.
 - MediatR fica na 12.5.0, a última Apache 2.0.
 - Options tipadas com validação na subida.
+- Lista com contas por linha usa `PaginarAsync` com detalhes: escolhe a página antes de calcular.
 - Migration aplicada não se edita; cria-se outra. O migrator confere o hash.
 - `TelasTests` abre todas as telas; página nova com parâmetro precisa de um endereço em `exemplos`.
 - Teste nunca chama serviço externo.
@@ -96,6 +99,7 @@ Convenções:
 - [x] 1.4: início e fim de cada etapa, previsto e real
 - [x] 1.5: pausa com motivo
 - [x] 1.6: correção de horário dos registros
+- [x] 1.7: desempenho das viagens e das listas, privacidade (LGPD), troca de senha e HTTPS opcional
 
 ## Git
 
@@ -107,6 +111,7 @@ Convenções:
 ./iniciar.sh                     # cria o .env na primeira vez e sobe tudo
 docker compose up -d --build     # web 5390, api 5380 (Swagger em /swagger), db 5435
 ./mapa.sh sudeste                # opcional: distâncias pelas ruas (OSRM)
+./https.sh IP-OU-NOME            # opcional: acesso cifrado (Caddy, perfil https)
 dotnet build
 dotnet test                      # a integração precisa do Docker
 docs/ers/fonte/gerar.sh          # PDF da ERS

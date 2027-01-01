@@ -16,6 +16,7 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
     private readonly List<(int Indice, int Area)> _contato = [];
 
     public IReadOnlyList<Colocado> Colocados => _colocados;
+    public bool TemEixos => eixos is not null;
     public long Peso { get; private set; }
     public long Volume { get; private set; }
     public int ComprimentoUsado { get; private set; }
@@ -73,15 +74,11 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
         }
         if (y + o.Y > espaco.Y) return false;
 
-        (int, double)[] apoios = [];
+        long area = 0;
         if (y > 0)
         {
-            long area = 0;
             foreach (var c in _contato) area += c.Area;
             if (area < apoioMinimo * o.X * o.Z || !Equilibrado(x, z, o)) return false;
-            // Em ordem de entrada, para o arredondamento da soma dos pesos não depender das faixas.
-            _contato.Sort((a, b) => a.Indice.CompareTo(b.Indice));
-            apoios = [.. _contato.Select(c => (c.Indice, (double)c.Area / area))];
         }
 
         if (_fundo >= x + o.X && !CaminhoLivre(x + o.X, y, z, o)) return false;
@@ -93,7 +90,15 @@ internal sealed class Montagem(Espaco espaco, long capacidadeGramas, double apoi
             if (dianteiro > eixos.LimiteDianteiroKg * 1000d) { FrentePesada = true; return false; }
             if (traseiro > eixos.LimiteTraseiroKg * 1000d) return false;
         }
-        if (y > 0 && !Aguentam(apoios, item.Peso)) return false;
+        (int, double)[] apoios = [];
+        if (y > 0)
+        {
+            // Em ordem de entrada, para o arredondamento da soma dos pesos não depender das faixas.
+            _contato.Sort((a, b) => a.Indice.CompareTo(b.Indice));
+            apoios = new (int, double)[_contato.Count];
+            for (var i = 0; i < apoios.Length; i++) apoios[i] = (_contato[i].Indice, (double)_contato[i].Area / area);
+            if (!Aguentam(apoios, item.Peso)) return false;
+        }
 
         for (var f = primeira; f <= ultima; f++) _faixas[f].Add(_colocados.Count);
         _momento = momento;

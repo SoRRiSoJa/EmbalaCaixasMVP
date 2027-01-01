@@ -2,6 +2,7 @@ using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Painel;
+using EmbalaCaixasMVP.Application.Privacidade;
 using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Infrastructure.Rotas;
@@ -57,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IFilaRepository, FilaRepository>();
         services.AddScoped<IViagemRepository, ViagemRepository>();
         services.AddScoped<IPainelRepository, PainelRepository>();
+        services.AddScoped<IPrivacidadeRepository, PrivacidadeRepository>();
 
         services.AddSingleton<IRelogio, Relogio>();
         services.AddSingleton<ISenhaServico, SenhaServico>();

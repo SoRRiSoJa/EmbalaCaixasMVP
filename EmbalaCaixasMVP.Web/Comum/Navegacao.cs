@@ -21,7 +21,7 @@ public static class Navegacao
         new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos")),
         new("Clientes", "users", new Aba("/Clientes", "Clientes"))
     ];
-    private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica, carga e preços"), new Aba("/Ajustes/Usuarios", "Usuários"));
+    private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica, carga e preços"), new Aba("/Ajustes/Usuarios", "Usuários"), new Aba("/Ajustes/Privacidade", "Privacidade"));
 
     public static Area[] Para(ClaimsPrincipal usuario) => usuario.IsInRole("ADMINISTRADOR") ? [.. Todos, Ajustes] : Todos;
 

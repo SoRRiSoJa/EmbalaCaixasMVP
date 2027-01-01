@@ -49,6 +49,25 @@ public sealed class ArrumacaoTests
     }
 
     [Fact]
+    public void Parar_quando_nao_cabe_nao_muda_a_resposta_nem_a_carga()
+    {
+        int cabem = 0, naoCabem = 0;
+        for (var semente = 1; semente <= 60; semente++)
+        {
+            var f = new Faker { Random = new Randomizer(semente) };
+            var fardos = Enumerable.Range(1, f.Random.Int(2, 6)).Select(i => new Fardo(i, $"CX {i}", new(f.Random.Int(300, 1300), f.Random.Int(250, 1000), f.Random.Int(80, 300)), f.Random.Int(3000, 15000), f.Random.Int(5, 45),
+                f.Random.Int(4, 12), f.Random.Bool(0.3f), f.Random.Int(1, 3))).ToList();
+            var opcoes = new Opcoes { TempoLimite = TimeSpan.FromMinutes(5) };
+            var (inteiro, parando) = (Planejador.Planejar([Vuc], fardos, opcoes), Planejador.Planejar([Vuc], fardos, opcoes with { SoCompleto = true }));
+            Assert.Equal(inteiro.Completo, parando.Completo);
+            if (!inteiro.Completo) { naoCabem++; continue; }
+            cabem++;
+            Assert.Equal(inteiro.Veiculos[0].Fardos, parando.Veiculos[0].Fardos);
+        }
+        Assert.True(cabem >= 8 && naoCabem >= 8, $"Sorteio sem graça: {cabem} cabem e {naoCabem} não.");
+    }
+
+    [Fact]
     public void Sem_limite_de_nucleos_definido_vale_o_padrao_recomendado()
     {
         Assert.Equal(4, new Opcoes().LimiteNucleos);

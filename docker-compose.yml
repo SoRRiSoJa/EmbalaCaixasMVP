@@ -65,10 +65,26 @@ services:
     environment:
       Api__Url: http://api:8080
       Chaves__Pasta: /chaves
+      Https__Ativo: ${HTTPS:-false}
     ports:
       - "${WEB_ENDERECO:-0.0.0.0}:${WEB_PORTA:-5390}:8080"
     volumes:
       - chaves:/chaves
+    restart: unless-stopped
+
+  # Cifra o acesso pela rede, com certificado próprio. Opcional: ./https.sh liga.
+  https:
+    profiles: [https]
+    image: caddy:2.11
+    logging: *registros
+    depends_on: [web]
+    environment:
+      ENDERECO: ${HTTPS_ENDERECO:-localhost}
+    ports:
+      - "${HTTPS_PORTA:-5443}:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - certificados:/data
     restart: unless-stopped
 
   # Distância e tempo pelas ruas. Opcional: ./mapa.sh baixa o mapa e liga. Sem ele, a distância é estimada.
@@ -90,4 +106,5 @@ services:
 volumes:
   dados:
   chaves:
+  certificados:
   mapa:

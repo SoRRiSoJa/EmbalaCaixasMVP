@@ -17,6 +17,9 @@ public static class Documento
         return limpo.Length == 0 ? null : limpo;
     }
 
+    /// <summary>CPF só com os seis números do meio. CNPJ não muda.</summary>
+    public static string? Ocultar(string? documento) => documento is { Length: 11 } ? $"***{documento[3..9]}**" : documento;
+
     public static bool Valido(string? documento) => Normalizar(documento) switch
     {
         { Length: 11 } cpf => CpfValido(cpf),
