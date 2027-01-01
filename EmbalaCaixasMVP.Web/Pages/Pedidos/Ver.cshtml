@@ -142,7 +142,7 @@ else if (p.Status is StatusPedido.CONFIRMADO or StatusPedido.EXPEDIDO or StatusP
 {
     var produzir = processo.Produtos.Where(x => x.Produzir > 0).ToList(); var prontos = processo.Produtos.Where(x => x.Produzir == 0).ToList(); var naFila = p.Status == StatusPedido.NA_FILA;
     <section class="folha" id="processo">
-        <div class="cabecalho"><div><h2>Processo de fabricação</h2><p class="apoio">@(naFila ? "Registre o início e o fim de cada etapa. Ao trocar uma máquina, o que não começou se ajusta."
+        <div class="cabecalho"><div><h2>Processo de fabricação</h2><p class="apoio">@(naFila ? "Registre o início, as pausas e o fim de cada etapa. Ao trocar uma máquina, o que não começou se ajusta."
             : produzir.Count > 0 ? "Prévia, com as máquinas disponíveis agora. O processo é guardado quando o pedido vai para a produção."
             : processo.Gravado ? "Processo usado na produção deste pedido." : "Os fardos saíram do estoque. Este é o processo de cada produto, com as máquinas de agora.")</p></div>
             @if (naFila) { <form method="post" asp-page-handler="Refazer" data-uma-vez data-confirmar="Refazer o processo? As máquinas das etapas que ainda não começaram serão escolhidas de novo pelo sistema."><button class="botao">Refazer processo</button></form> }</div>

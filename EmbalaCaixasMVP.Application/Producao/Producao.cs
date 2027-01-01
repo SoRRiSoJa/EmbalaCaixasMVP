@@ -114,7 +114,7 @@ public sealed class ProducaoHandler(IFilaRepository fila, FilaServico servico, I
         var andamento = naFila.Select(p =>
         {
             var etapas = faltas.Where(f => f.PedidoId == p.Id && f.Fardos > f.Reservado).SelectMany(f => ProcessoServico.Descrever(produtos[f.CaixaId], f.Fardos - f.Reservado, todas, [.. gravadas[(p.Id, f.CaixaId)]], false).Etapas.Where(e => !e.ChapaComprada).Select(e => (produtos[f.CaixaId].Codigo, Etapa: e))).ToList();
-            return p with { Etapas = etapas.Count, Concluidas = etapas.Count(e => e.Etapa.Registro?.ConcluidaEm is not null), Agora = [.. etapas.Where(e => e.Etapa.Registro is { ConcluidaEm: null }).Select(e => $"{e.Codigo} em {e.Etapa.Maquina}")] };
+            return p with { Etapas = etapas.Count, Concluidas = etapas.Count(e => e.Etapa.Registro?.ConcluidaEm is not null), Agora = [.. etapas.Where(e => e.Etapa.Registro is { ConcluidaEm: null }).Select(e => $"{e.Codigo} em {e.Etapa.Maquina}{(e.Etapa.Registro!.Pausa is null ? "" : ", em pausa")}")] };
         });
         return new FilaDto([.. andamento], [.. produzir.OrderByDescending(p => p.Urgente).ThenBy(p => p.EntregarAte ?? DateOnly.MaxValue).ThenBy(p => p.Codigo)]);
     }

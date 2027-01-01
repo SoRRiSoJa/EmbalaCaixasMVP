@@ -94,6 +94,8 @@ O início copia para a etapa os fardos e o tempo previsto naquela hora: mudar o 
 
 Cada máquina faz um trabalho por vez. O comando trava a linha da máquina para responder com clareza, e um índice único parcial garante a regra no banco. A tela envia a máquina que mostrava; se o processo mudou, o registro é recusado.
 
+As pausas ficam em `etapa_pausa`, no máximo uma aberta por etapa. O tempo real é o de relógio menos a soma delas. A pausa por `OUTRO_PEDIDO` marca `maquina_livre`, e o índice único deixa de contar aquela etapa: outro pedido pode começar, e a volta espera a máquina desocupar. Essa pausa não entra na soma de paradas, porque a máquina segue trabalhando.
+
 Quando todas as etapas terminam e ainda faltam fardos, uma passada nova (`rodada`) recomeça o processo sem apagar a anterior.
 
 A escolha olha um pedido por vez: não reparte a fila entre máquinas, o que seria um problema de programação da produção.

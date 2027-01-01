@@ -24,7 +24,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 
 **Processo de fabricação (`Domain/Producao`).** O produto define as operações, em ordem fixa; `Processo.Montar` escolhe as máquinas pelo menor tempo (preparo + produção), testando todos os caminhos. Conjunto não é etapa: limita a linha e a para em manutenção. Gravado em `pedido_etapa` na entrada na fila; antes é prévia; o tempo é recalculado com o que falta até a etapa começar. Custo por hora é só informativo. Largura atravessa a máquina, comprimento avança. Tipo novo de máquina: `CatalogoMaquinas`, o enum e o `check` da tabela.
 
-**Registro das etapas.** Iniciar, concluir e desfazer, na ordem (`ProcessoServico.Acoes`). Uma etapa aberta por máquina: trava da linha e índice único parcial. O início copia fardos e previsto; etapa iniciada não troca de máquina. `rodada`: passada nova para o que faltou, sem apagar a anterior. Concluir não mexe no estoque; quem mexe é o lote.
+**Registro das etapas.** Iniciar, pausar, retomar, concluir e desfazer, na ordem (`ProcessoServico.Acoes`). Uma etapa aberta por máquina: trava da linha e índice único parcial. O início copia fardos e previsto; etapa iniciada não troca de máquina. `rodada`: passada nova para o que faltou, sem apagar a anterior. Concluir não mexe no estoque; quem mexe é o lote. Pausa tem motivo e sai do tempo real; só `OUTRO_PEDIDO` libera a máquina (`maquina_livre`) e não conta como parada.
 
 **Preço.** Por peça: o do pedido, o do produto ou área × tabela por m². Preço e IPI são copiados para o pedido ao salvar.
 
@@ -94,6 +94,7 @@ Convenções:
 - [x] 1.2: horário de recebimento por cliente
 - [x] 1.3: máquinas e processo de fabricação
 - [x] 1.4: início e fim de cada etapa, previsto e real
+- [x] 1.5: pausa com motivo
 
 ## Git
 

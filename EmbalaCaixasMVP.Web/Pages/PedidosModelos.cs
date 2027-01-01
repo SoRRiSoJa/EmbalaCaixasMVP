@@ -115,8 +115,8 @@ public sealed class PedidoVerModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
 
     public async Task<IActionResult> OnPostTrocarAsync(long id, long caixa, Operacao operacao, long maquina, CancellationToken ct) =>
         Concluir(await Tentar(Api.TrocarMaquinaAsync(id, new(id, caixa, operacao, maquina), ct)), "Máquina trocada. O resto do processo foi acertado.", $"/Pedidos/{id}#processo");
-    public async Task<IActionResult> OnPostEtapaAsync(long id, long caixa, int ordem, long maquina, AcoesEtapa acao, CancellationToken ct) =>
-        Concluir(await Tentar(Api.RegistrarEtapaAsync(id, new(id, caixa, ordem, maquina, acao), ct)), RegistroVisivel.Mensagem(acao), $"/Pedidos/{id}#processo");
+    public async Task<IActionResult> OnPostEtapaAsync(long id, long caixa, int ordem, long maquina, AcoesEtapa acao, MotivoPausa? motivo, string? observacao, CancellationToken ct) =>
+        Concluir(await Tentar(Api.RegistrarEtapaAsync(id, new(id, caixa, ordem, maquina, acao, motivo, observacao), ct)), RegistroVisivel.Mensagem(acao), $"/Pedidos/{id}#processo");
     public async Task<IActionResult> OnPostPassadaAsync(long id, long caixa, CancellationToken ct) =>
         Concluir(await Tentar(Api.NovaPassadaAsync(id, new(id, caixa), ct)), "O processo recomeçou para o que ainda falta. Os registros anteriores ficaram guardados.", $"/Pedidos/{id}#processo");
     public async Task<IActionResult> OnPostRefazerAsync(long id, CancellationToken ct) =>

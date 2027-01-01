@@ -16,13 +16,30 @@ public sealed record EtapaDto(int Ordem, Operacao Operacoes, long? MaquinaId, st
 }
 
 /// <summary>Quando a etapa começou e terminou. Horas em UTC.</summary>
-public sealed record RegistroEtapa(int Fardos, DateTime IniciadaEm, string IniciadaPor, DateTime? ConcluidaEm, string? ConcluidaPor)
+/// <param name="Pausas">Na ordem em que aconteceram.</param>
+public sealed record RegistroEtapa(int Fardos, DateTime IniciadaEm, string IniciadaPor, DateTime? ConcluidaEm, string? ConcluidaPor, IReadOnlyList<PausaEtapa> Pausas)
 {
-    /// <summary>Tempo de relógio entre início e fim, com paradas. Nulo enquanto a etapa está em andamento.</summary>
-    public decimal? Minutos => ConcluidaEm is { } fim ? (decimal)(fim - IniciadaEm).TotalMinutes : null;
+    /// <summary>A pausa de agora. Nula quando a etapa está rodando ou terminou.</summary>
+    public PausaEtapa? Pausa => Pausas.FirstOrDefault(p => p.EncerradaEm is null);
+    /// <summary>Tempo entre início e fim, sem as pausas. Nulo enquanto a etapa está em andamento.</summary>
+    public decimal? Minutos => ConcluidaEm is { } fim ? Ate(fim) : null;
+    public decimal PausaMinutos(DateTime agora) => Pausas.Sum(p => p.Minutos(agora));
+    /// <summary>Tempo trabalhado até esta hora.</summary>
+    public decimal Ate(DateTime hora) => Math.Max(0, (decimal)(hora - IniciadaEm).TotalMinutes - PausaMinutos(hora));
 }
 
-[Flags] public enum AcoesEtapa { NENHUMA = 0, INICIAR = 1, CONCLUIR = 2, DESFAZER = 4 }
+/// <summary>Uma parada dentro da etapa. Horas em UTC.</summary>
+public sealed record PausaEtapa
+{
+    public MotivoPausa Motivo { get; init; }
+    public string? Observacao { get; init; }
+    public DateTime IniciadaEm { get; init; }
+    public string IniciadaPor { get; init; } = "";
+    public DateTime? EncerradaEm { get; init; }
+    public decimal Minutos(DateTime agora) => (decimal)((EncerradaEm ?? agora) - IniciadaEm).TotalMinutes;
+}
+
+[Flags] public enum AcoesEtapa { NENHUMA = 0, INICIAR = 1, CONCLUIR = 2, DESFAZER = 4, PAUSAR = 8, RETOMAR = 16 }
 
 public sealed record OpcaoMaquina(long Id, string Nome);
 
@@ -40,19 +57,22 @@ public sealed record ProcessoProduto(long CaixaId, string Codigo, string Descric
 /// <param name="Gravado">O processo foi guardado na entrada na fila. Falso é uma prévia com as máquinas de agora.</param>
 public sealed record ProcessoPedido(long PedidoId, bool Gravado, IReadOnlyList<ProcessoProduto> Produtos);
 
-/// <param name="DecorridoMinutos">Desde o início, quando a etapa está em andamento.</param>
+/// <param name="DecorridoMinutos">Trabalhado desde o início, sem as pausas, quando a etapa está em andamento.</param>
 public sealed record TarefaMaquina(long PedidoId, string Cliente, DateOnly? EntregarAte, bool Urgente, long CaixaId, string Codigo, Operacao Operacoes, int Ordem, int Quantidade, UnidadeProduto Unidade, decimal PreparoMinutos, decimal ProducaoMinutos, RegistroEtapa? Registro, decimal DecorridoMinutos, AcoesEtapa Acoes)
 {
     /// <summary>O que falta: o previsto, menos o que já passou.</summary>
     public decimal Minutos => Math.Max(0, PreparoMinutos + ProducaoMinutos - DecorridoMinutos);
 }
 
-/// <summary>Etapas concluídas nos últimos 30 dias: o tempo previsto e o de relógio.</summary>
+/// <summary>Quanto uma máquina ficou parada por um motivo, nos últimos 30 dias. Não inclui a pausa para outro pedido, em que ela trabalha.</summary>
+public sealed record ParadaMaquina(long MaquinaId, MotivoPausa Motivo, int Vezes, decimal Minutos);
+
+/// <summary>Etapas concluídas nos últimos 30 dias: o tempo previsto e o real, sem as pausas.</summary>
 public sealed record HistoricoMaquina(long MaquinaId, int Etapas, decimal PrevistoMinutos, decimal RealMinutos);
 
 /// <param name="Aviso">Por que a máquina não pode trabalhar agora.</param>
 /// <param name="Tarefas">A que está em andamento vem primeiro.</param>
-public sealed record CargaMaquina(long Id, string Nome, TipoMaquina Tipo, string? Aviso, IReadOnlyList<TarefaMaquina> Tarefas, HistoricoMaquina? Historico)
+public sealed record CargaMaquina(long Id, string Nome, TipoMaquina Tipo, string? Aviso, IReadOnlyList<TarefaMaquina> Tarefas, HistoricoMaquina? Historico, IReadOnlyList<ParadaMaquina> Paradas)
 {
     public decimal Minutos => Tarefas.Sum(t => t.Minutos);
 }
@@ -78,8 +98,11 @@ public sealed record EtapaGravada
     public string? IniciadaPor { get; init; }
     public DateTime? ConcluidaEm { get; init; }
     public string? ConcluidaPor { get; init; }
+    /// <summary>Em pausa para outro pedido passar na frente.</summary>
+    public bool MaquinaLivre { get; init; }
+    public IReadOnlyList<PausaEtapa> Pausas { get; init; } = [];
     public bool Aberta => IniciadaEm is not null && ConcluidaEm is null;
-    public RegistroEtapa? Registro => IniciadaEm is { } inicio ? new(Fardos!.Value, inicio, IniciadaPor!, ConcluidaEm, ConcluidaPor) : null;
+    public RegistroEtapa? Registro => IniciadaEm is { } inicio ? new(Fardos!.Value, inicio, IniciadaPor!, ConcluidaEm, ConcluidaPor, Pausas) : null;
 }
 
 /// <summary>Etapa em andamento, de qualquer pedido, com o que a tela da máquina mostra.</summary>
@@ -89,6 +112,8 @@ public sealed record EtapaAberta
     public long CaixaId { get; init; }
     public int Ordem { get; init; }
     public long MaquinaId { get; init; }
+    public bool MaquinaLivre { get; init; }
+    public bool EmPausa { get; init; }
     public string Cliente { get; init; } = "";
     public DateOnly? EntregarAte { get; init; }
     public bool Urgente { get; init; }
@@ -99,13 +124,17 @@ public interface IProcessoRepository
     Task<IReadOnlyList<EtapaGravada>> ListarAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct);
     /// <summary>Troca as etapas de um produto do pedido, depois das primeiras <paramref name="manter"/>.</summary>
     Task GravarAsync(long pedidoId, long caixaId, int rodada, int manter, IReadOnlyList<Etapa> etapas, CancellationToken ct);
+    /// <summary>Em cada máquina, a que a ocupa vem antes das que esperam.</summary>
     Task<IReadOnlyList<EtapaAberta>> AbertasAsync(CancellationToken ct);
     Task<IReadOnlyList<HistoricoMaquina>> HistoricoAsync(int dias, CancellationToken ct);
+    Task<IReadOnlyList<ParadaMaquina>> ParadasAsync(int dias, CancellationToken ct);
     /// <summary>Um registro por vez em cada máquina, até o fim da transação.</summary>
     Task TravarMaquinaAsync(long maquinaId, CancellationToken ct);
     Task IniciarAsync(EtapaGravada etapa, int fardos, decimal preparoMinutos, decimal producaoMinutos, long usuario, CancellationToken ct);
     Task ConcluirAsync(EtapaGravada etapa, long usuario, CancellationToken ct);
-    /// <summary>Apaga o último registro da etapa: o fim, se houver, ou o início.</summary>
+    Task PausarAsync(EtapaGravada etapa, MotivoPausa motivo, string? observacao, long usuario, CancellationToken ct);
+    Task RetomarAsync(EtapaGravada etapa, long usuario, CancellationToken ct);
+    /// <summary>Apaga o último registro da etapa: o fim, a pausa de agora ou o início, com as pausas que teve.</summary>
     Task DesfazerAsync(EtapaGravada etapa, CancellationToken ct);
     Task ApagarAsync(long pedidoId, CancellationToken ct);
 }
@@ -118,9 +147,11 @@ public sealed record ObterCargaDasMaquinas : IQuery<CargaDasMaquinas>;
 public sealed record TrocarMaquina(long PedidoId, long CaixaId, Operacao Operacao, long MaquinaId) : ICommand<Nada>;
 /// <summary>Esquece as trocas e escolhe de novo, com as máquinas de agora. O que já começou fica como está.</summary>
 public sealed record RefazerProcesso(long PedidoId) : ICommand<Nada>;
-/// <summary>Registra o início ou o fim de uma etapa, ou desfaz o último registro dela.</summary>
+/// <summary>Registra o início, a pausa, a volta ou o fim de uma etapa, ou desfaz o último registro dela.</summary>
+/// <param name="Motivo">Só na pausa.</param>
+/// <param name="Observacao">Só na pausa. Obrigatória no motivo OUTRO.</param>
 /// <param name="MaquinaId">A máquina que a pessoa viu na tela: se o processo mudou, o registro é recusado.</param>
-public sealed record RegistrarEtapa(long PedidoId, long CaixaId, int Ordem, long MaquinaId, AcoesEtapa Acao) : ICommand<Nada>;
+public sealed record RegistrarEtapa(long PedidoId, long CaixaId, int Ordem, long MaquinaId, AcoesEtapa Acao, MotivoPausa? Motivo = null, string? Observacao = null) : ICommand<Nada>;
 /// <summary>Recomeça o processo de um produto, para o que ainda falta depois de todas as etapas concluídas.</summary>
 public sealed record NovaPassada(long PedidoId, long CaixaId) : ICommand<Nada>;
 
@@ -136,7 +167,16 @@ public sealed class TrocarMaquinaValidator : AbstractValidator<TrocarMaquina>
 
 public sealed class RegistrarEtapaValidator : AbstractValidator<RegistrarEtapa>
 {
-    public RegistrarEtapaValidator() => RuleFor(c => c.Acao).Must(a => a is AcoesEtapa.INICIAR or AcoesEtapa.CONCLUIR or AcoesEtapa.DESFAZER).WithName("Ação").WithMessage("Informe iniciar, concluir ou desfazer.");
+    public RegistrarEtapaValidator()
+    {
+        RuleFor(c => c.Acao).Must(a => a != AcoesEtapa.NENHUMA && Enum.IsDefined(a)).WithName("Ação").WithMessage("Informe iniciar, pausar, retomar, concluir ou desfazer.");
+        When(c => c.Acao == AcoesEtapa.PAUSAR, () =>
+        {
+            RuleFor(c => c.Motivo).Must(m => m is { } v && Enum.IsDefined(v)).WithName("Motivo").WithMessage("Escolha o motivo da pausa.");
+            RuleFor(c => c.Observacao).MaximumLength(200).WithName("Observação");
+            RuleFor(c => c.Observacao).NotEmpty().When(c => c.Motivo == MotivoPausa.OUTRO).WithName("Observação").WithMessage("Diga qual foi o motivo da pausa.");
+        });
+    }
 }
 
 /// <summary>Monta, guarda e confere por quais máquinas cada pedido passa.</summary>
@@ -253,8 +293,9 @@ public sealed class ProcessoServico(IMaquinaRepository maquinas, IProcessoReposi
         int? Vizinha(int passo) { var j = i + passo; while (j >= 0 && j < etapas.Count && etapas[j].ChapaComprada) j += passo; return j >= 0 && j < etapas.Count ? j : null; }
         var (antes, depois, esta) = (Vizinha(-1), Registro(Vizinha(1)), Registro(i));
         if (esta is null) return naFila && etapas[i].Problema is null && (antes is null || Registro(antes) is not null) ? AcoesEtapa.INICIAR : AcoesEtapa.NENHUMA;
+        if (esta.Pausa is not null) return AcoesEtapa.RETOMAR | AcoesEtapa.DESFAZER;
         if (esta.ConcluidaEm is not null) return naFila && depois?.ConcluidaEm is null ? AcoesEtapa.DESFAZER : AcoesEtapa.NENHUMA;
-        return (antes is null || Registro(antes)?.ConcluidaEm is not null ? AcoesEtapa.CONCLUIR : AcoesEtapa.NENHUMA) | (naFila && depois is null ? AcoesEtapa.DESFAZER : AcoesEtapa.NENHUMA);
+        return AcoesEtapa.PAUSAR | (antes is null || Registro(antes)?.ConcluidaEm is not null ? AcoesEtapa.CONCLUIR : AcoesEtapa.NENHUMA) | (naFila && depois is null ? AcoesEtapa.DESFAZER : AcoesEtapa.NENHUMA);
     }
 }
 
@@ -287,12 +328,14 @@ public sealed class ProcessosHandler(ProcessoServico servico, IProcessoRepositor
         // O que está em andamento vem primeiro, mesmo de um pedido que já saiu da fila: a máquina continua ocupada.
         var abertas = await processos.AbertasAsync(ct);
         var dasAbertas = (await processos.ListarAsync([.. abertas.Select(a => a.PedidoId).Distinct()], ct)).ToLookup(e => (e.PedidoId, e.CaixaId));
+        var ocupadas = abertas.Where(a => !a.MaquinaLivre).Select(a => a.MaquinaId).ToHashSet();
         foreach (var a in abertas)
         {
             var falta = faltas[a.PedidoId].FirstOrDefault(f => f.CaixaId == a.CaixaId);
             var x = ProcessoServico.Descrever(produtos[a.CaixaId], falta is null ? 0 : falta.Fardos - falta.Reservado, todas, [.. dasAbertas[(a.PedidoId, a.CaixaId)]], falta is not null);
             var e = x.Etapas.Single(e => e.Ordem == a.Ordem);
-            tarefas[a.MaquinaId] = [new(a.PedidoId, a.Cliente, a.EntregarAte, a.Urgente, x.CaixaId, x.Codigo, e.Operacoes, e.Ordem, e.Quantidade, e.Unidade, e.PreparoMinutos, e.ProducaoMinutos, e.Registro, Math.Max(0, (decimal)(relogio.Agora.UtcDateTime - e.Registro!.IniciadaEm.ToUniversalTime()).TotalMinutes), e.Acoes)];
+            if (!tarefas.TryGetValue(a.MaquinaId, out var lista)) tarefas[a.MaquinaId] = lista = [];
+            lista.Add(new(a.PedidoId, a.Cliente, a.EntregarAte, a.Urgente, x.CaixaId, x.Codigo, e.Operacoes, e.Ordem, e.Quantidade, e.Unidade, e.PreparoMinutos, e.ProducaoMinutos, e.Registro, e.Registro!.Ate(relogio.Agora.UtcDateTime), a.MaquinaLivre && ocupadas.Contains(a.MaquinaId) ? AcoesEtapa.NENHUMA : e.Acoes));
         }
         foreach (var p in naFila)
             foreach (var f in faltas[p.Id])
@@ -304,11 +347,12 @@ public sealed class ProcessosHandler(ProcessoServico servico, IProcessoRepositor
                     if (e.MaquinaId is not { } id || e.Problema is not null || e.Registro is not null) continue;
                     if (!tarefas.TryGetValue(id, out var lista)) tarefas[id] = lista = [];
                     // O mesmo produto para vários pedidos sai em uma preparação só.
-                    lista.Add(new(p.Id, p.Cliente, p.EntregarAte, p.Urgente, x.CaixaId, x.Codigo, e.Operacoes, e.Ordem, e.Quantidade, e.Unidade, lista.Any(t => t.CaixaId == x.CaixaId && t.Operacoes == e.Operacoes) ? 0 : e.PreparoMinutos, e.ProducaoMinutos, null, 0, lista.Any(t => t.Registro is not null) ? AcoesEtapa.NENHUMA : e.Acoes));
+                    lista.Add(new(p.Id, p.Cliente, p.EntregarAte, p.Urgente, x.CaixaId, x.Codigo, e.Operacoes, e.Ordem, e.Quantidade, e.Unidade, lista.Any(t => t.CaixaId == x.CaixaId && t.Operacoes == e.Operacoes && t.Registro?.Pausa?.Motivo != MotivoPausa.OUTRO_PEDIDO) ? 0 : e.PreparoMinutos, e.ProducaoMinutos, null, 0, ocupadas.Contains(id) ? AcoesEtapa.NENHUMA : e.Acoes));
                 }
             }
         var historico = (await processos.HistoricoAsync(30, ct)).ToDictionary(h => h.MaquinaId);
-        return new CargaDasMaquinas([.. todas.Where(m => m.Ativa || tarefas.ContainsKey(m.Id) || historico.ContainsKey(m.Id)).OrderBy(m => m.Tipo).ThenBy(m => m.Nome).Select(m => new CargaMaquina(m.Id, m.Nome, m.Tipo, m.Parada, tarefas.GetValueOrDefault(m.Id) ?? [], historico.GetValueOrDefault(m.Id)))], pendencias);
+        var paradas = (await processos.ParadasAsync(30, ct)).ToLookup(p => p.MaquinaId);
+        return new CargaDasMaquinas([.. todas.Where(m => m.Ativa || tarefas.ContainsKey(m.Id) || historico.ContainsKey(m.Id) || paradas.Contains(m.Id)).OrderBy(m => m.Tipo).ThenBy(m => m.Nome).Select(m => new CargaMaquina(m.Id, m.Nome, m.Tipo, m.Parada, tarefas.GetValueOrDefault(m.Id) ?? [], historico.GetValueOrDefault(m.Id), [.. paradas[m.Id].OrderByDescending(p => p.Minutos)]))], pendencias);
     }
 
     public async Task<Resultado<Nada>> Handle(TrocarMaquina c, CancellationToken ct)
@@ -345,13 +389,15 @@ public sealed class ProcessosHandler(ProcessoServico servico, IProcessoRepositor
         if (x.Etapas.FirstOrDefault(e => e.Ordem == c.Ordem) is not { } etapa || etapa.MaquinaId != c.MaquinaId) return Erro.Regra("processo_mudou", "O processo deste pedido mudou. Confira as etapas e registre de novo.");
         if (!etapa.Acoes.HasFlag(c.Acao)) return Erro.Regra("registro_invalido", Motivo(c.Acao, etapa, falta));
         var gravada = atuais.Single(e => e.Ordem == c.Ordem);
-        var ocupa = c.Acao == AcoesEtapa.INICIAR || (c.Acao == AcoesEtapa.DESFAZER && !gravada.Aberta);
-        if (ocupa && (await processos.AbertasAsync(ct)).FirstOrDefault(a => a.MaquinaId == c.MaquinaId) is { } outra)
-            return Erro.Regra("maquina_ocupada", $"{etapa.Maquina} está com o pedido {outra.PedidoId}, {outra.Cliente}. Conclua essa etapa antes.");
+        var ocupa = c.Acao == AcoesEtapa.INICIAR || gravada.MaquinaLivre || (c.Acao == AcoesEtapa.DESFAZER && !gravada.Aberta);
+        if (ocupa && (await processos.AbertasAsync(ct)).FirstOrDefault(a => a.MaquinaId == c.MaquinaId && !a.MaquinaLivre) is { } outra)
+            return Erro.Regra("maquina_ocupada", $"{etapa.Maquina} está com o pedido {outra.PedidoId}, {outra.Cliente}{(outra.EmPausa ? ", em pausa" : "")}. Conclua essa etapa antes, ou pause com o motivo \"Outro pedido na frente\".");
         switch (c.Acao)
         {
             case AcoesEtapa.INICIAR: await processos.IniciarAsync(gravada, falta, etapa.PreparoMinutos, etapa.ProducaoMinutos, usuario.Id, ct); break;
             case AcoesEtapa.CONCLUIR: await processos.ConcluirAsync(gravada, usuario.Id, ct); break;
+            case AcoesEtapa.PAUSAR: await processos.PausarAsync(gravada, c.Motivo!.Value, string.IsNullOrWhiteSpace(c.Observacao) ? null : c.Observacao.Trim(), usuario.Id, ct); break;
+            case AcoesEtapa.RETOMAR: await processos.RetomarAsync(gravada, usuario.Id, ct); break;
             default: await processos.DesfazerAsync(gravada, ct); break;
         }
         return Nada.Valor;
@@ -363,8 +409,11 @@ public sealed class ProcessosHandler(ProcessoServico servico, IProcessoRepositor
         AcoesEtapa.INICIAR when falta == 0 => "Só dá para iniciar etapas do que ainda falta produzir, com o pedido na fila.",
         AcoesEtapa.INICIAR when e.Problema is { } p => $"A etapa não pode começar: {p}.",
         AcoesEtapa.INICIAR => "Inicie antes a etapa anterior.",
-        AcoesEtapa.CONCLUIR when e.Registro is null => "Esta etapa ainda não começou.",
-        AcoesEtapa.CONCLUIR when e.Registro.ConcluidaEm is not null => "Esta etapa já foi concluída.",
+        AcoesEtapa.CONCLUIR or AcoesEtapa.PAUSAR or AcoesEtapa.RETOMAR when e.Registro is null => "Esta etapa ainda não começou.",
+        AcoesEtapa.CONCLUIR or AcoesEtapa.PAUSAR or AcoesEtapa.RETOMAR when e.Registro.ConcluidaEm is not null => "Esta etapa já foi concluída.",
+        AcoesEtapa.PAUSAR => "Esta etapa já está em pausa.",
+        AcoesEtapa.RETOMAR => "Esta etapa não está em pausa.",
+        AcoesEtapa.CONCLUIR when e.Registro.Pausa is not null => "A etapa está em pausa. Retome antes de concluir.",
         AcoesEtapa.CONCLUIR => "Conclua antes a etapa anterior.",
         _ when e.Registro is null => "Esta etapa não tem registro para desfazer.",
         _ when falta == 0 => "O registro não pode mais ser desfeito: os fardos já entraram no estoque ou o pedido saiu da fila.",

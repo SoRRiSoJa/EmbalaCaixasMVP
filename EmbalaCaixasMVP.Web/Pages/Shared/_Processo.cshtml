@@ -22,9 +22,10 @@
             @if (registra)
             {
                 <td data-rotulo="Andamento" class="@(e.Registro is null && e.Acoes == AcoesEtapa.NENHUMA ? "vazia" : null)"><div class="andamento">
-                    @if (e.Registro is { ConcluidaEm: { } fim } r) { <p>Levou @Formatos.Minutos(r.Minutos!.Value)<small>previsto @Formatos.Minutos(e.Minutos), concluída @fim.Hora() por @r.ConcluidaPor</small></p> }
+                    @if (e.Registro is { ConcluidaEm: { } fim } r) { <p>Levou @Formatos.Minutos(r.Minutos!.Value)<small>previsto @Formatos.Minutos(e.Minutos), concluída @fim.Hora() por @r.ConcluidaPor</small>@if (r.Pausas.Count > 0) { <small>@(r.Pausas.Count == 1 ? "1 pausa" : $"{r.Pausas.Count} pausas"), @Formatos.Minutos(r.PausaMinutos(fim)) fora da conta: @string.Join(", ", r.Pausas.Select(x => x.Motivo.Rotulo().ToLowerInvariant()).Distinct())</small> }</p> }
+                    else if (e.Registro is { Pausa: { } pausa }) { <p><strong class="parada">Em pausa</strong>: @pausa.Motivo.Rotulo().ToLowerInvariant()<small>parou @pausa.IniciadaEm.Hora(), por @pausa.IniciadaPor</small>@if (pausa.Observacao is not null) { <small>@pausa.Observacao</small> }</p> }
                     else if (e.Registro is { } a) { <p><strong class="andando">Em andamento</strong><small>começou @a.IniciadaEm.Hora(), por @a.IniciadaPor</small></p> }
-                    @if (e.MaquinaId is { } maquina) { <partial name="_Registro" model='new RegistroVisivel($"/Pedidos/{Model.Pedido}?handler=Etapa", Model.Pedido!.Value, x.CaixaId, x.Codigo, e.Ordem, maquina, e.Acoes, e.Registro?.ConcluidaEm is not null)' /> }</div></td>
+                    @if (e.MaquinaId is { } maquina) { <partial name="_Registro" model='new RegistroVisivel($"/Pedidos/{Model.Pedido}?handler=Etapa", Model.Pedido!.Value, x.CaixaId, x.Codigo, e.Ordem, maquina, e.Acoes, e.Registro)' /> }</div></td>
             }
             @if (troca)
             {

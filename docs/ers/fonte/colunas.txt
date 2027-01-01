@@ -106,6 +106,17 @@ cliente|recebe_ate|time without time zone||YES
 cliente|recebe_de2|time without time zone||YES
 cliente|recebe_ate2|time without time zone||YES
 cliente|recebe_dias|smallint||NO
+etapa_pausa|id|bigint||NO
+etapa_pausa|pedido_id|bigint||NO
+etapa_pausa|caixa_id|bigint||NO
+etapa_pausa|rodada|integer||NO
+etapa_pausa|ordem|integer||NO
+etapa_pausa|motivo|character varying|20|NO
+etapa_pausa|observacao|character varying|200|YES
+etapa_pausa|iniciada_em|timestamp with time zone||NO
+etapa_pausa|iniciada_por|bigint||NO
+etapa_pausa|encerrada_em|timestamp with time zone||YES
+etapa_pausa|encerrada_por|bigint||YES
 inbox_mensagem|mensagem_id|uuid||NO
 inbox_mensagem|consumidor|character varying|100|NO
 inbox_mensagem|processado_em|timestamp with time zone||NO
@@ -213,6 +224,7 @@ pedido_etapa|iniciada_em|timestamp with time zone||YES
 pedido_etapa|iniciada_por|bigint||YES
 pedido_etapa|concluida_em|timestamp with time zone||YES
 pedido_etapa|concluida_por|bigint||YES
+pedido_etapa|maquina_livre|boolean||NO
 pedido_item|pedido_id|bigint||NO
 pedido_item|caixa_id|bigint||NO
 pedido_item|fardos|integer||NO

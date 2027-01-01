@@ -49,7 +49,7 @@ public sealed class PedidosController(ISender m) : ApiController(m)
     [HttpPost("{id:long}/processo/maquina")] public Task<ActionResult<Nada>> TrocarMaquina(long id, TrocarMaquina c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
     /// <summary>Monta o processo de novo, com as máquinas disponíveis agora.</summary>
     [HttpPost("{id:long}/processo/refazer")] public Task<ActionResult<Nada>> Refazer(long id, CancellationToken ct) => Enviar(new RefazerProcesso(id), ct);
-    /// <summary>Registra o início (INICIAR) ou o fim (CONCLUIR) de uma etapa, ou desfaz o último registro dela (DESFAZER).</summary>
+    /// <summary>Registra uma etapa: INICIAR, PAUSAR (com o motivo), RETOMAR, CONCLUIR ou DESFAZER o último registro.</summary>
     [HttpPost("{id:long}/processo/etapa")] public Task<ActionResult<Nada>> RegistrarEtapa(long id, RegistrarEtapa c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
     /// <summary>Recomeça o processo de um produto que ainda tem fardos faltando depois da última etapa.</summary>
     [HttpPost("{id:long}/processo/nova-passada")] public Task<ActionResult<Nada>> NovaPassada(long id, NovaPassada c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);

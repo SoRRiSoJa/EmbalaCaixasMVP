@@ -22,6 +22,9 @@ document.addEventListener('submit', e => {
 // Voltar pelo navegador traz a página como ficou: libera os botões.
 addEventListener('pageshow', e => { if (e.persisted) $$('form[data-enviado]').forEach(f => { delete f.dataset.enviado; $$('button', f).forEach(b => b.disabled = false); }); });
 
+// Pausa por outro motivo precisa dizer qual.
+for (const m of $$('[data-motivo]')) m.addEventListener('change', () => { $('[name=observacao]', m.form).required = m.value === 'OUTRO'; });
+
 $('[data-imprimir]')?.addEventListener('click', () => print());
 
 // CEP: preenche o endereço, sem apagar o que o serviço não conhece.
