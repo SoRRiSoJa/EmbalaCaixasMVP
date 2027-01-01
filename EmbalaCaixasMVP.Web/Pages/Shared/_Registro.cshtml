@@ -3,6 +3,7 @@
     var qual = $"etapa {Model.Ordem} de {Model.Codigo}, pedido {Model.Pedido}";
     void Campos() { @Html.AntiForgeryToken()<input type="hidden" name="pedido" value="@Model.Pedido"><input type="hidden" name="caixa" value="@Model.Caixa"><input type="hidden" name="ordem" value="@Model.Ordem"><input type="hidden" name="maquina" value="@Model.Maquina"> }
 }
+@if (Model.Registro?.Corrigida == true) { <small>Horário corrigido</small> }
 @if (Model.Acoes != AcoesEtapa.NENHUMA)
 {
     <div class="registrar">
@@ -15,7 +16,7 @@
         }
         @if (Model.Acoes.HasFlag(AcoesEtapa.DESFAZER))
         {
-            <form method="post" action="@Model.Destino" data-uma-vez data-confirmar="@(Model.Ultimo == "início" && Model.Registro?.Pausas.Count > 0 ? "Desfazer o início apaga também as pausas desta etapa. Continuar?" : null)">@{ Campos(); }
+            <form method="post" action="@Model.Destino" data-uma-vez data-confirmar="@(Model.Ultimo == "início" && (Model.Registro?.Pausas.Count > 0 || Model.Registro?.Corrigida == true) ? "Desfazer o início apaga também as pausas e as correções de horário desta etapa. Continuar?" : null)">@{ Campos(); }
                 <button class="botao" name="acao" value="DESFAZER" aria-label="Desfazer @Model.Ultimo da @qual">Desfazer @Model.Ultimo</button></form>
         }
         @if (Model.Acoes.HasFlag(AcoesEtapa.PAUSAR))
@@ -29,3 +30,4 @@
         }
     </div>
 }
+@if (Model.Registro is not null && User.IsInRole("ADMINISTRADOR")) { <a class="corrigir" href="/Producao/Horarios/@Model.Pedido/@Model.Caixa/@Model.Ordem@(Model.Destino.StartsWith("/Producao") ? "?porMaquina=true" : "")" aria-label="Corrigir horários da @qual">Corrigir horários</a> }

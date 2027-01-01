@@ -104,9 +104,22 @@ Parou a máquina no meio da etapa? Use **Pausar**, escolha o motivo e, na volta,
 | **Outro pedido na frente** | Fica livre para o pedido urgente. Este volta quando ela desocupar |
 
 - Em **Outro motivo**, escreva qual foi.
-- Retome antes de concluir. Quem esquece de retomar tira da conta um tempo que foi de trabalho.
-- **Desfazer pausa** apaga a pausa, como se a máquina não tivesse parado. Desfazer o início apaga também as pausas.
+- Retome antes de concluir. Esqueceu? Retome e peça ao administrador para corrigir a hora da volta.
+- **Desfazer pausa** apaga a pausa, como se a máquina não tivesse parado. Desfazer o início apaga também as pausas e as correções de horário.
 - A pausa por quebra não muda o cadastro. Se o conserto for demorar, ponha a máquina **em manutenção**, para os próximos processos desviarem dela.
+
+#### Corrigir um horário
+
+Só o **administrador**. Use **Corrigir horários**, ao lado da etapa, quando alguém registrou tarde ou esqueceu. Dá para mudar o início, o fim e cada pausa, mesmo depois que o pedido saiu da fábrica.
+
+![Correção dos horários de uma etapa](imagens/horarios.png)
+
+- Diga o motivo. A hora anterior, a nova, o motivo e quem corrigiu ficam guardados no fim da tela, e a etapa aparece como **Horário corrigido**.
+- As horas seguem a ordem do que aconteceu: a pausa fica entre o início e o fim, e a etapa não passa na frente da anterior.
+- Se a máquina estava com outro pedido naquela hora, a correção é recusada. Corrija antes o registro do outro.
+- Para mudar várias etapas para mais cedo, comece pela primeira. Para mais tarde, comece pela última.
+- Não dá para criar uma pausa que ninguém registrou. Com a etapa ainda aberta, pause, retome e depois corrija as duas horas.
+- Depois de **Produzir o que falta**, só os horários da passada nova podem ser corrigidos.
 
 A **Fila de produção** mostra quantas etapas cada pedido já concluiu e em que máquina está.
 
@@ -193,4 +206,4 @@ O número da carga muda a cada cálculo. Antes de começar, confira se o do pape
 
 ## Quem pode o quê
 
-O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, máquinas, veículos, saldos, ajustes e usuários.
+O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, máquinas, veículos, saldos, ajustes e usuários, e corrige horários da produção.

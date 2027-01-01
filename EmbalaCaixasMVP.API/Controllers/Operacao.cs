@@ -51,6 +51,10 @@ public sealed class PedidosController(ISender m) : ApiController(m)
     [HttpPost("{id:long}/processo/refazer")] public Task<ActionResult<Nada>> Refazer(long id, CancellationToken ct) => Enviar(new RefazerProcesso(id), ct);
     /// <summary>Registra uma etapa: INICIAR, PAUSAR (com o motivo), RETOMAR, CONCLUIR ou DESFAZER o último registro.</summary>
     [HttpPost("{id:long}/processo/etapa")] public Task<ActionResult<Nada>> RegistrarEtapa(long id, RegistrarEtapa c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
+    /// <summary>As horas registradas de uma etapa e as correções que já teve.</summary>
+    [HttpGet("{id:long}/processo/horarios"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<HorariosEtapa>> Horarios(long id, long caixa, int ordem, CancellationToken ct) => Enviar(new ObterHorarios(id, caixa, ordem), ct);
+    /// <summary>Corrige as horas registradas de uma etapa. As anteriores ficam guardadas.</summary>
+    [HttpPut("{id:long}/processo/horarios"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Corrigir(long id, CorrigirHorarios c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
     /// <summary>Recomeça o processo de um produto que ainda tem fardos faltando depois da última etapa.</summary>
     [HttpPost("{id:long}/processo/nova-passada")] public Task<ActionResult<Nada>> NovaPassada(long id, NovaPassada c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
 

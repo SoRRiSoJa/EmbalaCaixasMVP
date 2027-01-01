@@ -265,4 +265,83 @@ public sealed class MaquinaTests : IAsyncLifetime
         Assert.Null((await EtapaAsync(id)).Registro);
         Assert.Equal(0, await _api.SqlAsync<long>("select count(*) from etapa_pausa"));
     }
+
+    [Fact]
+    public async Task Administrador_corrige_horarios_sem_furar_a_ordem_nem_a_maquina()
+    {
+        var caixa = await _api.SqlAsync<long>("select id from caixa where codigo = 'CX 24'");
+        var (id, outro) = (await NaFilaAsync(caixa, 40), await NaFilaAsync(caixa, 20));
+        var x = await ProcessoAsync(id);
+        Task Registrar(long pedido, int ordem, AcoesEtapa acao, MotivoPausa? motivo = null) => Http.EnviarAsync<Nada>(Post, $"pedidos/{pedido}/processo/etapa", Registro(pedido, x, ordem, acao) with { Motivo = motivo });
+        Task<HorariosEtapa> HorasAsync(long pedido, int ordem) => Http.ObterAsync<HorariosEtapa>($"pedidos/{pedido}/processo/horarios?caixa={caixa}&ordem={ordem}");
+        CorrigirHorarios Iguais(HorariosEtapa h) => new(h.PedidoId, caixa, h.Ordem, h.Registro.IniciadaEm, h.Registro.ConcluidaEm, [.. h.Registro.Pausas.Select(p => new HorasPausa(p.Id, p.IniciadaEm, p.EncerradaEm))], "Esqueci de registrar");
+        Task Corrigir(CorrigirHorarios c) => Http.EnviarAsync<Nada>(Put, $"pedidos/{c.PedidoId}/processo/horarios", c);
+        async Task<string?> Recusar(CorrigirHorarios c) => await Http.FalharAsync(Put, $"pedidos/{c.PedidoId}/processo/horarios", c);
+        Task Hora(string tabela, string campo, long pedido, int ordem, int minutosAtras) => _api.SqlAsync<long>($"with u as (update {tabela} set {campo} = now() - interval '{minutosAtras} min' where pedido_id = {pedido} and ordem = {ordem} returning 1) select count(*) from u");
+
+        Assert.Equal("nao_encontrado", await Http.FalharAsync(HttpMethod.Get, $"pedidos/{id}/processo/horarios?caixa={caixa}&ordem=1"));
+        // O outro pedido usou a onduladeira de 300 a 240 minutos atrás; este, de 200 a 20, com uma pausa de 150 a 30.
+        await Registrar(outro, 1, AcoesEtapa.INICIAR);
+        await Registrar(outro, 1, AcoesEtapa.CONCLUIR);
+        await Hora("pedido_etapa", "iniciada_em", outro, 1, 300);
+        await Hora("pedido_etapa", "concluida_em", outro, 1, 240);
+        await Registrar(id, 1, AcoesEtapa.INICIAR);
+        await Registrar(id, 1, AcoesEtapa.PAUSAR, MotivoPausa.REFEICAO);
+        await Registrar(id, 1, AcoesEtapa.RETOMAR);
+        await Registrar(id, 1, AcoesEtapa.CONCLUIR);
+        await Registrar(id, 2, AcoesEtapa.INICIAR);
+        await Hora("pedido_etapa", "iniciada_em", id, 1, 200);
+        await Hora("etapa_pausa", "iniciada_em", id, 1, 150);
+        await Hora("etapa_pausa", "encerrada_em", id, 1, 30);
+        await Hora("pedido_etapa", "concluida_em", id, 1, 20);
+        await Hora("pedido_etapa", "iniciada_em", id, 2, 100);
+
+        var h = await HorasAsync(id, 1);
+        Assert.False(h.Registro.Corrigida);
+        Assert.InRange(h.Registro.Minutos!.Value, 59, 61);
+        var c = Iguais(h);
+        var (inicio, fim, pausa) = (c.Inicio, c.Fim!.Value, c.Pausas[0]);
+        Assert.Equal("nada_mudou", await Recusar(c));
+        Assert.Equal("validacao", await Recusar(c with { Motivo = " " }));
+        Assert.Equal("validacao", await Recusar(c with { Inicio = default }));
+        foreach (var errada in new[]
+        {
+            c with { Fim = DateTime.UtcNow.AddMinutes(10) },                                   // ainda não chegou
+            c with { Inicio = inicio.AddDays(-40) },                                           // data trocada
+            c with { Inicio = inicio.AddMinutes(80) },                                         // começa no meio da pausa
+            c with { Pausas = [pausa with { Volta = pausa.Inicio.AddMinutes(-5) }] },          // volta antes de parar
+            c with { Inicio = inicio.AddMinutes(-60) },                                        // a máquina estava com o outro
+            c with { Inicio = inicio.AddMinutes(110), Pausas = [pausa with { Inicio = pausa.Inicio.AddMinutes(65) }] } // depois da etapa 2
+        }) Assert.Equal("horario_invalido", await Recusar(errada));
+        Assert.Equal("registro_mudou", await Recusar(c with { Fim = null }));
+        Assert.Equal("registro_mudou", await Recusar(c with { Pausas = [] }));
+        Assert.Equal("registro_mudou", await Recusar(c with { Pausas = [pausa with { Volta = null }] }));
+        Assert.Empty((await HorasAsync(id, 1)).Correcoes);
+
+        // Esqueceu de retomar: a pausa foi de 30 minutos, e não de 120. A hora vai sem fuso, como na tela.
+        var volta = TimeZoneInfo.ConvertTimeFromUtc(pausa.Inicio.AddMinutes(30), TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo"));
+        await Corrigir(c with { Pausas = [pausa with { Volta = volta }] });
+        h = await HorasAsync(id, 1);
+        Assert.True(h.Registro.Corrigida);
+        Assert.InRange(h.Registro.Minutos!.Value, 149, 151);
+        Assert.Equal((inicio, fim, pausa.Inicio), (h.Registro.IniciadaEm, h.Registro.ConcluidaEm, h.Registro.Pausas[0].IniciadaEm));
+        var feita = Assert.Single(h.Correcoes);
+        Assert.Equal((RegistroCorrigido.VOLTA, (MotivoPausa?)MotivoPausa.REFEICAO, pausa.Volta!.Value, "Esqueci de registrar", "admin"), (feita.Registro, feita.Pausa, feita.Antes, feita.Motivo, feita.CorrigidaPor));
+        var maquina = (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Nome == "Onduladeira");
+        Assert.InRange(maquina.Historico!.RealMinutos, 208, 212);
+        Assert.InRange(maquina.Paradas.Single().Minutos, 29, 31);
+
+        // Uma etapa aberta também se corrige, e continua aberta.
+        var segunda = Iguais(await HorasAsync(id, 2));
+        Assert.Equal("horario_invalido", await Recusar(segunda with { Inicio = inicio.AddMinutes(-5) }));
+        await Corrigir(segunda with { Inicio = segunda.Inicio.AddMinutes(-20) });
+        Assert.Null((await HorasAsync(id, 2)).Registro.ConcluidaEm);
+
+        // O operador não corrige; desfazer o início apaga as correções.
+        var operador = await _api.CriarUsuarioAsync(NivelAcesso.OPERADOR);
+        using var r = await operador.ChamarAsync(Put, $"pedidos/{id}/processo/horarios", segunda);
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        await Registrar(id, 2, AcoesEtapa.DESFAZER);
+        Assert.Equal(0, await _api.SqlAsync<long>($"select count(*) from etapa_correcao where pedido_id = {id} and ordem = 2"));
+    }
 }

@@ -130,3 +130,52 @@ public sealed record RegistroVisivel(string Destino, long Pedido, long Caixa, st
     public string Ultimo => Registro switch { { ConcluidaEm: not null } => "fim", { Pausa: not null } => "pausa", _ => "início" };
     public static string Mensagem(AcoesEtapa acao) => acao switch { AcoesEtapa.INICIAR => "Etapa iniciada.", AcoesEtapa.CONCLUIR => "Etapa concluída.", AcoesEtapa.PAUSAR => "Etapa em pausa.", AcoesEtapa.RETOMAR => "Etapa retomada.", _ => "Registro desfeito." };
 }
+
+/// <summary>Horas do relógio da fábrica, em minutos.</summary>
+public sealed class HorariosForm
+{
+    public DateTime? Inicio { get; set; }
+    public DateTime? Fim { get; set; }
+    public List<PausaForm> Pausas { get; set; } = [];
+    public string? Motivo { get; set; }
+
+    public sealed class PausaForm
+    {
+        public long Id { get; set; }
+        public DateTime? Inicio { get; set; }
+        public DateTime? Volta { get; set; }
+    }
+
+    public static HorariosForm De(RegistroEtapa r) => new() { Inicio = r.IniciadaEm.Local(), Fim = r.ConcluidaEm?.Local(), Pausas = [.. r.Pausas.Select(p => new PausaForm { Id = p.Id, Inicio = p.IniciadaEm.Local(), Volta = p.EncerradaEm?.Local() })] };
+}
+
+public sealed class HorariosModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
+{
+    [BindProperty] public HorariosForm Horas { get; set; } = new();
+    /// <summary>Veio da tela Por máquina, e volta para ela.</summary>
+    [BindProperty(SupportsGet = true)] public bool PorMaquina { get; set; }
+    public HorariosEtapa Etapa { get; private set; } = null!;
+    public string Volta => PorMaquina ? $"/Producao/Maquinas#m{Etapa.MaquinaId}" : $"/Pedidos/{Etapa.PedidoId}#processo";
+
+    public async Task<IActionResult> OnGetAsync(long pedido, long caixa, int ordem, CancellationToken ct)
+    {
+        if (await OuNulo(Api.HorariosAsync(pedido, caixa, ordem, ct)) is not { } e) return NotFound();
+        Etapa = e;
+        Horas = HorariosForm.De(e.Registro);
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostAsync(long pedido, long caixa, int ordem, CancellationToken ct)
+    {
+        if (await OuNulo(Api.HorariosAsync(pedido, caixa, ordem, ct)) is not { } e) return NotFound();
+        Etapa = e;
+        if (ModelState.IsValid && Aceitar(await Tentar(Api.CorrigirHorariosAsync(pedido, new(pedido, caixa, ordem, Horas.Inicio ?? default, Horas.Fim, [.. Horas.Pausas.Select(p => new HorasPausa(p.Id, p.Inicio ?? default, p.Volta))], Horas.Motivo ?? ""), ct))))
+        {
+            Avisar("Horários corrigidos. Os anteriores ficaram guardados.");
+            return LocalRedirect(Volta);
+        }
+        // Se a etapa mudou no meio, as pausas enviadas não são mais as da tela.
+        if (!Horas.Pausas.Select(p => p.Id).SequenceEqual(e.Registro.Pausas.Select(p => p.Id))) Horas.Pausas = HorariosForm.De(e.Registro).Pausas;
+        return Page();
+    }
+}

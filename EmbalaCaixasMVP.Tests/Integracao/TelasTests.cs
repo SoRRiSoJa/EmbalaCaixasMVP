@@ -5,6 +5,7 @@ using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Seguranca;
 using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Arrumacao;
@@ -56,6 +57,12 @@ public sealed partial class TelasTests
         // Fila de produção e viagens, com os dados de demonstração.
         var semEstoque = await http.EnviarAsync<long>(Post, "pedidos", new SalvarPedido(null, cliente, null, null, [new(caixa, 4000)], Guid.NewGuid(), true, 5, 120));
         await http.EnviarAsync<Nada>(Post, $"pedidos/{semEstoque}/produzir");
+        // Uma etapa com pausa e com um horário já corrigido.
+        var etapa = (await http.ObterAsync<ProcessoPedido>($"pedidos/{semEstoque}/processo")).Produtos.Single().Etapas.First(e => e.Acoes.HasFlag(AcoesEtapa.INICIAR));
+        foreach (var acao in new[] { AcoesEtapa.INICIAR, AcoesEtapa.PAUSAR }) await http.EnviarAsync<Nada>(Post, $"pedidos/{semEstoque}/processo/etapa", new RegistrarEtapa(semEstoque, caixa, etapa.Ordem, etapa.MaquinaId!.Value, acao, MotivoPausa.QUEBRA, "Correia <b>das telas</b>"));
+        var horarios = $"processo/horarios?caixa={caixa}&ordem={etapa.Ordem}";
+        var registro = (await http.ObterAsync<HorariosEtapa>($"pedidos/{semEstoque}/{horarios}")).Registro;
+        await http.EnviarAsync<Nada>(HttpMethod.Put, $"pedidos/{semEstoque}/{horarios}", new CorrigirHorarios(semEstoque, caixa, etapa.Ordem, registro.IniciadaEm.AddMinutes(-15), null, [.. registro.Pausas.Select(p => new HorasPausa(p.Id, p.IniciadaEm.AddMinutes(-5), null))], "Esqueci"));
         var paraViagem = (await http.ObterAsync<Pagina<PedidoResumo>>("pedidos?status=CONFIRMADO&tamanho=100")).Itens.Where(p => p.ViagemId is null && p.Id < rascunho).Select(p => p.Id).Take(4).ToList();
         Assert.True(paraViagem.Count >= 2, "A demonstração precisa de pedidos confirmados para as viagens.");
         var plano = await http.EnviarAsync<PlanoDeViagens>(Post, "viagens/planejar", new PlanejarViagens(paraViagem, null, ModoCarga.SOLTA, Guid.NewGuid()));
@@ -83,6 +90,7 @@ public sealed partial class TelasTests
             ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}"],
             ["/Veiculos/Editar"] = ["/Veiculos/Editar", $"/Veiculos/Editar/{van}"],
             ["/Maquinas/Editar"] = ["/Maquinas/Editar", .. Enum.GetValues<TipoMaquina>().Select(t => $"/Maquinas/Editar?tipo={t}"), .. (await http.ObterAsync<List<MaquinaDto>>("maquinas")).Select(m => $"/Maquinas/Editar/{m.Id}")],
+            ["/Producao/Horarios"] = [$"/Producao/Horarios/{semEstoque}/{caixa}/{etapa.Ordem}", $"/Producao/Horarios/{semEstoque}/{caixa}/{etapa.Ordem}?porMaquina=true"],
             ["/Ajustes/Usuarios"] = ["/Ajustes/Usuarios", "/Ajustes/Usuarios?id=1"]
         };
         var telas = fabrica.Telas();
@@ -99,7 +107,7 @@ public sealed partial class TelasTests
         await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
         using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
         await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
-        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar" })
+        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", exemplos["/Producao/Horarios"][0] })
         {
             using var r = await operador.GetAsync(proibida, Ct);
             Assert.NotEqual(HttpStatusCode.OK, r.StatusCode);

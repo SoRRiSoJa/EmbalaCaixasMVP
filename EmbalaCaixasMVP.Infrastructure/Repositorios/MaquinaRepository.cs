@@ -52,6 +52,7 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
 
     private sealed class PausaLida
     {
+        public long Id { get; init; }
         public long PedidoId { get; init; }
         public long CaixaId { get; init; }
         public int Rodada { get; init; }
@@ -68,14 +69,15 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
         if (pedidos.Count == 0) return [];
         var ids = new { ids = pedidos.ToArray() };
         var pausas = (await db.ListarAsync<PausaLida>("""
-            select p.pedido_id, p.caixa_id, p.rodada, p.ordem, p.motivo, p.observacao, p.iniciada_em, u.login as iniciada_por, p.encerrada_em
+            select p.id, p.pedido_id, p.caixa_id, p.rodada, p.ordem, p.motivo, p.observacao, p.iniciada_em, u.login as iniciada_por, p.encerrada_em
               from etapa_pausa p join usuario u on u.id = p.iniciada_por where p.pedido_id = any(@ids) order by p.id
-            """, ids, ct)).ToLookup(p => (p.PedidoId, p.CaixaId, p.Rodada, p.Ordem), p => new PausaEtapa { Motivo = p.Motivo, Observacao = p.Observacao, IniciadaEm = p.IniciadaEm, IniciadaPor = p.IniciadaPor, EncerradaEm = p.EncerradaEm });
+            """, ids, ct)).ToLookup(p => (p.PedidoId, p.CaixaId, p.Rodada, p.Ordem), p => new PausaEtapa { Id = p.Id, Motivo = p.Motivo, Observacao = p.Observacao, IniciadaEm = p.IniciadaEm, IniciadaPor = p.IniciadaPor, EncerradaEm = p.EncerradaEm });
         return [.. (await EtapasAsync(ids, ct)).Select(e => e with { Pausas = [.. pausas[(e.PedidoId, e.CaixaId, e.Rodada, e.Ordem)]] })];
     }
 
     private Task<IReadOnlyList<EtapaGravada>> EtapasAsync(object ids, CancellationToken ct) => db.ListarAsync<EtapaGravada>("""
-        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por, e.maquina_livre
+        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por, e.maquina_livre,
+               exists (select 1 from etapa_correcao x where (x.pedido_id, x.caixa_id, x.rodada, x.ordem) = (e.pedido_id, e.caixa_id, e.rodada, e.ordem)) as corrigida
           from pedido_etapa e left join usuario i on i.id = e.iniciada_por left join usuario f on f.id = e.concluida_por
          where e.pedido_id = any(@ids) order by e.pedido_id, e.caixa_id, e.rodada, e.ordem
         """, ids, ct);
@@ -132,8 +134,9 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
     public async Task DesfazerAsync(EtapaGravada e, CancellationToken ct)
     {
         var emPausa = e.Registro?.Pausa is not null;
-        // O início desfeito leva junto as pausas que a etapa teve.
+        // O início desfeito leva junto as pausas e as correções que a etapa teve.
         if (e.Aberta) await db.ExecutarAsync($"delete from etapa_pausa where {Chave}{(emPausa ? " and encerrada_em is null" : "")}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
+        if (e.Aberta && !emPausa) await db.ExecutarAsync($"delete from etapa_correcao where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
         if (emPausa) await OcuparAsync(e, ct);
         else await DesfazerMarcaAsync(e, ct);
     }
@@ -141,6 +144,27 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
     private Task DesfazerMarcaAsync(EtapaGravada e, CancellationToken ct) => db.ExecutarAsync(e.Aberta
         ? $"update pedido_etapa set iniciada_em = null, iniciada_por = null, fardos = null, preparo_minutos = null, producao_minutos = null where {Chave}"
         : $"update pedido_etapa set concluida_em = null, concluida_por = null where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
+
+    public async Task<IReadOnlyList<EtapaGravada>> DaMaquinaAsync(long maquinaId, DateTime de, DateTime ate, CancellationToken ct)
+    {
+        var pedidos = await db.ListarAsync<long>("select distinct pedido_id from pedido_etapa where maquina_id = @maquinaId and iniciada_em < @ate and (concluida_em is null or concluida_em > @de)", new { maquinaId, de, ate }, ct);
+        return [.. (await ListarAsync(pedidos, ct)).Where(e => e.MaquinaId == maquinaId && e.IniciadaEm < ate && (e.ConcluidaEm is null || e.ConcluidaEm > de))];
+    }
+
+    public async Task CorrigirAsync(EtapaGravada e, RegistroEtapa horas, CancellationToken ct)
+    {
+        await db.ExecutarAsync($"update pedido_etapa set iniciada_em = @IniciadaEm, concluida_em = @ConcluidaEm where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, horas.IniciadaEm, horas.ConcluidaEm }, ct);
+        foreach (var p in horas.Pausas) await db.ExecutarAsync("update etapa_pausa set iniciada_em = @IniciadaEm, encerrada_em = @EncerradaEm where id = @Id", new { p.Id, p.IniciadaEm, p.EncerradaEm }, ct);
+    }
+
+    public Task GuardarCorrecaoAsync(EtapaGravada e, CorrecaoHora c, long usuario, CancellationToken ct) => db.ExecutarAsync(
+        "insert into etapa_correcao (pedido_id, caixa_id, rodada, ordem, registro, pausa, antes, depois, motivo, corrigida_por) values (@PedidoId, @CaixaId, @Rodada, @Ordem, @registro, @pausa, @Antes, @Depois, @Motivo, @usuario)",
+        new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, registro = c.Registro.ToString(), pausa = c.Pausa?.ToString(), c.Antes, c.Depois, c.Motivo, usuario }, ct);
+
+    public Task<IReadOnlyList<CorrecaoHora>> CorrecoesAsync(EtapaGravada e, CancellationToken ct) => db.ListarAsync<CorrecaoHora>($"""
+        select c.registro, c.pausa, c.antes, c.depois, c.motivo, c.corrigida_em, u.login as corrigida_por
+          from etapa_correcao c join usuario u on u.id = c.corrigida_por where {Chave} order by c.corrigida_em desc, c.id
+        """, new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
 
     public Task ApagarAsync(long pedidoId, CancellationToken ct) => db.ExecutarAsync("delete from pedido_etapa where pedido_id = @pedidoId", new { pedidoId }, ct);
 }

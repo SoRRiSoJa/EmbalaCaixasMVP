@@ -34,6 +34,7 @@ builder.Services.AddRazorPages(o =>
 {
     foreach (var aberta in (string[])["/Entrar", "/Erro"]) o.Conventions.AllowAnonymousToPage(aberta);
     foreach (var restrita in (string[])["/Ajustes"]) o.Conventions.AuthorizeFolder(restrita, "Administracao");
+    o.Conventions.AuthorizePage("/Producao/Horarios", "Administracao");
 }).AddMvcOptions(o =>
 {
     o.ModelBinderProviders.Insert(0, new DecimalBinderProvider());
