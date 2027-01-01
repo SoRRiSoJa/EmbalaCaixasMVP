@@ -25,6 +25,23 @@
         @if (Model.DistanciaKm is { } km) { <p class="largo">Cerca de @km.Qtd() km da fábrica.</p> }
     </section>
     <section class="folha campos">
+        <h2>Horário de recebimento</h2>
+        <p class="apoio largo">O planejamento das viagens chega dentro deste horário. Sem nada preenchido, o cliente recebe a qualquer hora.</p>
+        <campo asp-for="Cliente.RecebeDe" rotulo="Recebe a partir de" />
+        <campo asp-for="Cliente.RecebeAte" rotulo="Última chegada" ajuda="A descarga pode terminar depois." />
+        <campo asp-for="Cliente.RecebeDe2" rotulo="De novo a partir de" ajuda="Para quem fecha no almoço." />
+        <campo asp-for="Cliente.RecebeAte2" rotulo="Última chegada, no segundo período" />
+        <fieldset class="largo"><legend>Dias em que recebe</legend>
+            <input type="hidden" name="Cliente.Dias" value="0">
+            <div class="dias">
+            @foreach (var (dia, nome) in new[] { (DiasSemana.SEGUNDA, "Segunda"), (DiasSemana.TERCA, "Terça"), (DiasSemana.QUARTA, "Quarta"), (DiasSemana.QUINTA, "Quinta"), (DiasSemana.SEXTA, "Sexta"), (DiasSemana.SABADO, "Sábado"), (DiasSemana.DOMINGO, "Domingo") })
+            {
+                <label class="marcar"><input type="checkbox" name="Cliente.Dias" value="@((int)dia)" checked="@Model.Cliente.Recebe(dia)"><span>@nome</span></label>
+            }
+            </div>
+        </fieldset>
+    </section>
+    <section class="folha campos">
         <campo asp-for="Cliente.Observacao" rotulo="Observação" linhas="2" classe="largo" />
         <campo asp-for="Cliente.Ativo" rotulo="Cliente ativo" classe="largo" />
     </section>

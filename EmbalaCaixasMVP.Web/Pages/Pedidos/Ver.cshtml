@@ -11,7 +11,7 @@
     <div>
         <h1>@p.Cliente</h1>
         <p>Pedido @p.Id <partial name="_Status" model="p.Status" />@if (p.Urgente) { <b class="alerta"> Urgente</b> }</p>
-        <p class="apoio">@p.Endereco@(p.DistanciaKm is { } km ? $" (cerca de {km.Qtd()} km)" : "")</p>
+        <p class="apoio">@p.Endereco@(p.DistanciaKm is { } km ? $" (cerca de {km.Qtd()} km)" : "")@(p.Horario().Livre ? "" : $". Recebe {p.Horario().Texto()}")</p>
     </div>
     <div class="acoes">
         @if (p.Status == StatusPedido.RASCUNHO)

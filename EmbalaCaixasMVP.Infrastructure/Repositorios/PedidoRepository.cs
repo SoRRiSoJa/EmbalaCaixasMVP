@@ -36,11 +36,11 @@ public sealed class PedidoRepository(SessaoDb db, IParametrosRepository parametr
 
     public async Task<PedidoDto?> ObterAsync(long id, CancellationToken ct)
     {
-        var pedido = await db.ObterAsync<PedidoDto>("""
+        var pedido = await db.ObterAsync<PedidoDto>($"""
             select p.id, p.cliente_id, cl.nome as cliente, p.status, p.entregar_ate, p.observacao, p.aviso_carga, p.criado_em, p.confirmado_em, p.expedido_em, p.entregue_em, p.cancelado_em,
                    p.urgente, p.na_fila_em, p.desconto_pct, p.frete_cobrado, p.ipi_pct, (select vp.viagem_id from viagem_parada vp where vp.pedido_id = p.id) as viagem_id,
                    exists (select 1 from carga g where g.pedido_id = p.id) as tem_carga,
-                   concat_ws(', ', cl.logradouro, cl.numero, cl.bairro, cl.cidade || ' - ' || cl.uf) as endereco
+                   concat_ws(', ', cl.logradouro, cl.numero, cl.bairro, cl.cidade || ' - ' || cl.uf) as endereco, {ClienteRepository.Recebimento}
               from pedido p join cliente cl on cl.id = p.cliente_id where p.id = @id
             """, new { id }, ct);
         if (pedido is null) return null;

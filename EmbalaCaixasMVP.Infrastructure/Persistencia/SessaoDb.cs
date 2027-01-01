@@ -83,11 +83,23 @@ internal sealed class DateOnlyHandler : SqlMapper.TypeHandler<DateOnly>
     public override DateOnly Parse(object value) => value is DateOnly d ? d : DateOnly.FromDateTime((DateTime)value);
 }
 
+internal sealed class TimeOnlyHandler : SqlMapper.TypeHandler<TimeOnly>
+{
+    public override void SetValue(IDbDataParameter parameter, TimeOnly value)
+    {
+        parameter.DbType = DbType.Time;
+        parameter.Value = value;
+    }
+
+    public override TimeOnly Parse(object value) => value is TimeOnly t ? t : TimeOnly.FromTimeSpan((TimeSpan)value);
+}
+
 internal static class ConfiguracaoDapper
 {
     internal static void Iniciar()
     {
         DefaultTypeMap.MatchNamesWithUnderscores = true;
         SqlMapper.AddTypeHandler(new DateOnlyHandler());
+        SqlMapper.AddTypeHandler(new TimeOnlyHandler());
     }
 }

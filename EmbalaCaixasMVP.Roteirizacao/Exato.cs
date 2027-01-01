@@ -14,12 +14,15 @@ internal sealed record Viagem(int Classe, int[] Entregas, long Custo);
 /// 2. outra, sobre os conjuntos, reparte as entregas entre os veículos;
 /// 3. só então a carga é arrumada. Se não couber naquela ordem, o A* dá a próxima ordem mais barata e a divisão é refeita.
 /// O custo só sobe, então a primeira divisão em que tudo cabe é a melhor.
+/// Com horário de recebimento, o caminho da programação dinâmica é só um limite: a espera entra no A*, que segue dando as ordens da mais barata para a mais cara.
 /// </summary>
 internal sealed class Exato
 {
     public const int MaximoDeTrechos = 12;
     /// <summary>Ocupação que quase sempre cabe. Vale para conjuntos novos quando metade do tempo já passou.</summary>
     private const double OcupacaoFolgada = 0.7;
+    /// <summary>Passos do A* de cada vez e no total, para um conjunto. Só os horários de recebimento chegam perto disso.</summary>
+    private const int PassosPorVez = 2_000, PassosNoTotal = 60_000;
     private const long Nunca = long.MaxValue / 4;
 
     private readonly Contexto _x;
@@ -60,9 +63,12 @@ internal sealed class Exato
         // Primeiro, só o que é certo: volume, peso, jornada e distância. Isto dá o limite que serve de prova.
         List<(int Classe, int Conjunto)> divisao;
         long total;
+        var inicio = _x.Relogio.Elapsed;
         while (true)
         {
-            (divisao, total) = Dividir(_ => true);
+            (divisao, total) = Dividir(c => c.Limite);
+            // O limite vale a qualquer momento; com horários de recebimento, apertá-lo até o fim pode demorar.
+            if (_x.TemHorario && _x.Relogio.Elapsed - inicio > (prazo - inicio) / 3) break;
             var mudou = false;
             foreach (var (k, s) in divisao) mudou |= _tabelas[k]!.Buscar(s);
             if (!mudou) break;
@@ -70,7 +76,7 @@ internal sealed class Exato
         var minimo = total;
         if (minimo >= teto) return new([], long.MaxValue, minimo);
 
-        var inicio = _x.Relogio.Elapsed;
+        inicio = _x.Relogio.Elapsed;
         var meio = inicio + (prazo - inicio) / 2;
         while (_x.Relogio.Elapsed < prazo)
         {
@@ -78,12 +84,12 @@ internal sealed class Exato
             foreach (var (k, s) in divisao) mudou |= _tabelas[k]!.Conferir(s);
             if (!mudou) return Montar(divisao, total, minimo);
             var folgada = _x.Relogio.Elapsed > meio;
-            do (divisao, total) = Dividir(c => c.Conferido || !folgada || c.Folgado);
-            while (divisao.Count(d => _tabelas[d.Classe]!.Buscar(d.Conjunto)) > 0);
+            do (divisao, total) = Dividir(c => c.Conferido || !folgada || c.Folgado ? c.Custo : Nunca);
+            while (divisao.Count(d => _tabelas[d.Classe]!.Buscar(d.Conjunto)) > 0 && _x.Relogio.Elapsed < prazo);
             if (total >= teto) return new([], long.MaxValue, minimo);
         }
         // Acabou o tempo: a melhor divisão entre as cargas que já se sabe que cabem.
-        (divisao, total) = Dividir(c => c.Conferido);
+        (divisao, total) = Dividir(c => c.Conferido ? c.Custo : Nunca);
         return Montar(divisao, total, minimo);
     }
 
@@ -91,7 +97,7 @@ internal sealed class Exato
         new([.. divisao.Select(d => new Viagem(d.Classe, _tabelas[d.Classe]!.Ordem(d.Conjunto), _tabelas[d.Classe]!.Custo(d.Conjunto)))], total, minimo);
 
     /// <summary>Melhor divisão das entregas com os custos conhecidos até aqui. O que fica de fora paga multa.</summary>
-    private (List<(int Classe, int Conjunto)>, long Total) Dividir(Func<Candidato, bool> aceita)
+    private (List<(int Classe, int Conjunto)>, long Total) Dividir(Func<Candidato, long> valor)
     {
         var melhor = new long[_todos + 1];
         Array.Fill(melhor, Nunca);
@@ -100,7 +106,7 @@ internal sealed class Exato
         for (var k = 0; k < _tabelas.Length; k++)
         {
             if (_tabelas[k] is not { } tabela) continue;
-            var custos = tabela.Custos(aceita);
+            var custos = tabela.Custos(valor);
             for (var v = 0; v < Math.Min(_usar[k], _n); v++)
             {
                 long[] novo = [.. melhor];
@@ -136,10 +142,13 @@ internal sealed class Exato
     private sealed class Candidato
     {
         public long Custo;
+        /// <summary>Nenhuma ordem deste conjunto custa menos. Só é menor que o custo quando o A* parou antes de achar a melhor.</summary>
+        public long Limite;
         public int[]? Ordem;
         public bool Conferido, Folgado;
+        public bool Exato = true;
         public int Testadas;
-        public IEnumerator<(long Custo, int[] Ordem)>? Ordens;
+        public IEnumerator<(long Custo, int[]? Ordem)>? Ordens;
     }
 
     private sealed class Tabela
@@ -153,6 +162,8 @@ internal sealed class Exato
         /// <summary>Menor custo e menor tempo para, estando no trecho j, visitar o conjunto e voltar à fábrica.</summary>
         private readonly long[,] _falta;
         private readonly int[,] _faltaTempo;
+        /// <summary>Até quando dá para deixar o trecho j e ainda atender o conjunto dentro dos horários. Nulo quando ninguém tem horário.</summary>
+        private readonly long[,]? _prazo;
 
         public Tabela(Exato p, int classe)
         {
@@ -173,6 +184,7 @@ internal sealed class Exato
                     }
                 }
 
+            if (x.TemHorario) _prazo = Prazos();
             (_falta, _faltaTempo) = (new long[p._todos + 1, _n + 1], new int[p._todos + 1, _n + 1]);
             for (var s = 0; s <= p._todos; s++)
                 for (var j = 0; j <= _n; j++)
@@ -192,15 +204,34 @@ internal sealed class Exato
             var v = x.Classes[_k].Modelo;
             _candidatos = new Candidato?[p._todos + 1];
             for (var s = 1; s <= p._todos; s++)
-                if (p._volume[s] <= v.VolumeUtil && p._peso[s] <= v.CapacidadeGramas && p._piso[s] * 0.999999 <= v.Piso && _faltaTempo[s, _n] <= x.Jornada)
-                    _candidatos[s] = new() { Custo = _falta[s, _n] + x.Saida(_k), Folgado = p._volume[s] <= v.VolumeUtil * OcupacaoFolgada && p._peso[s] <= v.CapacidadeGramas * 0.9 };
+                if (p._volume[s] <= v.VolumeUtil && p._peso[s] <= v.CapacidadeGramas && p._piso[s] * 0.999999 <= v.Piso && _faltaTempo[s, _n] <= x.Jornada && (_prazo is null || _prazo[s, _n] >= 0))
+                    _candidatos[s] = new() { Custo = _falta[s, _n] + x.Saida(_k), Limite = _falta[s, _n] + x.Saida(_k), Folgado = p._volume[s] <= v.VolumeUtil * OcupacaoFolgada && p._peso[s] <= v.CapacidadeGramas * 0.9 };
         }
 
-        public long[] Custos(Func<Candidato, bool> aceita) => [.. _candidatos.Select(c => c is not null && aceita(c) ? c.Custo : Nunca)];
+        public long[] Custos(Func<Candidato, long> valor) => [.. _candidatos.Select(c => c is null ? Nunca : valor(c))];
         public long Custo(int s) => _candidatos[s]!.Custo;
         public int[] Ordem(int s) => _candidatos[s]!.Ordem!;
 
-        /// <summary>Garante que o conjunto tem uma ordem concreta. Verdadeiro quando isso mudou o custo.</summary>
+        private long[,] Prazos()
+        {
+            var (x, trechos, todos) = (_p._x, _p._trechos, _p._todos);
+            var prazo = new long[todos + 1, _n + 1];
+            for (var s = 0; s <= todos; s++)
+                for (var j = 0; j <= _n; j++)
+                {
+                    prazo[s, j] = s == 0 ? long.MaxValue / 4 : long.MinValue / 2;
+                    if (j < _n && (s >> j & 1) == 1) continue;
+                    foreach (var i in Membros(s))
+                    {
+                        var (limite, entregas) = (prazo[s ^ (1 << i), i], trechos[i].Entregas);
+                        for (var e = entregas.Length - 1; e >= 0; e--) limite = x.UltimaPartida(e > 0 ? entregas[e - 1] : j == _n ? -1 : trechos[j].Entregas[^1], entregas[e], limite);
+                        prazo[s, j] = Math.Max(prazo[s, j], limite);
+                    }
+                }
+            return prazo;
+        }
+
+        /// <summary>Garante que o conjunto tem uma ordem concreta. Verdadeiro quando o custo mudou ou a ordem ainda está sendo procurada.</summary>
         public bool Buscar(int s) => _candidatos[s] is { Ordem: null } && Proxima(s);
 
         private bool Proxima(int s)
@@ -210,7 +241,8 @@ internal sealed class Exato
             c.Ordens ??= EmOrdemDeCusto(s).GetEnumerator();
             if (!c.Ordens.MoveNext()) { _candidatos[s] = null; return true; }
             (c.Custo, c.Ordem) = (c.Ordens.Current.Custo + _p._x.Saida(_k), c.Ordens.Current.Ordem);
-            return c.Custo != antes;
+            if (c.Exato) c.Limite = c.Custo;
+            return c.Custo != antes || c.Ordem is null;
         }
 
         /// <summary>Arruma a carga na ordem atual. Verdadeiro quando não coube e a divisão precisa ser refeita.</summary>
@@ -218,6 +250,7 @@ internal sealed class Exato
         {
             var c = _candidatos[s]!;
             if (c.Conferido) return false;
+            if (c.Ordem is null) { Proxima(s); return true; }
             // Se não cabe nem com a ordem livre, nenhuma ordem resolve, nem um conjunto com mais entregas.
             if (c.Testadas == 0 && _p._clientes[s] > 1 && !_p._x.Cabe(_k, [.. c.Ordem!.Order()], true))
             {
@@ -232,21 +265,58 @@ internal sealed class Exato
         }
 
         /// <summary>
-        /// A* sobre as ordens de visita. O que falta percorrer é conhecido com exatidão pela programação dinâmica,
-        /// então cada ordem completa sai da fila já no lugar certo: da mais barata para a mais cara.
+        /// A* sobre as ordens de visita. O que falta percorrer vem da programação dinâmica, então cada ordem completa sai da fila já no lugar certo:
+        /// da mais barata para a mais cara. Ordem nula quer dizer que a busca continua e que nenhuma custa menos do que o valor dado.
+        /// Passando do limite, termina com as ordens achadas por aproximação.
         /// </summary>
-        private IEnumerable<(long, int[])> EmOrdemDeCusto(int conjunto)
+        private IEnumerable<(long, int[]?)> EmOrdemDeCusto(int conjunto)
         {
-            var fila = new PriorityQueue<(int Falta, int Onde, long Gasto, int Tempo, int[] Visitados), (long, int)>();
-            fila.Enqueue((conjunto, _n, 0, 0, []), (_falta[conjunto, _n], 0));
-            while (fila.TryDequeue(out var e, out var nota))
+            var fila = new PriorityQueue<Passo, (long, int)>();
+            fila.Enqueue(new(conjunto, _n, 0, 0, [], _p._x.Partida), (_falta[conjunto, _n], 0));
+            for (var passos = 1; fila.TryDequeue(out var e, out var nota); passos++)
             {
-                if (e.Falta == 0) { yield return (nota.Item1, [.. e.Visitados.SelectMany(t => _p._trechos[t].Entregas)]); continue; }
-                foreach (var i in Membros(e.Falta))
-                {
-                    var (falta, gasto, tempo) = (e.Falta ^ (1 << i), e.Gasto + _ida[e.Onde, i], e.Tempo + _tempo[e.Onde, i]);
-                    if (tempo + _faltaTempo[falta, i] <= _p._x.Jornada) fila.Enqueue((falta, i, gasto, tempo, [.. e.Visitados, i]), (gasto + _falta[falta, i], -e.Visitados.Length));
-                }
+                if (e.Falta == 0) { yield return (nota.Item1, Entregas(e)); continue; }
+                foreach (var (novo, custo) in Seguintes(e)) fila.Enqueue(novo, (custo, -novo.Visitados.Length));
+                if (passos % PassosPorVez != 0) continue;
+                if (passos >= PassosNoTotal) break;
+                yield return (nota.Item1, null);
+            }
+            if (fila.Count == 0) yield break;
+            fila.Clear();
+            _candidatos[conjunto]!.Exato = false;
+            foreach (var (passo, custo) in Aproximadas(conjunto)) yield return (custo, Entregas(passo));
+        }
+
+        /// <summary>De todos os caminhos que visitam os mesmos trechos e param no mesmo lugar, segue só com o mais barato.</summary>
+        private List<(Passo Passo, long Custo)> Aproximadas(int conjunto)
+        {
+            List<(Passo Passo, long Custo)> atuais = [(new(conjunto, _n, 0, 0, [], _p._x.Partida), 0)];
+            for (var resto = conjunto; resto > 0; resto &= resto - 1)
+                atuais = [.. atuais.SelectMany(a => Seguintes(a.Passo)).GroupBy(a => (a.Passo.Falta, a.Passo.Onde)).Select(g => g.MinBy(a => a.Custo))];
+            return [.. atuais.OrderBy(a => a.Custo)];
+        }
+
+        private int[] Entregas(Passo p) => [.. p.Visitados.SelectMany(t => _p._trechos[t].Entregas)];
+
+        /// <summary>Um caminho começado: o que falta visitar, onde está, o que gastou sem contar esperas e a que horas pode ter saído.</summary>
+        private sealed record Passo(int Falta, int Onde, long Gasto, int Tempo, int[] Visitados, Trajeto[] Trajetos);
+
+        private IEnumerable<(Passo Passo, long Custo)> Seguintes(Passo p)
+        {
+            var x = _p._x;
+            foreach (var i in Membros(p.Falta))
+            {
+                var (falta, gasto, tempo) = (p.Falta ^ (1 << i), p.Gasto + _ida[p.Onde, i], p.Tempo + _tempo[p.Onde, i]);
+                var resto = _faltaTempo[falta, i];
+                if (tempo + resto > x.Jornada) continue;
+                if (_prazo is null) { yield return (new(falta, i, gasto, tempo, [.. p.Visitados, i], p.Trajetos), gasto + _falta[falta, i]); continue; }
+
+                var (trajetos, de) = (p.Trajetos, p.Onde == _n ? -1 : _p._trechos[p.Onde].Entregas[^1]);
+                foreach (var e in _p._trechos[i].Entregas) { trajetos = x.Avancar(trajetos, de, e); de = e; }
+                // Saída que não chega a tempo nos próximos, ou que estoura a jornada, não serve mais.
+                trajetos = [.. trajetos.Where(t => t.Duracao + resto <= x.Jornada && t.De + t.Duracao <= _prazo[falta, i]).Select(t => t with { Ate = Math.Min(t.Ate, _prazo[falta, i] - t.Duracao) })];
+                // A espera só cresce daqui para a frente: o custo nunca passa do verdadeiro, e no fim é igual a ele.
+                if (trajetos.Length > 0) yield return (new(falta, i, gasto, tempo, [.. p.Visitados, i], trajetos), gasto + _falta[falta, i] + x.CustoEspera(_k, trajetos.Min(t => t.Duracao) - tempo));
             }
         }
     }

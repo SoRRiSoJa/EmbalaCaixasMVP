@@ -2,6 +2,7 @@ using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Seguranca;
+using EmbalaCaixasMVP.Domain.Cadastros;
 using EmbalaCaixasMVP.Domain.Comum;
 using EmbalaCaixasMVP.Web.Comum;
 using Microsoft.AspNetCore.Mvc;
@@ -39,18 +40,25 @@ public sealed class ClienteForm
     public string Cidade { get; set; } = "";
     public string Uf { get; set; } = "";
     public string? Observacao { get; set; }
+    public TimeOnly? RecebeDe { get; set; }
+    public TimeOnly? RecebeAte { get; set; }
+    public TimeOnly? RecebeDe2 { get; set; }
+    public TimeOnly? RecebeAte2 { get; set; }
+    public int[] Dias { get; set; } = [(int)DiasSemana.TODOS];
     public bool Ativo { get; set; } = true;
+    public bool Recebe(DiasSemana dia) => Dias.Any(d => (d & (int)dia) != 0);
 
     public static ClienteForm De(ClienteDados d) => new()
     {
         Nome = d.Nome, Documento = Formatos.MascararDocumento(d.Documento), Contato = d.Contato, Telefone = Formatos.Telefone(d.Telefone), Email = d.Email, Cep = Formatos.Cep(d.Cep), Logradouro = d.Logradouro,
-        Numero = d.Numero, Complemento = d.Complemento, Bairro = d.Bairro, Cidade = d.Cidade, Uf = d.Uf, Observacao = d.Observacao, Ativo = d.Ativo
+        Numero = d.Numero, Complemento = d.Complemento, Bairro = d.Bairro, Cidade = d.Cidade, Uf = d.Uf, Observacao = d.Observacao, Ativo = d.Ativo,
+        RecebeDe = d.Recebimento.De, RecebeAte = d.Recebimento.Ate, RecebeDe2 = d.Recebimento.De2, RecebeAte2 = d.Recebimento.Ate2, Dias = [(int)d.Recebimento.Dias]
     };
 
     public ClienteDados Dados() => new()
     {
         Nome = Nome ?? "", Documento = Documento, Contato = Contato, Telefone = Telefone, Email = Email, Cep = Cep, Logradouro = Logradouro, Numero = Numero, Complemento = Complemento, Bairro = Bairro,
-        Cidade = Cidade ?? "", Uf = Uf ?? "", Observacao = Observacao, Ativo = Ativo
+        Cidade = Cidade ?? "", Uf = Uf ?? "", Observacao = Observacao, Ativo = Ativo, Recebimento = new(RecebeDe, RecebeAte, RecebeDe2, RecebeAte2, (DiasSemana)Dias.Aggregate(0, (a, d) => a | d))
     };
 }
 
@@ -318,6 +326,8 @@ public sealed class AjustesForm
     public int MinutosParada { get; set; }
     public int MinutosCemFardos { get; set; }
     public decimal JornadaHoras { get; set; }
+    public TimeOnly SaidaDe { get; set; }
+    public TimeOnly SaidaAte { get; set; }
 }
 
 public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
@@ -336,7 +346,7 @@ public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
             PaleteComprimento = p.PaleteComprimento / 10m, PaleteLargura = p.PaleteLargura / 10m, PaleteAlturaBase = p.PaleteAlturaBase / 10m, PaleteAlturaMaxima = p.PaleteAlturaMaxima / 10m,
             PaletePeso = p.PaletePesoKg, PaleteCarga = p.PaleteCargaKg,
             PrecoE = Preco(TipoOnda.E), PrecoB = Preco(TipoOnda.B), PrecoC = Preco(TipoOnda.C), PrecoBC = Preco(TipoOnda.BC), Ipi = p.IpiPct,
-            VelocidadeMedia = p.VelocidadeMedia, MinutosParada = p.MinutosParada, MinutosCemFardos = p.MinutosCemFardos, JornadaHoras = p.JornadaHoras
+            VelocidadeMedia = p.VelocidadeMedia, MinutosParada = p.MinutosParada, MinutosCemFardos = p.MinutosCemFardos, JornadaHoras = p.JornadaHoras, SaidaDe = p.SaidaDe, SaidaAte = p.SaidaAte
         };
     }
 
@@ -349,7 +359,7 @@ public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
             PaleteComprimento = Medida.Mm(f.PaleteComprimento), PaleteLargura = Medida.Mm(f.PaleteLargura), PaleteAlturaBase = Medida.Mm(f.PaleteAlturaBase), PaleteAlturaMaxima = Medida.Mm(f.PaleteAlturaMaxima),
             PaletePesoKg = f.PaletePeso, PaleteCargaKg = f.PaleteCarga,
             Precos = [new(TipoOnda.E, f.PrecoE), new(TipoOnda.B, f.PrecoB), new(TipoOnda.C, f.PrecoC), new(TipoOnda.BC, f.PrecoBC)], IpiPct = f.Ipi,
-            VelocidadeMedia = f.VelocidadeMedia, MinutosParada = f.MinutosParada, MinutosCemFardos = f.MinutosCemFardos, JornadaHoras = f.JornadaHoras
+            VelocidadeMedia = f.VelocidadeMedia, MinutosParada = f.MinutosParada, MinutosCemFardos = f.MinutosCemFardos, JornadaHoras = f.JornadaHoras, SaidaDe = f.SaidaDe, SaidaAte = f.SaidaAte
         }, ct)))) return Page();
         Avisar("Ajustes salvos. Valem para os próximos pedidos e cargas.");
         return Redirect("/Ajustes");

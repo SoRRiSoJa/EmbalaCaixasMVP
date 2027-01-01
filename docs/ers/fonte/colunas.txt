@@ -95,6 +95,11 @@ cliente|latitude|numeric|9,6|YES
 cliente|longitude|numeric|9,6|YES
 cliente|observacao|character varying|300|YES
 cliente|ativo|boolean||NO
+cliente|recebe_de|time without time zone||YES
+cliente|recebe_ate|time without time zone||YES
+cliente|recebe_de2|time without time zone||YES
+cliente|recebe_ate2|time without time zone||YES
+cliente|recebe_dias|smallint||NO
 inbox_mensagem|mensagem_id|uuid||NO
 inbox_mensagem|consumidor|character varying|100|NO
 inbox_mensagem|processado_em|timestamp with time zone||NO
@@ -146,6 +151,8 @@ parametros|velocidade_media|integer||NO
 parametros|minutos_parada|integer||NO
 parametros|minutos_cem_fardos|integer||NO
 parametros|jornada_horas|numeric|4,1|NO
+parametros|saida_de|time without time zone||NO
+parametros|saida_ate|time without time zone||NO
 pedido|id|bigint||NO
 pedido|cliente_id|bigint||NO
 pedido|status|character varying|20|NO
@@ -216,6 +223,7 @@ viagem|usuario_id|bigint||NO
 viagem|criado_em|timestamp with time zone||NO
 viagem|saida_em|timestamp with time zone||YES
 viagem|concluida_em|timestamp with time zone||YES
+viagem|saida_prevista|timestamp with time zone||YES
 viagem_parada|viagem_id|bigint||NO
 viagem_parada|ordem|smallint||NO
 viagem_parada|pedido_id|bigint||NO
@@ -224,3 +232,4 @@ viagem_parada|metros|integer||NO
 viagem_parada|chegada_segundos|integer||NO
 viagem_parada|custo|numeric|12,2|NO
 viagem_parada|entregue_em|timestamp with time zone||YES
+viagem_parada|espera_segundos|integer||NO

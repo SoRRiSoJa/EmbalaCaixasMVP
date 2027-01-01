@@ -31,6 +31,8 @@ public sealed class PlanejarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     [BindProperty] public long[] Pedidos { get; set; } = [];
     [BindProperty] public long[] Veiculos { get; set; } = [];
     [BindProperty] public ModoCarga Modo { get; set; }
+    [BindProperty] public DateOnly Dia { get; set; }
+    [BindProperty] public TimeOnly SaidaDe { get; set; }
     [BindProperty] public Guid Chave { get; set; } = Guid.NewGuid();
     public IReadOnlyList<PedidoResumo> Lista { get; private set; } = [];
     public IReadOnlyList<VeiculoDto> Frota { get; private set; } = [];
@@ -38,6 +40,8 @@ public sealed class PlanejarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     public async Task OnGetAsync(CancellationToken ct)
     {
         await CarregarAsync(ct);
+        SaidaDe = (await Api.ParametrosAsync(ct)).SaidaDe;
+        Dia = PlanejarViagens.DiaPadrao(DateTime.UtcNow.Local(), SaidaDe);
         Pedidos = Pedido is { } p ? [p] : [.. Lista.Take(PlanejarViagensValidator.MaximoDePedidos).Select(x => x.Id)];
         Veiculos = [.. Frota.Where(v => v.PedidoId is null || Lista.Any(p => p.Id == v.PedidoId)).Select(v => v.Id)];
     }
@@ -47,7 +51,7 @@ public sealed class PlanejarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         if (Veiculos.Length == 0) ModelState.AddModelError("", "Escolha ao menos um veículo.");
         if (ModelState.IsValid)
         {
-            var r = await Tentar(Api.PlanejarViagensAsync(new(Pedidos, Veiculos, Modo, Chave), ct));
+            var r = await Tentar(Api.PlanejarViagensAsync(new(Pedidos, Veiculos, Modo, Chave, Dia, SaidaDe), ct));
             if (Aceitar(r))
             {
                 var p = r.Valor;

@@ -6,7 +6,7 @@
 2. **Tem estoque:** use **Confirmar pedido**. Os fardos ficam reservados.
 3. **Falta estoque:** use **Enviar para produção**. O que existe fica reservado, e o resto aparece em **Pedidos > Fila de produção**.
 4. **Estoque > Lotes:** registre o que a produção terminou. Os fardos vão para quem está na frente da fila, e o pedido completo é confirmado sozinho.
-5. **Viagens > Planejar entregas:** marque os pedidos e os veículos. O sistema divide tudo em viagens.
+5. **Viagens > Planejar entregas:** marque os pedidos, o dia da saída e os veículos. O sistema divide tudo em viagens.
 6. **Registrar saída**, na viagem: baixa o estoque.
 7. **Registrar entrega**, em cada cliente. A última libera o veículo.
 
@@ -20,13 +20,28 @@ O custo é o da saída, mais o dos quilômetros e o das horas de cada veículo. 
 
 ![Escolha de pedidos e veículos](imagens/planejar.png)
 
+### Horário de recebimento
+
+Em **Clientes**, informe a partir de que horas ele recebe, a última chegada aceita e os dias. Para quem fecha no almoço, use o segundo período. Sem nada preenchido, o cliente recebe a qualquer hora.
+
+Ao planejar, escolha o **dia da saída** e a **primeira saída**. Cada veículo sai dessa hora em diante, até a última saída definida em **Ajustes**, no momento que evita espera na porta do cliente. A viagem e o relatório mostram a saída e a chegada a cada entrega.
+
+- Vale a hora da **chegada**. A descarga pode terminar depois do fim.
+- Quando a espera é inevitável, ela conta no tempo e no custo, e a tela mostra quanto.
+- Depois de **Registrar saída**, as chegadas são recalculadas pela hora real. Se alguma cair fora do horário, a tela avisa.
+- Se o horário do cliente mudar depois do plano, a viagem avisa: desfaça e planeje de novo.
+
+Horário escrito só na observação não entra na conta. Passe-o para os campos do cliente.
+
+### O quanto o plano é bom
+
 Na viagem, a faixa de baixo do custo diz o quanto o plano é bom:
 
-- **Menor custo comprovado:** não existe divisão mais barata para estes pedidos, com estas distâncias e custos.
+- **Menor custo comprovado:** não existe divisão mais barata para estes pedidos, com estas distâncias, custos e horários de recebimento.
 - **Economia ainda possível de, no máximo, R$ X:** o plano pode ser o melhor, mas não deu para provar.
 - **Sem prova:** com mais de 12 pedidos por vez.
 
-Pedido sem viagem vem com o motivo. **Sem localização:** informe o CEP do cliente. **Não cabe inteiro em nenhum veículo:** use a carga própria do pedido, que aceita mais de um veículo.
+Pedido sem viagem vem com o motivo. **Sem localização:** informe o CEP do cliente. **Fora do horário de recebimento:** escolha outro dia ou outra primeira saída. **Não cabe inteiro em nenhum veículo:** use a carga própria do pedido, que aceita mais de um veículo.
 
 Para mudar uma viagem planejada, use **Desfazer viagem** e planeje de novo.
 

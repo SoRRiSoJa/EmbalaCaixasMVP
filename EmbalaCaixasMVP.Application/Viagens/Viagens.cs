@@ -1,3 +1,4 @@
+using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Pedidos;
 using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Viagens;
@@ -26,7 +27,7 @@ public sealed record ViagemResumo
     public DateTime? SaidaEm { get; init; }
 }
 
-public sealed record EntregaDto
+public sealed record EntregaDto : ComRecebimento
 {
     public int Ordem { get; init; }
     /// <summary>Pedidos do mesmo cliente, em sequência, têm a mesma parada.</summary>
@@ -42,6 +43,8 @@ public sealed record EntregaDto
     public int Metros { get; init; }
     /// <summary>Tempo desde a saída da fábrica até chegar.</summary>
     public int ChegadaSegundos { get; init; }
+    /// <summary>Parada prevista até o cliente começar a receber.</summary>
+    public int EsperaSegundos { get; init; }
     public DateOnly? EntregarAte { get; init; }
     public bool Urgente { get; init; }
     public int Fardos { get; init; }
@@ -74,16 +77,42 @@ public sealed record ViagemDto
     public decimal VolumeOcupado { get; init; }
     public decimal PesoOcupado { get; init; }
     public DateTime CriadoEm { get; init; }
+    /// <summary>Hora de saída que o plano considerou. Nula nas viagens anteriores ao horário de recebimento.</summary>
+    public DateTime? SaidaPrevista { get; init; }
     public DateTime? SaidaEm { get; init; }
     public DateTime? ConcluidaEm { get; init; }
     public string Fabrica { get; init; } = "";
     public decimal FabricaLatitude { get; init; }
     public decimal FabricaLongitude { get; init; }
     public IReadOnlyList<EntregaDto> Entregas { get; init; } = [];
+
+    /// <summary>Chegada a cada parada, pela saída registrada ou, antes dela, pela prevista. Vazio quando não há nenhuma das duas.</summary>
+    /// <param name="local">Converte para a hora da fábrica, que é a do horário de recebimento.</param>
+    public IReadOnlyDictionary<int, PrevisaoParada> Previsoes(Func<DateTime, DateTime> local)
+    {
+        var previsoes = new Dictionary<int, PrevisaoParada>();
+        if ((SaidaEm ?? SaidaPrevista) is not { } saida) return previsoes;
+        // Quem sai antes do previsto espera mais, e isso não é atraso.
+        var adiantado = SaidaPrevista - saida is { } a && a > TimeSpan.Zero ? a : TimeSpan.Zero;
+        var (agora, livre) = (local(saida), 0);
+        foreach (var e in Entregas.DistinctBy(e => e.Parada))
+        {
+            agora += TimeSpan.FromSeconds(e.ChegadaSegundos - livre);
+            var espera = e.Horario().Espera(agora);
+            var fora = espera is null || espera > TimeSpan.FromSeconds(e.EsperaSegundos + 60) + adiantado;
+            previsoes[e.Parada] = new(agora, fora ? TimeSpan.Zero : espera!.Value, fora);
+            agora += previsoes[e.Parada].Espera;
+            livre = e.ChegadaSegundos + e.EsperaSegundos;
+        }
+        return previsoes;
+    }
 }
 
+/// <param name="ForaDoHorario">Chega com o cliente fechado, sem que o plano contasse com isso.</param>
+public sealed record PrevisaoParada(DateTime Chegada, TimeSpan Espera, bool ForaDoHorario);
+
 /// <summary>O que o roteirizador precisa saber de um pedido.</summary>
-public sealed record PedidoParaRota
+public sealed record PedidoParaRota : ComRecebimento
 {
     public long Id { get; init; }
     public long ClienteId { get; init; }
@@ -93,9 +122,9 @@ public sealed record PedidoParaRota
     public decimal? Longitude { get; init; }
 }
 
-public sealed record NovaViagem(long VeiculoId, OrigemDistancias Distancias, int Metros, int Segundos, decimal Custo, Guid PlanoId, decimal PlanoCusto, decimal? PlanoMinimo, bool PlanoComprovado, long UsuarioId,
+public sealed record NovaViagem(long VeiculoId, OrigemDistancias Distancias, int Metros, int Segundos, decimal Custo, Guid PlanoId, decimal PlanoCusto, decimal? PlanoMinimo, bool PlanoComprovado, long UsuarioId, DateTimeOffset SaidaPrevista,
     IReadOnlyList<NovaEntrega> Entregas);
-public sealed record NovaEntrega(long PedidoId, int Parada, int Metros, int ChegadaSegundos, decimal Custo);
+public sealed record NovaEntrega(long PedidoId, int Parada, int Metros, int ChegadaSegundos, int EsperaSegundos, decimal Custo);
 
 /// <summary>Distância e tempo de cada ponto a cada ponto.</summary>
 public sealed record MatrizRotas(int[,] Metros, int[,] Segundos, OrigemDistancias Origem);
@@ -120,7 +149,7 @@ public interface IViagemRepository
     Task ExcluirAsync(long id, CancellationToken ct);
 }
 
-public enum MotivoSemViagem { SEM_LOCALIZACAO, NAO_CABE, LONGE_DEMAIS, SEM_VEICULO }
+public enum MotivoSemViagem { SEM_LOCALIZACAO, NAO_CABE, LONGE_DEMAIS, FORA_DO_HORARIO, SEM_VEICULO }
 
 public sealed record PedidoSemViagem(long PedidoId, string Cliente, MotivoSemViagem Motivo);
 
@@ -133,7 +162,16 @@ public sealed record ObterViagem(long Id) : IQuery<ViagemDto>;
 public sealed record ObterCargaDaViagem(long Id) : IQuery<Cargas.CargaDto>;
 
 /// <summary>Divide os pedidos entre os veículos e define a ordem de entrega. Sem veículos escolhidos, considera os disponíveis.</summary>
-public sealed record PlanejarViagens(IReadOnlyList<long> PedidoIds, IReadOnlyList<long>? VeiculoIds = null, ModoCarga Modo = ModoCarga.SOLTA, Guid? ChaveIdempotencia = null) : ICommand<PlanoDeViagens>, IIdempotente;
+/// <param name="Dia">Dia da saída. Sem ele, hoje, se a primeira saída ainda não passou, ou o próximo dia que não seja domingo.</param>
+/// <param name="SaidaDe">Primeira saída. Sem ela, vale a dos ajustes.</param>
+public sealed record PlanejarViagens(IReadOnlyList<long> PedidoIds, IReadOnlyList<long>? VeiculoIds = null, ModoCarga Modo = ModoCarga.SOLTA, Guid? ChaveIdempotencia = null, DateOnly? Dia = null, TimeOnly? SaidaDe = null) : ICommand<PlanoDeViagens>, IIdempotente
+{
+    public static DateOnly DiaPadrao(DateTime agora, TimeOnly saidaDe)
+    {
+        var dia = DateOnly.FromDateTime(agora).AddDays(TimeOnly.FromDateTime(agora) <= saidaDe ? 0 : 1);
+        return dia.DayOfWeek == DayOfWeek.Sunday ? dia.AddDays(1) : dia;
+    }
+}
 /// <summary>Apaga a viagem planejada e devolve os pedidos para nova programação.</summary>
 public sealed record DesfazerViagem(long Id) : ICommand<Nada>;
 /// <summary>Baixa o estoque de todos os pedidos e põe o veículo em rota.</summary>
@@ -145,8 +183,9 @@ public sealed class PlanejarViagensValidator : AbstractValidator<PlanejarViagens
 {
     public const int MaximoDePedidos = 100;
 
-    public PlanejarViagensValidator()
+    public PlanejarViagensValidator(IRelogio relogio)
     {
+        RuleFor(c => c.Dia).Must(d => d is null || d >= relogio.Hoje).WithMessage("O dia da saída já passou.");
         RuleFor(c => c.Modo).IsInEnum().WithName("Modo");
         RuleFor(c => c.PedidoIds).NotEmpty().WithMessage("Escolha ao menos um pedido.").Must(p => p is null || p.Count <= MaximoDePedidos).WithMessage($"Escolha no máximo {MaximoDePedidos} pedidos por vez.");
     }

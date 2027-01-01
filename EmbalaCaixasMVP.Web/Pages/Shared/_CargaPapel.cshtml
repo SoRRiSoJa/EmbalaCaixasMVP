@@ -15,16 +15,16 @@
         @if (c.Cancelado) { <p class="aviso falha">Pedido cancelado. Não carregue.</p> }
         @if (c.FardosFora > 0) { <p class="aviso falha">Carga incompleta: @c.FardosFora.Fardos() do pedido não couberam. Não libere o veículo antes de recalcular.</p> }
         <dl class="ficha">
-            @if (c.ViagemId is not null) { <div><dt>Viagem</dt><dd>@c.ViagemId</dd></div><div><dt>Percurso</dt><dd>@(c.DistanciaKm is { } km ? $"{km.Qtd()} km, ida e volta" : "–")</dd></div> }
-            else { foreach (var p in c.Paradas) { <div><dt>Pedido</dt><dd>@c.PedidoId</dd></div><div><dt>Cliente</dt><dd>@p.Cliente</dd></div><div><dt>Entregar até</dt><dd>@p.EntregarAte.Dia()</dd></div><div class="largo"><dt>Destino</dt><dd>@p.Destino</dd></div> } }
+            @if (c.ViagemId is not null) { <div><dt>Viagem</dt><dd>@c.ViagemId</dd></div><div><dt>Percurso</dt><dd>@(c.DistanciaKm is { } km ? $"{km.Qtd()} km, ida e volta" : "–")</dd></div>@if (c.SaidaPrevista is { } s) { <div><dt>Saída prevista</dt><dd>@s.Local().Quando()</dd></div> } }
+            else { foreach (var p in c.Paradas) { <div><dt>Pedido</dt><dd>@c.PedidoId</dd></div><div><dt>Cliente</dt><dd>@p.Cliente</dd></div><div><dt>Entregar até</dt><dd>@p.EntregarAte.Dia()</dd></div><div class="largo"><dt>Destino</dt><dd>@p.Destino@(p.Horario().Livre ? "" : $". Recebe {p.Horario().Texto()}")</dd></div> } }
             <div><dt>Fardos</dt><dd>@v.Fardos.Count.Qtd()@(v.Paletes.Count > 0 ? $" em {v.Paletes.Count} paletes" : "")</dd></div><div><dt>Peso</dt><dd>@v.Peso.Kg() (@v.PesoOcupado.Pct() da capacidade)</dd></div><div><dt>Volume</dt><dd>@v.VolumeOcupado.Pct() do baú</dd></div>
             <div><dt>Baú por dentro</dt><dd>@v.Comprimento.Metros() × @v.Largura.Metros() × @v.Altura.Metros() m</dd></div>
         </dl>
         @if (c.ViagemId is not null)
         {
             <table class="resumo entregas">
-                <thead><tr><th>Entrega</th><th>Cliente e destino</th><th>Pedidos</th><th>Até</th><th class="num">Fardos</th><th>Recebido por</th></tr></thead>
-                <tbody>@foreach (var p in c.Paradas) { <tr><td><span class="chapa cor-@((p.Parada - 1) % CargaModel.Cores.Length)"></span><strong>@p.Parada</strong></td><td><strong>@p.Cliente</strong><br>@p.Destino</td><td>@string.Join(", ", p.Pedidos)</td><td>@p.EntregarAte.Dia()</td><td class="num">@p.Fardos</td><td class="anotar"></td></tr> }</tbody>
+                <thead><tr><th>Entrega</th><th>Cliente e destino</th><th>Pedidos</th><th>Chegar</th><th>Até</th><th class="num">Fardos</th><th>Recebido por</th></tr></thead>
+                <tbody>@foreach (var p in c.Paradas) { <tr><td><span class="chapa cor-@((p.Parada - 1) % CargaModel.Cores.Length)"></span><strong>@p.Parada</strong></td><td><strong>@p.Cliente</strong><br>@p.Destino@if (!p.Horario().Livre) { <br><span>Recebe @p.Horario().Texto()</span> }</td><td>@string.Join(", ", p.Pedidos)</td><td>@(p.Chegada is { } q ? q.Local().HoraDesde(c.SaidaPrevista!.Value.Local()) : "–")</td><td>@p.EntregarAte.Dia()</td><td class="num">@p.Fardos</td><td class="anotar"></td></tr> }</tbody>
             </table>
         }
         <div class="desenhos">

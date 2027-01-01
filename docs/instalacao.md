@@ -22,7 +22,7 @@ O script cria o `.env` com senhas sorteadas, monta as imagens, espera tudo respo
 
 Depois de entrar:
 
-1. **Ajustes > Fábrica e carga:** nome, CEP e medidas do palete.
+1. **Ajustes > Fábrica e carga:** nome, CEP, horas de saída dos veículos e medidas do palete.
 2. **Ajustes > Usuários:** crie um acesso para cada pessoa e troque a senha do `admin`.
 3. **Estoque > Modelos de caixa**, **Veículos** e **Clientes**.
 

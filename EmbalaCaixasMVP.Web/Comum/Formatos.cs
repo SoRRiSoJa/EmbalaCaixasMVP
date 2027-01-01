@@ -16,9 +16,15 @@ public static class Formatos
     public static string Pct(this decimal fracao) => (fracao * 100).ToString("0", Br) + "%";
     public static string Dia(this DateOnly d) => d.ToString("dd/MM/yyyy", Br);
     public static string Dia(this DateOnly? d) => d?.Dia() ?? "sem data";
-    public static string DataHora(this DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc), Fuso).ToString("dd/MM/yyyy HH:mm", Br);
+    public static DateTime Local(this DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc), Fuso);
+    private static readonly string[] Dias = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+    /// <summary>Dia da semana, data e hora: "segunda, 05/01, às 07:30".</summary>
+    public static string Quando(this DateTime local) => $"{Dias[(int)local.DayOfWeek]}, {local.ToString("dd/MM", Br)}, às {local.ToString("HH:mm", Br)}";
+    /// <summary>Só a hora, ou com o dia quando muda em relação à saída.</summary>
+    public static string HoraDesde(this DateTime local, DateTime saida) => local.Date == saida.Date ? local.ToString("HH:mm", Br) : local.Quando();
+    public static string DataHora(this DateTime utc) => utc.Local().ToString("dd/MM/yyyy HH:mm", Br);
     public static string DataHora(this DateTime? utc) => utc?.DataHora() ?? "–";
-    public static DateOnly Hoje => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Fuso));
+    public static DateOnly Hoje => DateOnly.FromDateTime(DateTime.UtcNow.Local());
 
     /// <summary>Milímetros em centímetros, sem a unidade.</summary>
     public static string Cm(this int mm) => (mm / 10m).ToString("0.#", Br);
@@ -51,7 +57,7 @@ public static class Formatos
         SituacaoVeiculo.DISPONIVEL => "Disponível", SituacaoVeiculo.EM_VIAGEM => "Em viagem", SituacaoVeiculo.MANUTENCAO => "Em manutenção",
         ModeloCaixa.MALETA => "Maleta", ModeloCaixa.CORTE_VINCO => "Corte e vinco", ModeloCaixa.CHAPA => "Chapa", CorCapa.PARDA => "Parda", CorCapa.BRANCA => "Branca",
         StatusViagem.PLANEJADA => "Planejada", StatusViagem.EM_ROTA => "Em rota", StatusViagem.CONCLUIDA => "Concluída",
-        MotivoSemViagem.SEM_LOCALIZACAO => "o cliente está sem localização: informe o CEP no cadastro", MotivoSemViagem.NAO_CABE => "não cabe inteiro em nenhum dos veículos: use a carga própria do pedido", MotivoSemViagem.LONGE_DEMAIS => "ir e voltar passa da duração máxima da viagem", MotivoSemViagem.SEM_VEICULO => "faltou veículo",
+        MotivoSemViagem.SEM_LOCALIZACAO => "o cliente está sem localização: informe o CEP no cadastro", MotivoSemViagem.NAO_CABE => "não cabe inteiro em nenhum dos veículos: use a carga própria do pedido", MotivoSemViagem.LONGE_DEMAIS => "ir e voltar passa da duração máxima da viagem", MotivoSemViagem.FORA_DO_HORARIO => "não há como chegar dentro do horário de recebimento nesse dia: escolha outro dia ou outra primeira saída", MotivoSemViagem.SEM_VEICULO => "faltou veículo",
         StatusPedido.RASCUNHO => "Rascunho", StatusPedido.NA_FILA => "Na fila", StatusPedido.CONFIRMADO => "Confirmado", StatusPedido.EXPEDIDO => "Expedido", StatusPedido.ENTREGUE => "Entregue", StatusPedido.CANCELADO => "Cancelado",
         TipoMovimento.ENTRADA => "Entrada", TipoMovimento.EXPEDICAO => "Expedição", TipoMovimento.AJUSTE => "Ajuste",
         ModoCarga.SOLTA => "Fardos soltos", ModoCarga.PALETIZADA => "Paletizada",

@@ -87,7 +87,7 @@ public sealed record CargaVeiculoDto
 public sealed record EixosDto(int LimiteDianteiroKg, int LimiteTraseiroKg, IReadOnlyList<PesoNosEixos> Trechos);
 
 /// <summary>Um cliente atendido pela carga. Pode receber mais de um pedido.</summary>
-public sealed record CargaParadaDto
+public sealed record CargaParadaDto : ComRecebimento
 {
     public int Parada { get; init; }
     public string Cliente { get; init; } = "";
@@ -95,6 +95,8 @@ public sealed record CargaParadaDto
     public long[] Pedidos { get; init; } = [];
     public DateOnly? EntregarAte { get; init; }
     public int Fardos { get; init; }
+    /// <summary>Hora em que o plano chega a este cliente. Só em viagem.</summary>
+    public DateTime? Chegada { get; init; }
 }
 
 /// <summary>Carga de um pedido sozinho ou de uma viagem: um dos dois está preenchido.</summary>
@@ -104,6 +106,7 @@ public sealed record CargaDto
     public long? PedidoId { get; init; }
     public long? ViagemId { get; init; }
     public bool Cancelado { get; init; }
+    public DateTime? SaidaPrevista { get; init; }
     /// <summary>Na ordem de entrega.</summary>
     public IReadOnlyList<CargaParadaDto> Paradas { get; init; } = [];
     /// <summary>Menor custo que os limites de volume, peso e medida não descartam. Nulo quando não se aplica.</summary>

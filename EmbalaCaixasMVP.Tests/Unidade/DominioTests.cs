@@ -81,4 +81,32 @@ public sealed class DominioTests
         Assert.Equal(700, Frete.Custo(200, 2.5m, 100));
         Assert.Equal(200, Frete.Custo(200, 2.5m, null));
     }
+
+    [Fact]
+    public void Horario_de_recebimento_vira_periodos_a_partir_da_saida()
+    {
+        // Sexta, 2 de janeiro de 2026, às 9h.
+        var sexta = new DateTime(2026, 1, 2, 9, 0, 0);
+        var r = new Recebimento(new(7, 0), new(11, 0), new(13, 0), new(16, 30), DiasSemana.SEGUNDA | DiasSemana.TERCA | DiasSemana.QUARTA | DiasSemana.QUINTA | DiasSemana.SEXTA);
+        Assert.Equal([(-7200, 7200), (14_400, 27_000)], r.Periodos(sexta, 86_400)!);
+        Assert.Equal("seg a sex, das 7h às 11h e das 13h às 16h30", r.Texto());
+        Assert.Equal(TimeSpan.Zero, r.Espera(sexta));
+        Assert.Equal(TimeSpan.FromHours(1), r.Espera(sexta.AddHours(3)));
+        // Depois do fim na sexta, só na segunda.
+        Assert.Equal(new DateTime(2026, 1, 5, 7, 0, 0), sexta.AddHours(8) + r.Espera(sexta.AddHours(8)));
+        Assert.Null(new Recebimento().Periodos(sexta, 86_400));
+        Assert.Empty(new Recebimento(new(7, 0), new(8, 0), Dias: DiasSemana.DOMINGO).Periodos(sexta, 3600)!);
+        string Dias(DiasSemana d) => new Recebimento(new(7, 0), new(8, 0), Dias: d).Texto().Split(", das")[0];
+        Assert.Equal(("seg, qua e sáb", "dom", "sáb e dom"), (Dias(DiasSemana.SEGUNDA | DiasSemana.QUARTA | DiasSemana.SABADO), Dias(DiasSemana.DOMINGO), Dias(DiasSemana.DOMINGO | DiasSemana.SABADO)));
+    }
+
+    [Fact]
+    public void Horario_de_recebimento_mal_preenchido_e_recusado()
+    {
+        TimeOnly H(int h) => new(h, 0);
+        foreach (var r in new Recebimento[] { new(H(7)), new(null, H(7)), new(H(9), H(8)), new(H(8), H(8)), new(null, null, H(13), H(15)), new(H(7), H(12), H(11), H(15)), new(H(7), H(12), H(13)), new(H(7), H(8), Dias: DiasSemana.NENHUM), new(H(7), H(8), Dias: (DiasSemana)128), new(Dias: DiasSemana.SEXTA) })
+            Assert.NotNull(r.Problema());
+        Assert.Null(new Recebimento().Problema());
+        Assert.Null(new Recebimento(H(7), H(12), H(13), H(15), DiasSemana.SEXTA).Problema());
+    }
 }

@@ -5,7 +5,10 @@ namespace EmbalaCaixasMVP.Infrastructure.Repositorios;
 
 public sealed class ClienteRepository(SessaoDb db, IParametrosRepository parametros) : IClienteRepository
 {
-    private sealed record Linha
+    /// <summary>Colunas que <see cref="ComRecebimento"/> espera.</summary>
+    internal const string Recebimento = "cl.recebe_de, cl.recebe_ate, cl.recebe_de2, cl.recebe_ate2, cl.recebe_dias::int as recebe_dias";
+
+    private sealed record Linha : ComRecebimento
     {
         public long Id { get; init; }
         public string Nome { get; init; } = "";
@@ -39,12 +42,12 @@ public sealed class ClienteRepository(SessaoDb db, IParametrosRepository paramet
 
     public async Task<ClienteDto?> ObterAsync(long id, CancellationToken ct)
     {
-        if (await db.ObterAsync<Linha>("select * from cliente where id = @id", new { id }, ct) is not { } c) return null;
+        if (await db.ObterAsync<Linha>($"select cl.id, cl.nome, cl.documento, cl.contato, cl.telefone, cl.email, cl.cep, cl.logradouro, cl.numero, cl.complemento, cl.bairro, cl.cidade, cl.uf, cl.observacao, cl.ativo, cl.latitude, cl.longitude, {Recebimento} from cliente cl where cl.id = @id", new { id }, ct) is not { } c) return null;
         var fabrica = await parametros.ObterAsync(ct);
         return new(c.Id, new()
         {
             Nome = c.Nome, Documento = c.Documento, Contato = c.Contato, Telefone = c.Telefone, Email = c.Email, Cep = c.Cep, Logradouro = c.Logradouro, Numero = c.Numero,
-            Complemento = c.Complemento, Bairro = c.Bairro, Cidade = c.Cidade, Uf = c.Uf, Observacao = c.Observacao, Ativo = c.Ativo
+            Complemento = c.Complemento, Bairro = c.Bairro, Cidade = c.Cidade, Uf = c.Uf, Observacao = c.Observacao, Recebimento = c.Horario(), Ativo = c.Ativo
         }, c.Latitude, c.Longitude, Frete.DistanciaKm(fabrica.Latitude, fabrica.Longitude, c.Latitude, c.Longitude));
     }
 
@@ -52,20 +55,22 @@ public sealed class ClienteRepository(SessaoDb db, IParametrosRepository paramet
         "select exists (select 1 from cliente where documento = @documento and id is distinct from @excetoId)", new { documento, excetoId }, ct);
 
     public Task<long> InserirAsync(ClienteDados dados, decimal? latitude, decimal? longitude, CancellationToken ct) => db.ValorAsync<long>("""
-        insert into cliente (nome, documento, contato, telefone, email, cep, logradouro, numero, complemento, bairro, cidade, uf, latitude, longitude, observacao, ativo)
-        values (@Nome, @Documento, @Contato, @Telefone, @Email, @Cep, @Logradouro, @Numero, @Complemento, @Bairro, @Cidade, @Uf, @latitude, @longitude, @Observacao, @Ativo) returning id
+        insert into cliente (nome, documento, contato, telefone, email, cep, logradouro, numero, complemento, bairro, cidade, uf, latitude, longitude, observacao, ativo, recebe_de, recebe_ate, recebe_de2, recebe_ate2, recebe_dias)
+        values (@Nome, @Documento, @Contato, @Telefone, @Email, @Cep, @Logradouro, @Numero, @Complemento, @Bairro, @Cidade, @Uf, @latitude, @longitude, @Observacao, @Ativo, @De, @Ate, @De2, @Ate2, @dias) returning id
         """, Parametros(null, dados, latitude, longitude), ct);
 
     public async Task<bool> AtualizarAsync(long id, ClienteDados dados, decimal? latitude, decimal? longitude, CancellationToken ct) => await db.ExecutarAsync("""
         update cliente set nome = @Nome, documento = @Documento, contato = @Contato, telefone = @Telefone, email = @Email, cep = @Cep, logradouro = @Logradouro, numero = @Numero,
-               complemento = @Complemento, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @latitude, longitude = @longitude, observacao = @Observacao, ativo = @Ativo
+               complemento = @Complemento, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @latitude, longitude = @longitude, observacao = @Observacao, ativo = @Ativo,
+               recebe_de = @De, recebe_ate = @Ate, recebe_de2 = @De2, recebe_ate2 = @Ate2, recebe_dias = @dias
          where id = @id
         """, Parametros(id, dados, latitude, longitude), ct) == 1;
 
     private static object Parametros(long? id, ClienteDados d, decimal? latitude, decimal? longitude) => new
     {
         id, Nome = d.Nome.Trim(), d.Documento, Contato = Sql.Nulo(d.Contato), d.Telefone, Email = Sql.Nulo(d.Email), d.Cep, Logradouro = Sql.Nulo(d.Logradouro), Numero = Sql.Nulo(d.Numero),
-        Complemento = Sql.Nulo(d.Complemento), Bairro = Sql.Nulo(d.Bairro), Cidade = d.Cidade.Trim(), d.Uf, latitude, longitude, Observacao = Sql.Nulo(d.Observacao), d.Ativo
+        Complemento = Sql.Nulo(d.Complemento), Bairro = Sql.Nulo(d.Bairro), Cidade = d.Cidade.Trim(), d.Uf, latitude, longitude, Observacao = Sql.Nulo(d.Observacao), d.Ativo,
+        d.Recebimento.De, d.Recebimento.Ate, d.Recebimento.De2, d.Recebimento.Ate2, dias = (short)d.Recebimento.Dias
     };
 }
 
@@ -163,7 +168,7 @@ public sealed class ParametrosRepository(SessaoDb db) : IParametrosRepository
 {
     public async Task<ParametrosDto> ObterAsync(CancellationToken ct) => (await db.ObterAsync<ParametrosDto>("""
         select empresa, cep, logradouro, numero, bairro, cidade, uf, latitude, longitude, apoio_minimo_pct::int as apoio_minimo_pct,
-               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg, ipi_pct, velocidade_media, minutos_parada, minutos_cem_fardos, jornada_horas from parametros
+               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg, ipi_pct, velocidade_media, minutos_parada, minutos_cem_fardos, jornada_horas, saida_de, saida_ate from parametros
         """, null, ct))! with
     {
         Precos = [.. (await db.ListarAsync<(string Onda, decimal? Preco)>("select onda, preco_m2 from preco_onda", null, ct)).Select(p => new PrecoOnda(Enum.Parse<TipoOnda>(p.Onda), p.Preco)).OrderBy(p => p.Onda)]
@@ -176,7 +181,7 @@ public sealed class ParametrosRepository(SessaoDb db) : IParametrosRepository
         update parametros set empresa = @Empresa, cep = @Cep, logradouro = @Logradouro, numero = @Numero, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @Latitude, longitude = @Longitude,
                apoio_minimo_pct = @ApoioMinimoPct, palete_comprimento = @PaleteComprimento, palete_largura = @PaleteLargura, palete_altura_base = @PaleteAlturaBase,
                palete_altura_maxima = @PaleteAlturaMaxima, palete_peso_kg = @PaletePesoKg, palete_carga_kg = @PaleteCargaKg,
-               ipi_pct = @IpiPct, velocidade_media = @VelocidadeMedia, minutos_parada = @MinutosParada, minutos_cem_fardos = @MinutosCemFardos, jornada_horas = @JornadaHoras
+               ipi_pct = @IpiPct, velocidade_media = @VelocidadeMedia, minutos_parada = @MinutosParada, minutos_cem_fardos = @MinutosCemFardos, jornada_horas = @JornadaHoras, saida_de = @SaidaDe, saida_ate = @SaidaAte
         """, p with { Empresa = p.Empresa.Trim(), Logradouro = Sql.Nulo(p.Logradouro), Numero = Sql.Nulo(p.Numero), Bairro = Sql.Nulo(p.Bairro), Cidade = Sql.Nulo(p.Cidade), Uf = Sql.Nulo(p.Uf) }, ct);
     }
 }

@@ -21,15 +21,15 @@ public sealed class ViagemRepository(SessaoDb db) : IViagemRepository
     {
         var viagem = await db.ObterAsync<ViagemDto>("""
             select g.id, g.status, g.veiculo_id, v.descricao as veiculo, v.placa, g.distancias, g.metros, g.segundos, g.custo, g.plano_id, g.plano_custo, g.plano_minimo, g.plano_comprovado,
-                   (select count(*)::int from viagem o where o.plano_id = g.plano_id) as viagens_do_plano, c.modo, cv.volume_ocupado, cv.peso_ocupado, g.criado_em, g.saida_em, g.concluida_em,
+                   (select count(*)::int from viagem o where o.plano_id = g.plano_id) as viagens_do_plano, c.modo, cv.volume_ocupado, cv.peso_ocupado, g.criado_em, g.saida_prevista, g.saida_em, g.concluida_em,
                    f.empresa as fabrica, coalesce(f.latitude, 0) as fabrica_latitude, coalesce(f.longitude, 0) as fabrica_longitude
               from viagem g join veiculo v on v.id = g.veiculo_id join carga c on c.viagem_id = g.id join carga_veiculo cv on cv.carga_id = c.id cross join parametros f where g.id = @id
             """, new { id }, ct);
         return viagem is null ? null : viagem with
         {
-            Entregas = await db.ListarAsync<EntregaDto>("""
+            Entregas = await db.ListarAsync<EntregaDto>($"""
                 select vp.ordem::int as ordem, vp.parada::int as parada, vp.pedido_id, cl.nome as cliente, concat_ws(', ', cl.logradouro, cl.numero, cl.bairro, cl.cidade || ' - ' || cl.uf) as endereco, cl.cidade || ' - ' || cl.uf as cidade,
-                       p.observacao, coalesce(cl.latitude, 0) as latitude, coalesce(cl.longitude, 0) as longitude, vp.metros, vp.chegada_segundos, p.entregar_ate, p.urgente, t.fardos, t.peso_kg, vp.custo, vp.entregue_em,
+                       p.observacao, coalesce(cl.latitude, 0) as latitude, coalesce(cl.longitude, 0) as longitude, vp.metros, vp.chegada_segundos, vp.espera_segundos, {ClienteRepository.Recebimento}, p.entregar_ate, p.urgente, t.fardos, t.peso_kg, vp.custo, vp.entregue_em,
                        t.produtos - round(t.produtos * p.desconto_pct / 100, 2) + p.frete_cobrado as receita
                   from viagem_parada vp join pedido p on p.id = vp.pedido_id join cliente cl on cl.id = p.cliente_id
                   cross join lateral (select sum(i.fardos)::int as fardos, round(sum(i.fardos * c.fardo_peso / 1000.0), 0) as peso_kg,
@@ -43,7 +43,7 @@ public sealed class ViagemRepository(SessaoDb db) : IViagemRepository
     public Task<Viagem?> TravarAsync(long id, CancellationToken ct) => db.ObterAsync<Viagem>("select id, veiculo_id, status from viagem where id = @id for update", new { id }, ct);
 
     public Task<IReadOnlyList<PedidoParaRota>> PedidosParaRotaAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct) => db.ListarAsync<PedidoParaRota>(
-        "select p.id, p.cliente_id, cl.nome as cliente, p.urgente, cl.latitude, cl.longitude from pedido p join cliente cl on cl.id = p.cliente_id where p.id = any(@pedidos) order by p.id", new { pedidos = pedidos.ToArray() }, ct);
+        $"select p.id, p.cliente_id, cl.nome as cliente, p.urgente, cl.latitude, cl.longitude, {ClienteRepository.Recebimento} from pedido p join cliente cl on cl.id = p.cliente_id where p.id = any(@pedidos) order by p.id", new { pedidos = pedidos.ToArray() }, ct);
 
     public Task<IReadOnlyList<(long PedidoId, bool Entregue)>> PedidosAsync(long id, CancellationToken ct) =>
         db.ListarAsync<(long, bool)>("select pedido_id, entregue_em is not null from viagem_parada where viagem_id = @id order by pedido_id", new { id }, ct);
@@ -51,14 +51,14 @@ public sealed class ViagemRepository(SessaoDb db) : IViagemRepository
     public async Task<long> InserirAsync(NovaViagem v, CancellationToken ct)
     {
         var id = await db.ValorAsync<long>("""
-            insert into viagem (veiculo_id, distancias, metros, segundos, custo, plano_id, plano_custo, plano_minimo, plano_comprovado, usuario_id)
-            values (@VeiculoId, @distancias, @Metros, @Segundos, @Custo, @PlanoId, @PlanoCusto, @PlanoMinimo, @PlanoComprovado, @UsuarioId) returning id
-            """, new { v.VeiculoId, distancias = v.Distancias.ToString(), v.Metros, v.Segundos, v.Custo, v.PlanoId, v.PlanoCusto, v.PlanoMinimo, v.PlanoComprovado, v.UsuarioId }, ct);
+            insert into viagem (veiculo_id, distancias, metros, segundos, custo, plano_id, plano_custo, plano_minimo, plano_comprovado, usuario_id, saida_prevista)
+            values (@VeiculoId, @distancias, @Metros, @Segundos, @Custo, @PlanoId, @PlanoCusto, @PlanoMinimo, @PlanoComprovado, @UsuarioId, @saida) returning id
+            """, new { v.VeiculoId, distancias = v.Distancias.ToString(), v.Metros, v.Segundos, v.Custo, v.PlanoId, v.PlanoCusto, v.PlanoMinimo, v.PlanoComprovado, v.UsuarioId, saida = v.SaidaPrevista.UtcDateTime }, ct);
         for (var i = 0; i < v.Entregas.Count; i++)
         {
             var e = v.Entregas[i];
-            await db.ExecutarAsync("insert into viagem_parada (viagem_id, ordem, pedido_id, parada, metros, chegada_segundos, custo) values (@id, @ordem, @PedidoId, @Parada, @Metros, @ChegadaSegundos, @Custo)",
-                new { id, ordem = i + 1, e.PedidoId, e.Parada, e.Metros, e.ChegadaSegundos, e.Custo }, ct);
+            await db.ExecutarAsync("insert into viagem_parada (viagem_id, ordem, pedido_id, parada, metros, chegada_segundos, espera_segundos, custo) values (@id, @ordem, @PedidoId, @Parada, @Metros, @ChegadaSegundos, @EsperaSegundos, @Custo)",
+                new { id, ordem = i + 1, e.PedidoId, e.Parada, e.Metros, e.ChegadaSegundos, e.EsperaSegundos, e.Custo }, ct);
         }
         return id;
     }

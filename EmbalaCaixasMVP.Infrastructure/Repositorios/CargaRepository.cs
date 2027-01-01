@@ -80,11 +80,11 @@ public sealed class CargaRepository(SessaoDb db) : ICargaRepository
     private async Task<CargaDto?> ObterAsync(string dono, long donoId, CancellationToken ct)
     {
         var carga = await db.ObterAsync<CargaDto>($"""
-            select g.id, g.pedido_id, g.viagem_id, g.custo_minimo, exists (select 1 from pedido p where p.id = g.pedido_id and p.status = 'CANCELADO') as cancelado, g.modo, g.distancia_km, g.custo, g.fardos as fardos_alocados, g.fardos_fora, g.duracao_ms, g.criado_em from carga g where {dono} = @donoId
+            select g.id, g.pedido_id, g.viagem_id, g.custo_minimo, exists (select 1 from pedido p where p.id = g.pedido_id and p.status = 'CANCELADO') as cancelado, g.modo, g.distancia_km, g.custo, g.fardos as fardos_alocados, g.fardos_fora, g.duracao_ms, g.criado_em, (select vg.saida_prevista from viagem vg where vg.id = g.viagem_id) as saida_prevista from carga g where {dono} = @donoId
             """, new { donoId }, ct);
         if (carga is null) return null;
         // O pedido sozinho é uma viagem de uma parada.
-        const string Pedidos = "(select @PedidoId::bigint as pedido_id, 1::smallint as parada where @PedidoId::bigint is not null union all select vp.pedido_id, vp.parada from viagem_parada vp where vp.viagem_id = @ViagemId)";
+        const string Pedidos = "(select @PedidoId::bigint as pedido_id, 1::smallint as parada, null::timestamptz as chegada where @PedidoId::bigint is not null union all select vp.pedido_id, vp.parada, vg.saida_prevista + vp.chegada_segundos * interval '1 second' from viagem_parada vp join viagem vg on vg.id = vp.viagem_id where vp.viagem_id = @ViagemId)";
         var chave = new { carga.PedidoId, carga.ViagemId };
         var eixos = (await db.ListarAsync<LinhaEixos>("select id, eixos::text as eixos from carga_veiculo where carga_id = @Id and eixos is not null", new { carga.Id }, ct)).ToDictionary(x => x.Id, x => JsonSerializer.Deserialize<EixosDto>(x.Eixos, Json));
         var extras = (await db.ObterAsync<Extras>("select sobras::text as sobras, combinacoes::text as combinacoes from carga where id = @Id", new { carga.Id }, ct))!;
@@ -114,7 +114,7 @@ public sealed class CargaRepository(SessaoDb db) : ICargaRepository
             Caixas = await db.ListarAsync<CargaCaixaDto>(
                 $"select c.id, c.codigo, c.descricao, c.caixas_por_fardo, sum(i.fardos)::int as fardos, c.fardo_peso from {Pedidos} d join pedido_item i on i.pedido_id = d.pedido_id join caixa c on c.id = i.caixa_id group by c.id order by upper(c.codigo)", chave, ct),
             Paradas = await db.ListarAsync<CargaParadaDto>($"""
-                select d.parada::int as parada, cl.nome as cliente, concat_ws(', ', cl.logradouro, cl.numero, cl.bairro, cl.cidade || ' - ' || cl.uf) as destino, array_agg(p.id order by p.id) as pedidos, min(p.entregar_ate) as entregar_ate,
+                select d.parada::int as parada, cl.nome as cliente, concat_ws(', ', cl.logradouro, cl.numero, cl.bairro, cl.cidade || ' - ' || cl.uf) as destino, array_agg(p.id order by p.id) as pedidos, min(p.entregar_ate) as entregar_ate, min(d.chegada) as chegada, {ClienteRepository.Recebimento},
                        sum((select sum(i.fardos) from pedido_item i where i.pedido_id = p.id))::int as fardos
                   from {Pedidos} d join pedido p on p.id = d.pedido_id join cliente cl on cl.id = p.cliente_id group by d.parada, cl.id order by d.parada
                 """, chave, ct)

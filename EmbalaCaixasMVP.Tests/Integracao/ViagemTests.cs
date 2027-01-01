@@ -7,6 +7,7 @@ using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Pedidos;
 using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Viagens;
+using EmbalaCaixasMVP.Domain.Cadastros;
 using EmbalaCaixasMVP.Domain.Comum;
 using EmbalaCaixasMVP.Infrastructure.Rotas;
 using Microsoft.Extensions.Configuration;
@@ -94,6 +95,53 @@ public sealed class ViagemTests(ApiFixture api)
         Assert.Equal(StatusViagem.CONCLUIDA, (await Http.ObterAsync<ViagemDto>($"viagens/{id}")).Status);
         Assert.Equal((SituacaoVeiculo.DISPONIVEL, null), await Http.ObterAsync<VeiculoDto>($"veiculos/{veiculo}") is var livre ? (livre.Situacao, livre.ViagemId) : default);
         Assert.Contains((await Http.ObterAsync<Pagina<ViagemResumo>>("viagens?status=CONCLUIDA")).Itens, x => x.Id == id && x.Entregues == 3);
+    }
+
+    [Fact]
+    public async Task Viagem_chega_no_horario_de_recebimento_e_avisa_quando_ele_muda()
+    {
+        var caixa = await CaixaAsync();
+        await LoteAsync(caixa, 60);
+        var veiculo = await VeiculoAsync();
+        var (tarde, manha, fechado) = (await ClienteAsync(-22.20m, -51.20m), await ClienteAsync(-22.35m, -50.90m), await ClienteAsync(-22.30m, -51.00m));
+        var dia = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(3);
+        var so = (DiasSemana)(1 << (int)dia.DayOfWeek);
+        // O que recebe à tarde é o mais perto: sem horário, seria o primeiro ou o último conforme o custo.
+        foreach (var (id, r) in new[] { (tarde, new Recebimento(new(14, 0), new(17, 0), Dias: so)), (manha, new Recebimento(new(7, 0), new(9, 0), new(10, 0), new(11, 0), so)), (fechado, new Recebimento(new(7, 0), new(17, 0), Dias: DiasSemana.TODOS & ~so)) })
+        {
+            var atual = await Http.ObterAsync<ClienteDto>($"clientes/{id}");
+            await api.SqlAsync<long>($"update cliente set cep = '19000000' where id = {id} returning id");
+            await Http.EnviarAsync<long>(Put, $"clientes/{id}", atual.Dados with { Cep = "19000000", Recebimento = r });
+            Assert.Equal(r, (await Http.ObterAsync<ClienteDto>($"clientes/{id}")).Dados.Recebimento);
+        }
+        long[] pedidos = [await ConfirmadoAsync(tarde, caixa, 10), await ConfirmadoAsync(manha, caixa, 10), await ConfirmadoAsync(fechado, caixa, 10)];
+        Assert.Equal("validacao", await Http.FalharAsync(Post, "viagens/planejar", new PlanejarViagens(pedidos, [veiculo], Dia: new(2020, 1, 1))));
+        var plano = await Http.EnviarAsync<PlanoDeViagens>(Post, "viagens/planejar", new PlanejarViagens(pedidos, [veiculo], Dia: dia, SaidaDe: new(6, 0)));
+        Assert.Equal((pedidos[2], MotivoSemViagem.FORA_DO_HORARIO), Assert.Single(plano.DeFora) is var f ? (f.PedidoId, f.Motivo) : default);
+        Assert.True(plano.Comprovado);
+
+        var fuso = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+        DateTime Local(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc.ToUniversalTime(), DateTimeKind.Utc), fuso);
+        var viagem = await Http.ObterAsync<ViagemDto>($"viagens/{Assert.Single(plano.Viagens)}");
+        Assert.Equal([pedidos[1], pedidos[0]], viagem.Entregas.Select(e => e.PedidoId));
+        var previsoes = viagem.Previsoes(Local);
+        Assert.Equal(dia, DateOnly.FromDateTime(Local(viagem.SaidaPrevista!.Value)));
+        Assert.DoesNotContain(previsoes.Values, p => p.ForaDoHorario);
+        // Sai o mais tarde que dá: chega ao primeiro no fim do horário dele e espera o outro abrir.
+        Assert.Equal(new TimeSpan(11, 0, 0), previsoes[1].Chegada.TimeOfDay);
+        Assert.Equal(new TimeSpan(14, 0, 0), (previsoes[2].Chegada + previsoes[2].Espera).TimeOfDay);
+        Assert.Equal(viagem.Entregas[1].EsperaSegundos, (int)previsoes[2].Espera.TotalSeconds);
+
+        var carga = await Http.ObterAsync<CargaDto>($"viagens/{viagem.Id}/carga");
+        Assert.Equal((previsoes[1].Chegada, "das 7h às 9h e das 10h às 11h"), (Local(carga.Paradas[0].Chegada!.Value), carga.Paradas[0].Horario() is var h ? (h with { Dias = DiasSemana.TODOS }).Texto() : ""));
+
+        // Saiu duas horas depois: o primeiro já fechou. Saiu antes: só espera mais.
+        Assert.True((viagem with { SaidaEm = viagem.SaidaPrevista.Value.AddHours(2) }).Previsoes(Local)[1].ForaDoHorario);
+        Assert.DoesNotContain((viagem with { SaidaEm = viagem.SaidaPrevista.Value.AddHours(-3) }).Previsoes(Local).Values, p => p.ForaDoHorario);
+        await api.SqlAsync<long>($"update cliente set recebe_de = '18:00', recebe_ate = '19:00' where id = {tarde} returning id");
+        Assert.True((await Http.ObterAsync<ViagemDto>($"viagens/{viagem.Id}")).Previsoes(Local)[2].ForaDoHorario);
+        await Http.EnviarAsync<Nada>(Delete, $"viagens/{viagem.Id}");
+        foreach (var p in pedidos) await Http.EnviarAsync<Nada>(Post, $"pedidos/{p}/cancelar");
     }
 
     [Fact]

@@ -25,6 +25,8 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 
 **Viagem (`EmbalaCaixasMVP.Roteirizacao`, sem dependências).** Até 12 pedidos: Held-Karp, partição e A* sobre as ordens, com prova. Acima: pedaços, sem prova. O limite inferior (`CustoMinimo`) só pode usar o que nenhuma arrumação fura (`Limites`): recusa da heurística nunca vira prova.
 
+**Horário de recebimento.** Do cliente: até dois períodos e os dias. Vale a chegada; quem chega antes espera, e a espera custa. A hora de saída é escolhida pelo cálculo, entre a primeira do plano e a última dos ajustes. O limite pode ignorar espera, nunca inventar.
+
 **Eixos.** Seis campos no veículo, todos ou nenhum. Conferidos a cada fardo e, pelo `Verificador`, em cada trecho.
 
 **Arrumação (`EmbalaCaixasMVP.Arrumacao`, sem dependências).**
@@ -68,6 +70,7 @@ Convenções:
 - `TelasTests` abre todas as telas; página nova com parâmetro precisa de um endereço em `exemplos`.
 - Teste nunca chama serviço externo.
 - Domínio em português; banco em snake_case. Texto de tela usa a palavra do ofício.
+- Não citar empresas, clientes reais nem produtos de terceiros na documentação e nas telas. Exceção: componentes que o sistema usa e as licenças deles.
 - Regra de CSS para celular usa `@media screen`, para não valer no papel A4 do relatório.
 - Tela nova: conferir em 390 e 1.280 pontos, sem rolagem lateral. Skill de design: `taste-skill`, instalada em `.claude/skills`, fora do git.
 
@@ -83,6 +86,7 @@ Convenções:
 - [x] ERS, README, instalação e guia de uso
 - [x] Publicação no GitHub
 - [x] 1.1: fila de produção, preço, peso por eixo, viagens com vários clientes, prova de custo
+- [x] 1.2: horário de recebimento por cliente
 
 ## Git
 
