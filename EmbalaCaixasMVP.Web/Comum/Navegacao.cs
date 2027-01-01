@@ -15,11 +15,11 @@ public static class Navegacao
     private static readonly Area[] Todos =
     [
         new("Painel", "chart-column", new Aba("/", "Painel")),
-        new("Pedidos", "clipboard", new Aba("/Pedidos", "Pedidos"), new Aba("/Producao", "Fila de produção")),
-        new("Viagens", "route", new Aba("/Viagens", "Viagens"), new Aba("/Viagens/Planejar", "Planejar entregas")),
+        new("Pedidos", "clipboard", new Aba("/Pedidos", "Pedidos")),
+        new("Produção", "factory", new Aba("/Producao", "Fila de produção"), new Aba("/Producao/Maquinas", "Por máquina"), new Aba("/Maquinas", "Máquinas")),
+        new("Viagens", "route", new Aba("/Viagens", "Viagens"), new Aba("/Viagens/Planejar", "Planejar entregas"), new Aba("/Veiculos", "Veículos")),
         new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos")),
-        new("Clientes", "users", new Aba("/Clientes", "Clientes")),
-        new("Veículos", "truck", new Aba("/Veiculos", "Veículos"))
+        new("Clientes", "users", new Aba("/Clientes", "Clientes"))
     ];
     private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica, carga e preços"), new Aba("/Ajustes/Usuarios", "Usuários"));
 

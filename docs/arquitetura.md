@@ -8,7 +8,7 @@ Navegador ── HTTP ──> Web (Razor Pages) ── Refit ──> API ── 
 
 | Projeto | Responsabilidade |
 |---|---|
-| `Domain` | Entidades, estados, cálculo do fardo e do frete. Sem dependências |
+| `Domain` | Entidades, estados, cálculo do fardo, do frete e do processo de fabricação. Sem dependências |
 | `Arrumacao` | Escolha de veículos e posição dos fardos. Sem dependências |
 | `Roteirizacao` | Divisão dos pedidos entre os veículos e ordem de entrega. Sem dependências |
 | `Application` | Casos de uso em fatias: comando ou consulta, validação e handler |
@@ -73,6 +73,21 @@ Os limites são os do cadastro. Referência para o preenchimento, na [Resoluçã
 
 Vale o menor entre a lei, o fabricante e os pneus. A tolerância da balança não pode ser usada para carregar mais.
 
+## Como o processo de fabricação é escolhido
+
+O produto define as operações, sempre nesta ordem: fabricar a chapa, imprimir, entalhar ou cortar com faca, colar ou grampear, amarrar e paletizar. Cada máquina faz uma ou mais operações seguidas: a FFG imprime, entalha e cola em uma passada.
+
+1. **Conferência.** Para cada máquina e cada grupo de operações seguidas, `Processo.Avaliar` confere situação, onda, cores e tamanho. Se não serve, devolve o motivo.
+2. **Tempo.** Preparo mais quantidade dividida pela velocidade. A onduladeira conta metros de linha: quantas chapas cabem lado a lado na largura, e o avanço de cada fileira.
+3. **Caminho.** Como a ordem é fixa, a programação dinâmica testa todos os caminhos e fica com o de menor tempo. No empate, o de menos passadas.
+
+- **Conjuntos da onduladeira** não são etapas. Limitam a linha: vale o mais lento, o mais estreito, e um parado para todos.
+- **Maleta** entra com as ondas no sentido do avanço e não gira. Chapa e corte e vinco podem girar.
+- **Peça depois da faca** já não tem o tamanho da chapa quando sai mais de uma por vez; aí o tamanho não é conferido na coladeira.
+- **Troca à mão** fixa a máquina de uma operação, e o resto é calculado em volta dela.
+
+O processo é gravado em `pedido_etapa` quando o pedido entra na fila. Os tempos são recalculados na consulta, com o que ainda falta produzir. A escolha olha um pedido por vez: não reparte a fila entre máquinas, o que seria um problema de programação da produção.
+
 ## Como as viagens são planejadas
 
 O problema é o de rotas com carga em três dimensões e frota variada (3L-CVRP). Rota e carga são decididas juntas: a mais curta não serve se o fardo do primeiro cliente fica atrás do segundo.
@@ -108,4 +123,4 @@ O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não 
 
 ## Testes
 
-`dotnet test` cobre o módulo de arrumação com cargas sorteadas, o roteirizador contra a busca por todas as combinações em problemas pequenos, as regras do domínio, o caminho do lote à entrega com banco real, a disputa pelo mesmo estoque, o contrato entre Web e API e a abertura de todas as telas. Nenhum teste chama serviço externo.
+`dotnet test` cobre o módulo de arrumação com cargas sorteadas, o roteirizador contra a busca por todas as combinações em problemas pequenos, as regras do domínio, o processo de fabricação contra a busca por todos os caminhos em 200 fábricas sorteadas, o caminho do lote à entrega com banco real, a disputa pelo mesmo estoque, o contrato entre Web e API e a abertura de todas as telas. Nenhum teste chama serviço externo.

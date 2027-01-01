@@ -24,7 +24,7 @@ Depois de entrar:
 
 1. **Ajustes > Fábrica e carga:** nome, CEP, horas de saída dos veículos e medidas do palete.
 2. **Ajustes > Usuários:** crie um acesso para cada pessoa e troque a senha do `admin`.
-3. **Estoque > Modelos de caixa**, **Veículos** e **Clientes**.
+3. **Produção > Máquinas**, **Estoque > Produtos**, **Viagens > Veículos** e **Clientes**.
 
 ## Configuração (`.env`)
 

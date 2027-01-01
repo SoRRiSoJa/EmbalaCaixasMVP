@@ -1,11 +1,12 @@
 # EmbalaCaixasMVP
 
-Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e lotes, estoque, fila de produção, preço, clientes, veículos e pedidos. Pedidos prontos são divididos em viagens pelo menor custo, e o sistema mostra onde vai cada fardo, em 3D e em relatório.
+Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e lotes, estoque, máquinas, fila de produção e processo de fabricação, preço, clientes, veículos e pedidos. Pedidos prontos são divididos em viagens pelo menor custo, e o sistema mostra onde vai cada fardo, em 3D e em relatório.
 
 ## Glossário
 
 - **Caixa**: modelo fabricado, com medidas internas e onda. **Fardo**: maço de caixas desmontadas e amarradas; é o que se empilha e carrega.
 - **Lote**: produção de uma caixa, contada em fardos. **Reserva**: fardos separados para um pedido confirmado que ainda estão no galpão.
+- **Operação**: o que se faz na peça (ondular, imprimir, entalhar…). **Etapa**: uma passada por uma máquina, com uma ou mais operações seguidas. **Conjunto**: parte da onduladeira.
 - **Viagem**: um veículo, os pedidos que leva e a ordem de entrega. **Parada**: um cliente da viagem. **Plano**: viagens calculadas juntas.
 - **Carga**: arrumação calculada para um pedido ou uma viagem. **Parede**: fatia da carroceria, da frente para a porta; é a unidade de trabalho de quem carrega.
 
@@ -20,6 +21,8 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 **Pedido.** RASCUNHO → (NA_FILA) → CONFIRMADO → EXPEDIDO → ENTREGUE; CANCELADO sai antes de expedir. Pedido em viagem expede e entrega por ela. Só se expede com carga atual, completa e com veículos disponíveis.
 
 **Fila de produção.** Urgente, prazo, chegada. Lote novo é repartido do zero nesta ordem; pedido completo é confirmado sozinho. A trava da fila vem antes da de pedidos e lotes.
+
+**Processo de fabricação (`Domain/Producao`).** O produto define as operações, em ordem fixa; `Processo.Montar` escolhe as máquinas pelo menor tempo (preparo + produção), testando todos os caminhos. Conjunto não é etapa: limita a linha e a para em manutenção. Gravado em `pedido_etapa` na entrada na fila; antes é prévia; tempo é sempre recalculado com o que falta. Custo por hora é só informativo. Largura atravessa a máquina, comprimento avança. Tipo novo de máquina: `CatalogoMaquinas`, o enum e o `check` da tabela.
 
 **Preço.** Por peça: o do pedido, o do produto ou área × tabela por m². Preço e IPI são copiados para o pedido ao salvar.
 
@@ -87,6 +90,7 @@ Convenções:
 - [x] Publicação no GitHub
 - [x] 1.1: fila de produção, preço, peso por eixo, viagens com vários clientes, prova de custo
 - [x] 1.2: horário de recebimento por cliente
+- [x] 1.3: máquinas e processo de fabricação
 
 ## Git
 

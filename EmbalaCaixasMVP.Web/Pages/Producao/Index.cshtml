@@ -8,11 +8,12 @@ else
     <section class="folha">
         <h2>O que produzir</h2>
         <div class="rolagem"><table class="lista">
-            <thead><tr><th>Produto</th><th class="num">Falta</th><th class="num">Peças</th><th class="num">Papelão</th><th>Primeiro prazo</th><th>Pedidos</th><th></th></tr></thead>
+            <thead><tr><th>Produto</th><th class="num">Falta</th><th class="num">Peças</th><th class="num">Papelão</th><th>Passa por</th><th>Primeiro prazo</th><th>Pedidos</th><th></th></tr></thead>
             <tbody>
             @foreach (var x in f.Produzir)
             {
                 <tr><td data-rotulo="Produto"><strong>@x.Codigo</strong><small>@x.Descricao</small></td><td data-rotulo="Falta" class="num">@x.Falta.Fardos()</td><td data-rotulo="Peças" class="num">@x.Pecas.Qtd()</td><td data-rotulo="Papelão" class="num">@x.AreaM2.Qtd() m²</td>
+                    <td data-rotulo="Passa por"><span>@string.Join(" → ", x.Passagem)</span>@if (x.Pendente) { <small class="alerta"><a href="/Producao/Maquinas">Há etapa sem máquina</a></small> }</td>
                     <td data-rotulo="Primeiro prazo"><span class="@(x.EntregarAte < Formatos.Hoje ? "alerta" : null)">@x.EntregarAte.Dia()</span>@if (x.Urgente) { <small class="alerta">Urgente</small> }</td>
                     <td data-rotulo="Pedidos"><span>@foreach (var p in x.Pedidos) { <a href="/Pedidos/@p">@p</a> @(p == x.Pedidos[^1] ? "" : ", ") }</span></td><td><a href="/Estoque/Lotes?caixa=@x.CaixaId">Registrar lote</a></td></tr>
             }

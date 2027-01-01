@@ -78,7 +78,8 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
 {
     internal const string Colunas = """
         c.id, c.codigo, c.descricao, c.onda, c.comprimento, c.largura, c.altura, c.gramatura, c.caixas_por_fardo, c.fardo_comprimento, c.fardo_largura, c.fardo_altura, c.fardo_peso,
-        c.empilhamento_maximo::int as empilhamento_maximo, c.pode_tombar, c.ativo, c.modelo, c.cor, c.resina, c.preco
+        c.empilhamento_maximo::int as empilhamento_maximo, c.pode_tombar, c.ativo, c.modelo, c.cor, c.resina, c.preco,
+        c.cores_impressao, c.fechamento, c.chapa_comprimento, c.chapa_largura, c.pecas_por_chapa, c.paletizar
         """;
 
     public Task<IReadOnlyList<CaixaDto>> ListarAsync(string? busca, bool inativas, CancellationToken ct) => db.ListarAsync<CaixaDto>(
@@ -90,14 +91,17 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
         "select exists (select 1 from caixa where upper(codigo) = upper(@codigo) and id is distinct from @excetoId)", new { codigo, excetoId }, ct);
 
     public Task<long> InserirAsync(CaixaDto caixa, CancellationToken ct) => db.ValorAsync<long>("""
-        insert into caixa (codigo, descricao, onda, comprimento, largura, altura, gramatura, caixas_por_fardo, fardo_comprimento, fardo_largura, fardo_altura, fardo_peso, empilhamento_maximo, pode_tombar, ativo, modelo, cor, resina, preco)
-        values (@Codigo, @Descricao, @onda, @Comprimento, @Largura, @Altura, @Gramatura, @CaixasPorFardo, @FardoComprimento, @FardoLargura, @FardoAltura, @FardoPeso, @EmpilhamentoMaximo, @PodeTombar, @Ativo, @modelo, @cor, @Resina, @Preco) returning id
+        insert into caixa (codigo, descricao, onda, comprimento, largura, altura, gramatura, caixas_por_fardo, fardo_comprimento, fardo_largura, fardo_altura, fardo_peso, empilhamento_maximo, pode_tombar, ativo, modelo, cor, resina, preco,
+                           cores_impressao, fechamento, chapa_comprimento, chapa_largura, pecas_por_chapa, paletizar)
+        values (@Codigo, @Descricao, @onda, @Comprimento, @Largura, @Altura, @Gramatura, @CaixasPorFardo, @FardoComprimento, @FardoLargura, @FardoAltura, @FardoPeso, @EmpilhamentoMaximo, @PodeTombar, @Ativo, @modelo, @cor, @Resina, @Preco,
+                @CoresImpressao, @fechamento, @ChapaComprimento, @ChapaLargura, @PecasPorChapa, @Paletizar) returning id
         """, Parametros(caixa), ct);
 
     public async Task<bool> AtualizarAsync(CaixaDto caixa, CancellationToken ct) => await db.ExecutarAsync("""
         update caixa set codigo = @Codigo, descricao = @Descricao, onda = @onda, comprimento = @Comprimento, largura = @Largura, altura = @Altura, gramatura = @Gramatura, caixas_por_fardo = @CaixasPorFardo,
                fardo_comprimento = @FardoComprimento, fardo_largura = @FardoLargura, fardo_altura = @FardoAltura, fardo_peso = @FardoPeso, empilhamento_maximo = @EmpilhamentoMaximo, pode_tombar = @PodeTombar, ativo = @Ativo,
-               modelo = @modelo, cor = @cor, resina = @Resina, preco = @Preco
+               modelo = @modelo, cor = @cor, resina = @Resina, preco = @Preco,
+               cores_impressao = @CoresImpressao, fechamento = @fechamento, chapa_comprimento = @ChapaComprimento, chapa_largura = @ChapaLargura, pecas_por_chapa = @PecasPorChapa, paletizar = @Paletizar
          where id = @Id
         """, Parametros(caixa), ct) == 1;
 
@@ -108,6 +112,7 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
         p.Add("onda", c.Onda.ToString());
         p.Add("modelo", c.Modelo.ToString());
         p.Add("cor", c.Cor.ToString());
+        p.Add("fechamento", c.Fechamento.ToString());
         return p;
     }
 }

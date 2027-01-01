@@ -1,0 +1,81 @@
+@page "/Maquinas/Editar/{id:long?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
+@model MaquinaEditarModel
+@{ var info = Model.Info; ViewData["Title"] = Model.Id is not null ? Model.Maquina.Nome : info is null ? "Nova máquina" : $"Nova máquina: {info.Nome}"; }
+@if (info is null)
+{
+    <a class="volta" href="/Maquinas">@Icones.Svg("arrow-left")Máquinas</a>
+    <div><h1>Nova máquina</h1><p class="apoio">Escolha o tipo. Os campos mudam conforme a máquina.</p></div>
+    @foreach (var (titulo, texto, grupos) in new[] {
+        ("Fabricação da chapa", "A onduladeira é uma linha contínua: cadastre-a primeiro. Os conjuntos dela são opcionais e servem para limitar a linha e parar o processo quando um deles quebra.", new[] { GrupoMaquina.ONDULACAO, GrupoMaquina.CONJUNTO }),
+        ("Fabricação da caixa", "Cada máquina é uma etapa. Se ela faz mais de uma operação na mesma passada, isso é marcado no cadastro.", new[] { GrupoMaquina.CONVERSAO }),
+        ("Acabamento", "", new[] { GrupoMaquina.ACABAMENTO }) })
+    {
+        <section class="folha"><div><h2>@titulo</h2>@if (texto.Length > 0) { <p class="apoio">@texto</p> }</div>
+            <ul class="tipos">@foreach (var t in CatalogoMaquinas.Todos.Where(t => grupos.Contains(t.Grupo))) { <li><a href="/Maquinas/Editar?tipo=@t.Tipo"><strong>@t.Nome</strong></a><small>@t.Funcao</small></li> }</ul>
+        </section>
+    }
+    return;
+}
+<a class="volta" href="@(Model.Id is null ? "/Maquinas/Editar" : "/Maquinas")">@Icones.Svg("arrow-left")@(Model.Id is null ? "Escolher outro tipo" : "Máquinas")</a>
+<div><h1>@ViewData["Title"]</h1><p class="apoio">@(Model.Id is null ? "" : $"{info.Nome}. ")@info.Funcao</p></div>
+<partial name="_Erros" />
+@if (info.Conjunto && Model.Linhas.Count == 0) { <p class="aviso falha">Cadastre a onduladeira antes dos conjuntos dela. <a href="/Maquinas/Editar?tipo=ONDULADEIRA">Nova onduladeira</a></p> }
+<form method="post" class="formulario">
+    <input type="hidden" asp-for="Maquina.Tipo">
+    <section class="folha campos">
+        <h2>Identificação</h2>
+        <campo asp-for="Maquina.Codigo" rotulo="Código" obrigatorio="true" ctl-maxlength="20" />
+        <campo asp-for="Maquina.Nome" rotulo="Nome na fábrica" obrigatorio="true" ctl-maxlength="80" />
+        @if (info.Conjunto) { <campo asp-for="Maquina.LinhaId" rotulo="Faz parte de" opcoes="Model.Linhas" vazio="Escolha a onduladeira" obrigatorio="true" /> }
+        <campo asp-for="Maquina.Fabricante" rotulo="Fabricante" ctl-maxlength="60" />
+        <campo asp-for="Maquina.Modelo" rotulo="Modelo" ctl-maxlength="60" />
+        <campo asp-for="Maquina.Ano" rotulo="Ano" />
+        <campo asp-for="Maquina.Situacao" rotulo="Situação" opcoes="PaginaBase.OpcoesEnum<SituacaoMaquina>()" obrigatorio="true" ajuda="@(info.Conjunto ? "Em manutenção, para a linha inteira." : "Em manutenção, não entra em processo novo.")" />
+        <campo asp-for="Maquina.Ativo" rotulo="Máquina ativa" classe="largo" />
+    </section>
+    @if (!info.Conjunto)
+    {
+        <section class="folha campos">
+            <h2>O que ela faz</h2>
+            <p class="largo">@(info.Padrao.Texto()).@(info.Opcionais == Operacao.NENHUMA ? "" : " Marque o que este modelo também faz na mesma passada:")</p>
+            @if (info.Opcionais != Operacao.NENHUMA)
+            {
+                <div class="dias largo">@foreach (var o in info.Opcionais.Separar()) { <label class="marcar"><input type="checkbox" name="Maquina.Extras" value="@o" checked="@Model.Maquina.Extras.Contains(o)"><span>@o.Texto()</span></label> }</div>
+            }
+            @if (info.PodeImprimir) { <campo asp-for="Maquina.Cores" rotulo="Cores na mesma passada" ajuda="@(info.Padrao.HasFlag(Operacao.IMPRIMIR) ? null : "Só se ela imprime.")" /> }
+            @if (info.UsaOndas)
+            {
+                <fieldset class="largo"><legend>Papelão com que trabalha</legend><div class="dias">@foreach (var o in MaquinaForm.OpcoesOndas) { <label class="marcar"><input type="checkbox" name="Maquina.Ondas" value="@o" checked="@Model.Maquina.Ondas.Contains(o)"><span>@(Enum.Parse<TipoOnda>(o.ToString()).Rotulo())</span></label> }</div></fieldset>
+            }
+        </section>
+    }
+    <section class="folha campos">
+        <h2>@(info.Medidas == "Papel" ? "Largura do papel e corte" : info.Medidas == "Fardo" ? "Tamanho do fardo" : "Tamanho da chapa")</h2>
+        <p class="apoio largo">@(info.Medidas == "Papel" ? "A largura é a útil da linha. Em branco, não limita." : info.Medidas == "Fardo" ? "Limites do fardo que entra na máquina. Em branco, não limita." : "Largura é a medida que atravessa a máquina; comprimento, a que avança. Na maleta, as ondas acompanham o avanço. Em branco, não limita.")</p>
+        <campo asp-for="Maquina.LarguraMax" rotulo="Largura máxima (cm)" obrigatorio="@(info.Tipo == TipoMaquina.ONDULADEIRA)" />
+        <campo asp-for="Maquina.LarguraMin" rotulo="Largura mínima (cm)" />
+        @if (info.LimitaComprimento)
+        {
+            <campo asp-for="Maquina.ComprimentoMax" rotulo="@(info.Medidas == "Papel" ? "Corte mais longo (cm)" : "Comprimento máximo (cm)")" />
+            <campo asp-for="Maquina.ComprimentoMin" rotulo="@(info.Medidas == "Papel" ? "Corte mais curto (cm)" : "Comprimento mínimo (cm)")" />
+        }
+        @if (info.Tipo == TipoMaquina.ONDULADEIRA) { <campo asp-for="Maquina.Refile" rotulo="Refile, somando os dois lados (cm)" ajuda="Borda aparada na largura." /> }
+    </section>
+    <section class="folha campos">
+        <h2>@(info.Conjunto ? "Velocidade" : "Tempo e custo")</h2>
+        <campo asp-for="Maquina.Velocidade" rotulo="@($"Velocidade ({info.Unidade.Rotulo()})")" obrigatorio="@(!info.Conjunto)" ajuda="@(info.Conjunto ? "A linha anda no passo do conjunto mais lento." : "Use a média real da produção, com as paradas. A do catálogo é o máximo em condição ideal.")" />
+        @if (!info.Conjunto)
+        {
+            <campo asp-for="Maquina.Preparo" rotulo="Preparo por produto (min)" ajuda="Troca de medida, clichê, faca e tinta." />
+            <campo asp-for="Maquina.CustoHora" rotulo="Custo por hora (R$)" ajuda="Informativo: a escolha é pelo tempo." />
+        }
+    </section>
+    <section class="folha campos">
+        <h2>Ficha técnica</h2>
+        <p class="apoio largo">Para consulta. Não entra no cálculo@(info.Tipo == TipoMaquina.ONDULADEIRA ? ", a não ser o número de chapas lado a lado" : "").</p>
+        @foreach (var c in info.Ficha) { <campo asp-for="Maquina.Ficha[c.Chave]" rotulo="@c.Rotulo" /> }
+        <campo asp-for="Maquina.Observacao" rotulo="Observação" linhas="3" ctl-maxlength="500" classe="largo" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar máquina</button></div>
+</form>

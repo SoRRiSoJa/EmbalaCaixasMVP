@@ -23,7 +23,9 @@ public sealed record PedidoNaFila
 public sealed record FaltaNaFila(long PedidoId, long CaixaId, int Fardos, int Reservado);
 
 /// <summary>O que produzir de um produto para zerar a fila.</summary>
-public sealed record ProduzirDto(long CaixaId, string Codigo, string Descricao, int Falta, int Pecas, decimal AreaM2, DateOnly? EntregarAte, bool Urgente, IReadOnlyList<long> Pedidos);
+/// <param name="Passagem">Máquinas do processo, na ordem, pelo primeiro pedido que espera.</param>
+/// <param name="Pendente">Alguma etapa está sem máquina.</param>
+public sealed record ProduzirDto(long CaixaId, string Codigo, string Descricao, int Falta, int Pecas, decimal AreaM2, DateOnly? EntregarAte, bool Urgente, IReadOnlyList<long> Pedidos, IReadOnlyList<string> Passagem, bool Pendente);
 
 /// <param name="Pedidos">Na ordem em que recebem o que for produzido.</param>
 /// <param name="Produzir">Do mais urgente para o que pode esperar.</param>
@@ -85,7 +87,7 @@ public sealed class FilaServico(IFilaRepository fila, IPedidoRepository pedidos,
     }
 }
 
-public sealed class ProducaoHandler(IFilaRepository fila, FilaServico servico, IPedidoRepository pedidos, IEstoqueRepository estoque, ICaixaRepository caixas) :
+public sealed class ProducaoHandler(IFilaRepository fila, FilaServico servico, IPedidoRepository pedidos, IEstoqueRepository estoque, ICaixaRepository caixas, ProcessoServico processo, IProcessoRepository processos) :
     IRequestHandler<ObterFila, Resultado<FilaDto>>, IRequestHandler<EnviarParaProducao, Resultado<Nada>>, IRequestHandler<TirarDaFila, Resultado<Nada>>
 {
     public async Task<Resultado<FilaDto>> Handle(ObterFila q, CancellationToken ct)
@@ -93,11 +95,15 @@ public sealed class ProducaoHandler(IFilaRepository fila, FilaServico servico, I
         var naFila = await fila.PedidosAsync(ct);
         var porId = naFila.ToDictionary(p => p.Id);
         var produtos = (await caixas.ListarAsync(null, true, ct)).ToDictionary(c => c.Id);
+        var todas = await processo.MaquinasAsync(ct);
+        var gravadas = (await processos.ListarAsync([.. porId.Keys], ct)).ToLookup(e => (e.PedidoId, e.CaixaId));
         var produzir = (await fila.FaltasAsync(ct)).Where(f => f.Fardos > f.Reservado && porId.ContainsKey(f.PedidoId)).GroupBy(f => f.CaixaId).Select(g =>
         {
             var (c, falta) = (produtos[g.Key], g.Sum(f => f.Fardos - f.Reservado));
             var esperam = naFila.Where(p => g.Any(f => f.PedidoId == p.Id)).ToList();
-            return new ProduzirDto(c.Id, c.Codigo, c.Descricao, falta, falta * c.CaixasPorFardo, Math.Round(falta * c.CaixasPorFardo * c.AreaM2, 1), esperam.Min(p => p.EntregarAte), esperam.Any(p => p.Urgente), [.. esperam.Select(p => p.Id)]);
+            var etapas = ProcessoServico.Descrever(c, falta, todas, [.. gravadas[(esperam[0].Id, c.Id)]], false).Etapas;
+            return new ProduzirDto(c.Id, c.Codigo, c.Descricao, falta, falta * c.CaixasPorFardo, Math.Round(falta * c.CaixasPorFardo * c.AreaM2, 1), esperam.Min(p => p.EntregarAte), esperam.Any(p => p.Urgente), [.. esperam.Select(p => p.Id)],
+                [.. etapas.Where(e => e.Maquina is not null || e.ChapaComprada).Select(e => e.Maquina ?? "Chapa comprada")], etapas.Any(e => e.Problema is not null));
         });
         return new FilaDto(naFila, [.. produzir.OrderByDescending(p => p.Urgente).ThenBy(p => p.EntregarAte ?? DateOnly.MaxValue).ThenBy(p => p.Codigo)]);
     }
@@ -108,7 +114,10 @@ public sealed class ProducaoHandler(IFilaRepository fila, FilaServico servico, I
         if (await pedidos.TravarAsync(c.Id, ct) is not { } pedido) return Erro.NaoEncontrado("Pedido");
         if (pedido.Enfileirar() is { Sucesso: false } recusa) return recusa;
         await pedidos.GravarStatusAsync(pedido, ct);
-        await servico.AtenderAsync([.. (await pedidos.ItensAsync(c.Id, ct)).Select(i => i.CaixaId)], ct);
+        var itens = await pedidos.ItensAsync(c.Id, ct);
+        var produtos = (await caixas.ListarAsync(null, true, ct)).ToDictionary(x => x.Id);
+        await processo.GravarAsync(c.Id, [.. itens.Select(i => (produtos[i.CaixaId], i.Fardos))], ct);
+        await servico.AtenderAsync([.. itens.Select(i => i.CaixaId)], ct);
         return Nada.Valor;
     }
 
@@ -122,6 +131,7 @@ public sealed class ProducaoHandler(IFilaRepository fila, FilaServico servico, I
         foreach (var s in separacoes) lotes.Single(l => l.Id == s.LoteId).Liberar(s.Quantidade);
         await estoque.GravarAsync([.. lotes], ct);
         await pedidos.GravarSeparacoesAsync(c.Id, [], ct);
+        await processos.ApagarAsync(c.Id, ct);
         await pedidos.GravarStatusAsync(pedido, ct);
         await servico.AtenderAsync([.. separacoes.Select(s => s.CaixaId).Distinct()], ct);
         return Nada.Valor;
