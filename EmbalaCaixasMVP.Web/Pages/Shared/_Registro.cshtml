@@ -1,0 +1,9 @@
+@model RegistroVisivel
+@if (Model.Acoes != AcoesEtapa.NENHUMA)
+{
+    <form method="post" action="@Model.Destino" class="registrar" data-uma-vez>@Html.AntiForgeryToken()<input type="hidden" name="pedido" value="@Model.Pedido"><input type="hidden" name="caixa" value="@Model.Caixa"><input type="hidden" name="ordem" value="@Model.Ordem"><input type="hidden" name="maquina" value="@Model.Maquina">
+        @{ var qual = $"etapa {Model.Ordem} de {Model.Codigo}, pedido {Model.Pedido}"; }
+        @if (Model.Acoes.HasFlag(AcoesEtapa.INICIAR)) { <button class="botao" name="acao" value="INICIAR" aria-label="Iniciar @qual">Iniciar</button> }
+        @if (Model.Acoes.HasFlag(AcoesEtapa.CONCLUIR)) { <button class="botao principal" name="acao" value="CONCLUIR" aria-label="Concluir @qual">Concluir</button> }
+        @if (Model.Acoes.HasFlag(AcoesEtapa.DESFAZER)) { <button class="botao" name="acao" value="DESFAZER" aria-label="Desfazer o @(Model.Concluida ? "fim" : "início") da @qual">Desfazer @(Model.Concluida ? "fim" : "início")</button> }</form>
+}

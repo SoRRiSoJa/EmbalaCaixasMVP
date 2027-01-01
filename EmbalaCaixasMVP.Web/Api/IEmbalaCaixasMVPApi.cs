@@ -80,6 +80,8 @@ public interface IPedidosApi
     [Get("/pedidos/{id}/processo")] Task<ProcessoPedido> ProcessoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/processo/maquina")] Task TrocarMaquinaAsync(long id, [Body] TrocarMaquina comando, CancellationToken ct);
     [Post("/pedidos/{id}/processo/refazer")] Task RefazerProcessoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/processo/etapa")] Task RegistrarEtapaAsync(long id, [Body] RegistrarEtapa comando, CancellationToken ct);
+    [Post("/pedidos/{id}/processo/nova-passada")] Task NovaPassadaAsync(long id, [Body] NovaPassada comando, CancellationToken ct);
     [Post("/pedidos/{id}/expedir")] Task ExpedirPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/entregar")] Task EntregarPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/cancelar")] Task CancelarPedidoAsync(long id, CancellationToken ct);

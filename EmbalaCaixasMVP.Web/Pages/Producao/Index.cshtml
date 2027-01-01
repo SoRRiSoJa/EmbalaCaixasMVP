@@ -24,12 +24,13 @@ else
         <h2>Pedidos, na ordem de atendimento</h2>
         <p class="apoio">Urgente primeiro, depois o prazo de entrega e a chegada na fila.</p>
         <div class="rolagem"><table class="lista">
-            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entregar até</th><th>Na fila desde</th><th>Já separado</th></tr></thead>
+            <thead><tr><th>Pedido</th><th>Cliente</th><th>Entregar até</th><th>Na fila desde</th><th>Produção</th><th>Já separado</th></tr></thead>
             <tbody>
             @foreach (var p in f.Pedidos)
             {
                 <tr><td data-rotulo="Pedido"><a href="/Pedidos/@p.Id">@p.Id</a></td><td data-rotulo="Cliente"><a href="/Pedidos/@p.Id"><strong>@p.Cliente</strong></a><small>@p.Cidade - @p.Uf</small></td>
                     <td data-rotulo="Entregar até"><span class="@(p.EntregarAte < Formatos.Hoje ? "alerta" : null)">@p.EntregarAte.Dia()</span>@if (p.Urgente) { <small class="alerta">Urgente</small> }</td><td data-rotulo="Na fila desde">@p.NaFilaEm.DataHora()</td>
+                    <td data-rotulo="Produção"><span>@p.Concluidas de @(p.Etapas == 1 ? "1 etapa" : $"{p.Etapas} etapas")</span>@foreach (var a in p.Agora) { <small class="andando">@a</small> }</td>
                     <td data-rotulo="Já separado">@p.Reservado.Qtd() de @p.Fardos.Fardos()<meter min="0" max="@p.Fardos" value="@p.Reservado">@p.Reservado</meter></td></tr>
             }
             </tbody>

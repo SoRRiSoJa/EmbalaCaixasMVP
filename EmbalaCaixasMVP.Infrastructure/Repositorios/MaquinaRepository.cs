@@ -48,17 +48,44 @@ public sealed class MaquinaRepository(SessaoDb db) : IMaquinaRepository
 
 public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
 {
-    public async Task<IReadOnlyList<EtapaGravada>> ListarAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct) => pedidos.Count == 0 ? [] : [.. (await db.ListarAsync<(long Pedido, long Caixa, int Ordem, int Operacoes, long? Maquina, int Escolhida)>(
-        "select pedido_id, caixa_id, ordem, operacoes, maquina_id, escolhida from pedido_etapa where pedido_id = any(@ids) order by pedido_id, caixa_id, ordem", new { ids = pedidos.ToArray() }, ct))
-        .Select(e => new EtapaGravada(e.Pedido, e.Caixa, e.Ordem, (Operacao)e.Operacoes, e.Maquina, (Operacao)e.Escolhida))];
+    private const string Chave = "pedido_id = @PedidoId and caixa_id = @CaixaId and rodada = @Rodada and ordem = @Ordem";
 
-    public async Task GravarAsync(long pedidoId, long caixaId, IReadOnlyList<Etapa> etapas, CancellationToken ct)
+    public async Task<IReadOnlyList<EtapaGravada>> ListarAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct) => pedidos.Count == 0 ? [] : await db.ListarAsync<EtapaGravada>("""
+        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por
+          from pedido_etapa e left join usuario i on i.id = e.iniciada_por left join usuario f on f.id = e.concluida_por
+         where e.pedido_id = any(@ids) order by e.pedido_id, e.caixa_id, e.rodada, e.ordem
+        """, new { ids = pedidos.ToArray() }, ct);
+
+    public async Task GravarAsync(long pedidoId, long caixaId, int rodada, int manter, IReadOnlyList<Etapa> etapas, CancellationToken ct)
     {
-        await db.ExecutarAsync("delete from pedido_etapa where pedido_id = @pedidoId and caixa_id = @caixaId", new { pedidoId, caixaId }, ct);
+        await db.ExecutarAsync("delete from pedido_etapa where pedido_id = @pedidoId and caixa_id = @caixaId and rodada = @rodada and ordem > @manter", new { pedidoId, caixaId, rodada, manter }, ct);
         for (var i = 0; i < etapas.Count; i++)
-            await db.ExecutarAsync("insert into pedido_etapa (pedido_id, caixa_id, ordem, operacoes, maquina_id, escolhida) values (@pedidoId, @caixaId, @ordem, @operacoes, @MaquinaId, @escolhida)",
-                new { pedidoId, caixaId, ordem = i + 1, operacoes = (int)etapas[i].Operacoes, etapas[i].MaquinaId, escolhida = (int)etapas[i].Escolhida }, ct);
+            await db.ExecutarAsync("insert into pedido_etapa (pedido_id, caixa_id, rodada, ordem, operacoes, maquina_id, escolhida) values (@pedidoId, @caixaId, @rodada, @ordem, @operacoes, @MaquinaId, @escolhida)",
+                new { pedidoId, caixaId, rodada, ordem = manter + i + 1, operacoes = (int)etapas[i].Operacoes, etapas[i].MaquinaId, escolhida = (int)etapas[i].Escolhida }, ct);
     }
+
+    public async Task<IReadOnlyList<EtapaAberta>> AbertasAsync(CancellationToken ct) => await db.ListarAsync<EtapaAberta>("""
+        select e.pedido_id, e.caixa_id, e.ordem, e.maquina_id, c.nome as cliente, p.entregar_ate, p.urgente
+          from pedido_etapa e join pedido p on p.id = e.pedido_id join cliente c on c.id = p.cliente_id
+         where e.iniciada_em is not null and e.concluida_em is null order by e.maquina_id
+        """, null, ct);
+
+    public async Task<IReadOnlyList<HistoricoMaquina>> HistoricoAsync(int dias, CancellationToken ct) => await db.ListarAsync<HistoricoMaquina>("""
+        select maquina_id, count(*)::int as etapas, sum(preparo_minutos + producao_minutos) as previsto_minutos, sum(extract(epoch from concluida_em - iniciada_em) / 60) as real_minutos
+          from pedido_etapa where concluida_em >= now() - make_interval(days => @dias) group by maquina_id
+        """, new { dias }, ct);
+
+    public Task TravarMaquinaAsync(long maquinaId, CancellationToken ct) => db.ExecutarAsync("select id from maquina where id = @maquinaId for no key update", new { maquinaId }, ct);
+
+    public Task IniciarAsync(EtapaGravada e, int fardos, decimal preparoMinutos, decimal producaoMinutos, long usuario, CancellationToken ct) => db.ExecutarAsync(
+        $"update pedido_etapa set iniciada_em = now(), iniciada_por = @usuario, fardos = @fardos, preparo_minutos = @preparoMinutos, producao_minutos = @producaoMinutos where {Chave}",
+        new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, usuario, fardos, preparoMinutos, producaoMinutos }, ct);
+
+    public Task ConcluirAsync(EtapaGravada e, long usuario, CancellationToken ct) => db.ExecutarAsync($"update pedido_etapa set concluida_em = now(), concluida_por = @usuario where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, usuario }, ct);
+
+    public Task DesfazerAsync(EtapaGravada e, CancellationToken ct) => db.ExecutarAsync(e.Aberta
+        ? $"update pedido_etapa set iniciada_em = null, iniciada_por = null, fardos = null, preparo_minutos = null, producao_minutos = null where {Chave}"
+        : $"update pedido_etapa set concluida_em = null, concluida_por = null where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
 
     public Task ApagarAsync(long pedidoId, CancellationToken ct) => db.ExecutarAsync("delete from pedido_etapa where pedido_id = @pedidoId", new { pedidoId }, ct);
 }

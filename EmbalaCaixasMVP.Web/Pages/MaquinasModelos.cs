@@ -114,7 +114,17 @@ public sealed class CargaDasMaquinasModel(IEmbalaCaixasMVPApi api) : PaginaBase(
 {
     public CargaDasMaquinas Carga { get; private set; } = null!;
     public async Task OnGetAsync(CancellationToken ct) => Carga = await Api.CargaDasMaquinasAsync(ct);
+    public async Task<IActionResult> OnPostEtapaAsync(long pedido, long caixa, int ordem, long maquina, AcoesEtapa acao, CancellationToken ct) =>
+        Concluir(await Tentar(Api.RegistrarEtapaAsync(pedido, new(pedido, caixa, ordem, maquina, acao), ct)), RegistroVisivel.Mensagem(acao), $"/Producao/Maquinas#m{maquina}");
 }
 
-/// <param name="Pedido">Preenchido quando a máquina pode ser trocada.</param>
-public sealed record ProcessoVisivel(ProcessoProduto Produto, long? Pedido, bool ComTitulo = true);
+/// <param name="Pedido">Preenchido quando o processo é de um pedido.</param>
+/// <param name="NaFila">O pedido espera a produção.</param>
+public sealed record ProcessoVisivel(ProcessoProduto Produto, long? Pedido, bool NaFila = false, bool ComTitulo = true);
+
+/// <summary>Os botões de uma etapa: iniciar, concluir e desfazer.</summary>
+/// <param name="Destino">Página que recebe o registro.</param>
+public sealed record RegistroVisivel(string Destino, long Pedido, long Caixa, string Codigo, int Ordem, long Maquina, AcoesEtapa Acoes, bool Concluida)
+{
+    public static string Mensagem(AcoesEtapa acao) => acao switch { AcoesEtapa.INICIAR => "Etapa iniciada.", AcoesEtapa.CONCLUIR => "Etapa concluída.", _ => "Registro desfeito." };
+}

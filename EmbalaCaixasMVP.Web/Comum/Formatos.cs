@@ -37,6 +37,10 @@ public static class Formatos
     public static string Duracao(this int segundos) => segundos < 3600 ? $"{(segundos + 59) / 60}\u00a0min" : $"{segundos / 3600}h{segundos % 3600 / 60:00}";
     /// <summary>Tempo de máquina, a partir de minutos.</summary>
     public static string Minutos(decimal minutos) => ((int)Math.Ceiling(minutos * 60)).Duracao();
+    /// <summary>Hora, com o dia quando não é hoje.</summary>
+    public static string Hora(this DateTime utc) { var l = utc.Local(); return DateOnly.FromDateTime(l) == Hoje ? $"às {l.ToString("HH:mm", Br)}" : $"em {l.ToString("dd/MM", Br)}, às {l.ToString("HH:mm", Br)}"; }
+    /// <summary>Real contra previsto: "12% a mais".</summary>
+    public static string Desvio(decimal real, decimal previsto) => previsto <= 0 ? "" : Math.Round((real / previsto - 1) * 100) switch { 0 => "no previsto", > 0 and var d => $"{d.ToString("0", Br)}% a mais", var d => $"{(-d).ToString("0", Br)}% a menos" };
     /// <summary>Preço de uma peça: abaixo de um real, o centavo não basta.</summary>
     public static string Unitario(this decimal v) => v.ToString("C4", Br).Replace(' ', '\u00a0');
 

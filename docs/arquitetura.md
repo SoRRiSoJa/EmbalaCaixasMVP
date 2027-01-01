@@ -86,7 +86,17 @@ O produto define as operações, sempre nesta ordem: fabricar a chapa, imprimir,
 - **Peça depois da faca** já não tem o tamanho da chapa quando sai mais de uma por vez; aí o tamanho não é conferido na coladeira.
 - **Troca à mão** fixa a máquina de uma operação, e o resto é calculado em volta dela.
 
-O processo é gravado em `pedido_etapa` quando o pedido entra na fila. Os tempos são recalculados na consulta, com o que ainda falta produzir. A escolha olha um pedido por vez: não reparte a fila entre máquinas, o que seria um problema de programação da produção.
+O processo é gravado em `pedido_etapa` quando o pedido entra na fila. Até a etapa começar, os tempos são recalculados na consulta, com o que ainda falta produzir.
+
+### Registro das etapas
+
+O início copia para a etapa os fardos e o tempo previsto naquela hora: mudar o cadastro depois não altera a comparação com o real. As etapas que já começaram formam um prefixo fixo, e trocar ou refazer só recalcula as operações seguintes.
+
+Cada máquina faz um trabalho por vez. O comando trava a linha da máquina para responder com clareza, e um índice único parcial garante a regra no banco. A tela envia a máquina que mostrava; se o processo mudou, o registro é recusado.
+
+Quando todas as etapas terminam e ainda faltam fardos, uma passada nova (`rodada`) recomeça o processo sem apagar a anterior.
+
+A escolha olha um pedido por vez: não reparte a fila entre máquinas, o que seria um problema de programação da produção.
 
 ## Como as viagens são planejadas
 
