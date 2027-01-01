@@ -106,7 +106,7 @@ RNF=[
 ('RNF02','Tolerância a falhas','Cada gravação ocorre por inteiro ou não ocorre.','Transação por comando; testes com recusa no meio'),
 ('RNF03','Concorrência','Dois pedidos confirmados ao mesmo tempo não reservam o mesmo fardo.','Teste automático com três confirmações simultâneas'),
 ('RNF04','Desempenho','A carga de um pedido sai em até 10 segundos.','Doze cenários com 60 a 5.500 fardos: até 0,5 s no computador de desenvolvimento, mais até 3 s quando vale procurar um plano mais barato'),
-('RNF13','Tempo do plano','A busca do plano de viagens para em 12 segundos, no valor padrão.','Seis pedidos da demonstração: cerca de 4 s no computador de desenvolvimento. De 20 a 60 pedidos, 24 problemas sorteados: nenhum pedido de fora por falta de tempo'),
+('RNF13','Tempo do plano','A busca do plano de viagens para em 12 segundos, no valor padrão.','Seis pedidos da demonstração: cerca de 4 s no computador de desenvolvimento. De 20 a 60 pedidos, 24 problemas sorteados: nenhum pedido de fora por falta de tempo. De 45 a 90 pedidos, no sistema completo, 18 planos: o mesmo'),
 ('RNF14','Privacidade da rota','O cálculo da rota não envia dados de clientes para fora.','OSRM na própria máquina; sem ele, estimativa local'),
 ('RNF15','Desempenho das consultas','As listas e o painel respondem em até 1 segundo com 60 mil pedidos.','Medido com 60 mil pedidos e 30 mil lotes: até 0,1 s no computador de desenvolvimento'),
 ('RNF16','Proteção de dados','O sistema dá meios para atender aos direitos do titular e reduz a exposição de dados pessoais (Lei 13.709/2018, arts. 6º, 18 e 46).','Testes de cópia, eliminação e acesso; busca de dados pessoais no banco e nos registros'),

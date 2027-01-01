@@ -28,7 +28,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 
 **Preço.** Por peça: o do pedido, o do produto ou área × tabela por m². Preço e IPI são copiados para o pedido ao salvar.
 
-**Viagem (`EmbalaCaixasMVP.Roteirizacao`, sem dependências).** Até 12 pedidos: Held-Karp, partição e A* sobre as ordens, com prova. Acima: pedaços, sem prova. O limite inferior (`CustoMinimo`) só pode usar o que nenhuma arrumação fura (`Limites`): recusa da heurística nunca vira prova. `Cabe` é chamado por várias threads ao mesmo tempo; `Divisao` refaz só o que a recusa mudou.
+**Viagem (`EmbalaCaixasMVP.Roteirizacao`, sem dependências).** Até 12 pedidos: Held-Karp, partição e A* sobre as ordens, com prova. Acima: pedaços, sem prova; de 40 a 90, `Recozimento` antes dos pedaços (faixa medida: não alargar sem medir). O limite inferior (`CustoMinimo`) só pode usar o que nenhuma arrumação fura (`Limites`): recusa da heurística nunca vira prova. `Cabe` é chamado por várias threads ao mesmo tempo; `Divisao` refaz só o que a recusa mudou.
 
 **Horário de recebimento.** Do cliente: até dois períodos e os dias. Vale a chegada; quem chega antes espera, e a espera custa. A hora de saída é escolhida pelo cálculo, entre a primeira do plano e a última dos ajustes. O limite pode ignorar espera, nunca inventar.
 
@@ -100,6 +100,7 @@ Convenções:
 - [x] 1.5: pausa com motivo
 - [x] 1.6: correção de horário dos registros
 - [x] 1.7: desempenho das viagens e das listas, privacidade (LGPD), troca de senha e HTTPS opcional
+- [x] 1.8: recozimento simulado nos planos de 40 a 90 pedidos
 
 ## Git
 

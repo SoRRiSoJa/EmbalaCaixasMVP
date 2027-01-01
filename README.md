@@ -8,7 +8,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 |---|---|
 | ![Carga com os fardos afastados](docs/imagens/carga-separada.png) | ![Carga até o passo 130](docs/imagens/carga-passo.png) |
 
-[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [Privacidade e LGPD](docs/lgpd.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.7.pdf)
+[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [Privacidade e LGPD](docs/lgpd.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.8.pdf)
 
 ## O que faz
 
@@ -82,7 +82,7 @@ A arrumação em 3D e a divisão de pedidos entre veículos são problemas [NP-d
 
 - **Toda carga gravada é válida.** Um verificador separado confere colisão, apoio, pilha, peso, eixos e caminho de descarga.
 - **Até 12 pedidos por vez, o plano vem com prova ou com margem.** "Menor custo comprovado" quer dizer que nenhuma outra divisão dos mesmos pedidos custa menos, com aquelas distâncias, custos, horários de recebimento e duração máxima. Sem a prova, a tela mostra a maior economia que ainda seria possível.
-- **Com mais de 12 pedidos, não há prova.** É o melhor plano achado no tempo de busca.
+- **Com mais de 12 pedidos, não há prova.** É o melhor plano achado no tempo de busca. De 40 a 90 pedidos, a busca é sorteada, e planejar de novo pode dar outro plano.
 
 Em 100 cargas sorteadas de um pedido só, com a frota de demonstração, 47 saíram com prova. Nas outras, sobra dúvida porque o limite usado na prova é otimista.
 
