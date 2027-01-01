@@ -70,7 +70,7 @@ Convenções:
 - `TelasTests` abre todas as telas; página nova com parâmetro precisa de um endereço em `exemplos`.
 - Teste nunca chama serviço externo.
 - Domínio em português; banco em snake_case. Texto de tela usa a palavra do ofício.
-- Não citar empresas, clientes reais nem produtos de terceiros na documentação e nas telas. Exceção: componentes que o sistema usa e as licenças deles.
+- Não citar empresas, clientes reais nem produtos de terceiros na documentação e nas telas. Exceção: componentes que o sistema usa, com as licenças, e os três projetos de estudo citados no README e na ERS.
 - Regra de CSS para celular usa `@media screen`, para não valer no papel A4 do relatório.
 - Tela nova: conferir em 390 e 1.280 pontos, sem rolagem lateral. Skill de design: `taste-skill`, instalada em `.claude/skills`, fora do git.
 

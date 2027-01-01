@@ -95,6 +95,10 @@ O desenvolvimento acontece em `test`. A `prd` só recebe pull requests de `test`
 
 ## Origem do algoritmo
 
-O módulo adapta o **EB-AFIT**, descrito por Erhan Baltacıoğlu em 2001 no Air Force Institute of Technology. O código foi escrito para este projeto.
+O módulo adapta o **EB-AFIT**, descrito por Erhan Baltacıoğlu em 2001 no Air Force Institute of Technology. O código foi escrito de novo para este projeto. Serviram de estudo:
+
+- [3DContainerPacking](https://github.com/SoRRiSoJa/3DContainerPacking), de David Chapman, em C#
+- [3d-bin-pack](https://github.com/wknechtel/3d-bin-pack), de Bill Knechtel, em C
+- [3dbinpackingjs](https://github.com/keremdemirer/3dbinpackingjs), de Kerem Demirer, com visão 3D no navegador
 
 A fonte Public Sans (OFL), os ícones Lucide (ISC) e o three.js (MIT) vão junto, com as licenças em `EmbalaCaixasMVP.Web/wwwroot`.
