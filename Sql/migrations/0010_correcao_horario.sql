@@ -14,6 +14,6 @@ create table etapa_correcao (
     corrigida_em timestamptz not null default now(),
     corrigida_por bigint not null references usuario (id),
     foreign key (pedido_id, caixa_id, rodada, ordem) references pedido_etapa (pedido_id, caixa_id, rodada, ordem) on delete cascade,
-    constraint etapa_correcao_pausa_check check ((registro = 'PAUSA' or registro = 'VOLTA') = (pausa is not null))
+    constraint etapa_correcao_registro_pausa_check check ((registro = 'PAUSA' or registro = 'VOLTA') = (pausa is not null))
 );
 create index ix_etapa_correcao_etapa on etapa_correcao (pedido_id, caixa_id, rodada, ordem);

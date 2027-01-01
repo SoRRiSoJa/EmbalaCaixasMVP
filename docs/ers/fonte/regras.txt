@@ -66,6 +66,16 @@ cliente|c|recebe_ate2|-|CHECK (((num_nonnulls(recebe_de, recebe_ate) = ANY (ARRA
 cliente|c|recebe_dias|-|CHECK (((num_nonnulls(recebe_de, recebe_ate) = ANY (ARRAY[0, 2])) AND (num_nonnulls(recebe_de2, recebe_ate2) = ANY (ARRAY[0, 2])) AND ((recebe_de IS NOT NULL) OR (recebe_dias = 127)) AND ((recebe_de IS NULL) OR (recebe_ate > recebe_de)) AND ((recebe_de2 IS NULL) OR ((recebe_de IS NOT NULL) AND (recebe_de2 > recebe_ate) AND (recebe_ate2 > recebe_de2)))))
 cliente|c|recebe_dias|-|CHECK (((recebe_dias >= 1) AND (recebe_dias <= 127)))
 cliente|p|id|-|PRIMARY KEY (id)
+etapa_correcao|c|pausa|-|CHECK (((pausa)::text = ANY ((ARRAY['REFEICAO'::character varying, 'FIM_TURNO'::character varying, 'FALTA_MATERIAL'::character varying, 'QUEBRA'::character varying, 'AJUSTE'::character varying, 'FALTA_OPERADOR'::character varying, 'OUTRO_PEDIDO'::character varying, 'OUTRO'::character varying])::text[])))
+etapa_correcao|c|registro|-|CHECK (((registro)::text = ANY ((ARRAY['INICIO'::character varying, 'PAUSA'::character varying, 'VOLTA'::character varying, 'FIM'::character varying])::text[])))
+etapa_correcao|c|registro|-|CHECK (((((registro)::text = 'PAUSA'::text) OR ((registro)::text = 'VOLTA'::text)) = (pausa IS NOT NULL)))
+etapa_correcao|c|pausa|-|CHECK (((((registro)::text = 'PAUSA'::text) OR ((registro)::text = 'VOLTA'::text)) = (pausa IS NOT NULL)))
+etapa_correcao|f|corrigida_por|usuario|FOREIGN KEY (corrigida_por) REFERENCES usuario(id)
+etapa_correcao|f|pedido_id|pedido_etapa|FOREIGN KEY (pedido_id, caixa_id, rodada, ordem) REFERENCES pedido_etapa(pedido_id, caixa_id, rodada, ordem) ON DELETE CASCADE
+etapa_correcao|f|caixa_id|pedido_etapa|FOREIGN KEY (pedido_id, caixa_id, rodada, ordem) REFERENCES pedido_etapa(pedido_id, caixa_id, rodada, ordem) ON DELETE CASCADE
+etapa_correcao|f|rodada|pedido_etapa|FOREIGN KEY (pedido_id, caixa_id, rodada, ordem) REFERENCES pedido_etapa(pedido_id, caixa_id, rodada, ordem) ON DELETE CASCADE
+etapa_correcao|f|ordem|pedido_etapa|FOREIGN KEY (pedido_id, caixa_id, rodada, ordem) REFERENCES pedido_etapa(pedido_id, caixa_id, rodada, ordem) ON DELETE CASCADE
+etapa_correcao|p|id|-|PRIMARY KEY (id)
 etapa_pausa|c|iniciada_em|-|CHECK (((num_nonnulls(encerrada_em, encerrada_por) = ANY (ARRAY[0, 2])) AND ((encerrada_em IS NULL) OR (encerrada_em >= iniciada_em))))
 etapa_pausa|c|encerrada_em|-|CHECK (((num_nonnulls(encerrada_em, encerrada_por) = ANY (ARRAY[0, 2])) AND ((encerrada_em IS NULL) OR (encerrada_em >= iniciada_em))))
 etapa_pausa|c|encerrada_por|-|CHECK (((num_nonnulls(encerrada_em, encerrada_por) = ANY (ARRAY[0, 2])) AND ((encerrada_em IS NULL) OR (encerrada_em >= iniciada_em))))
