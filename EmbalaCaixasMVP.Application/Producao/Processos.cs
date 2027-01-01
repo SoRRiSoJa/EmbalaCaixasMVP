@@ -17,7 +17,8 @@ public sealed record EtapaDto(int Ordem, Operacao Operacoes, long? MaquinaId, st
 
 /// <summary>Quando a etapa começou e terminou. Horas em UTC.</summary>
 /// <param name="Pausas">Na ordem em que aconteceram.</param>
-public sealed record RegistroEtapa(int Fardos, DateTime IniciadaEm, string IniciadaPor, DateTime? ConcluidaEm, string? ConcluidaPor, IReadOnlyList<PausaEtapa> Pausas)
+/// <param name="Corrigida">Um administrador trocou alguma destas horas.</param>
+public sealed record RegistroEtapa(int Fardos, DateTime IniciadaEm, string IniciadaPor, DateTime? ConcluidaEm, string? ConcluidaPor, IReadOnlyList<PausaEtapa> Pausas, bool Corrigida)
 {
     /// <summary>A pausa de agora. Nula quando a etapa está rodando ou terminou.</summary>
     public PausaEtapa? Pausa => Pausas.FirstOrDefault(p => p.EncerradaEm is null);
@@ -31,6 +32,7 @@ public sealed record RegistroEtapa(int Fardos, DateTime IniciadaEm, string Inici
 /// <summary>Uma parada dentro da etapa. Horas em UTC.</summary>
 public sealed record PausaEtapa
 {
+    public long Id { get; init; }
     public MotivoPausa Motivo { get; init; }
     public string? Observacao { get; init; }
     public DateTime IniciadaEm { get; init; }
@@ -100,9 +102,10 @@ public sealed record EtapaGravada
     public string? ConcluidaPor { get; init; }
     /// <summary>Em pausa para outro pedido passar na frente.</summary>
     public bool MaquinaLivre { get; init; }
+    public bool Corrigida { get; init; }
     public IReadOnlyList<PausaEtapa> Pausas { get; init; } = [];
     public bool Aberta => IniciadaEm is not null && ConcluidaEm is null;
-    public RegistroEtapa? Registro => IniciadaEm is { } inicio ? new(Fardos!.Value, inicio, IniciadaPor!, ConcluidaEm, ConcluidaPor, Pausas) : null;
+    public RegistroEtapa? Registro => IniciadaEm is { } inicio ? new(Fardos!.Value, inicio, IniciadaPor!, ConcluidaEm, ConcluidaPor, Pausas, Corrigida) : null;
 }
 
 /// <summary>Etapa em andamento, de qualquer pedido, com o que a tela da máquina mostra.</summary>
@@ -134,9 +137,15 @@ public interface IProcessoRepository
     Task ConcluirAsync(EtapaGravada etapa, long usuario, CancellationToken ct);
     Task PausarAsync(EtapaGravada etapa, MotivoPausa motivo, string? observacao, long usuario, CancellationToken ct);
     Task RetomarAsync(EtapaGravada etapa, long usuario, CancellationToken ct);
-    /// <summary>Apaga o último registro da etapa: o fim, a pausa de agora ou o início, com as pausas que teve.</summary>
+    /// <summary>Apaga o último registro da etapa: o fim, a pausa de agora ou o início, com as pausas e correções que teve.</summary>
     Task DesfazerAsync(EtapaGravada etapa, CancellationToken ct);
     Task ApagarAsync(long pedidoId, CancellationToken ct);
+    /// <summary>Etapas que ocuparam a máquina em algum momento deste intervalo, de qualquer pedido.</summary>
+    Task<IReadOnlyList<EtapaGravada>> DaMaquinaAsync(long maquinaId, DateTime de, DateTime ate, CancellationToken ct);
+    /// <summary>Grava as horas novas da etapa e das pausas.</summary>
+    Task CorrigirAsync(EtapaGravada etapa, RegistroEtapa horas, CancellationToken ct);
+    Task GuardarCorrecaoAsync(EtapaGravada etapa, CorrecaoHora correcao, long usuario, CancellationToken ct);
+    Task<IReadOnlyList<CorrecaoHora>> CorrecoesAsync(EtapaGravada etapa, CancellationToken ct);
 }
 
 public sealed record ObterProcesso(long PedidoId) : IQuery<ProcessoPedido>;

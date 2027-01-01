@@ -1,4 +1,5 @@
 using System.Globalization;
+using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Viagens;
 using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Comum;
@@ -66,6 +67,7 @@ public static class Formatos
         Fechamento.COLA => "Colada", Fechamento.GRAMPO => "Grampeada", Fechamento.NENHUM => "Sem fechamento (entregue aberta)",
         MotivoPausa.REFEICAO => "Refeição", MotivoPausa.FIM_TURNO => "Fim do turno", MotivoPausa.FALTA_MATERIAL => "Falta de material", MotivoPausa.QUEBRA => "Quebra da máquina", MotivoPausa.AJUSTE => "Ajuste ou limpeza",
         MotivoPausa.FALTA_OPERADOR => "Falta de operador", MotivoPausa.OUTRO_PEDIDO => "Outro pedido na frente", MotivoPausa.OUTRO => "Outro motivo",
+        RegistroCorrigido.INICIO => "Início", RegistroCorrigido.PAUSA => "Início da pausa", RegistroCorrigido.VOLTA => "Volta da pausa", RegistroCorrigido.FIM => "Fim",
         UnidadeProduto.CHAPA => "chapas", UnidadeProduto.PECA => "peças", UnidadeProduto.FARDO => "fardos",
         UnidadeVelocidade.METROS_MINUTO => "m/min", UnidadeVelocidade.CHAPAS_HORA => "chapas/h", UnidadeVelocidade.PECAS_HORA => "peças/h", UnidadeVelocidade.FARDOS_HORA => "fardos/h",
         StatusViagem.PLANEJADA => "Planejada", StatusViagem.EM_ROTA => "Em rota", StatusViagem.CONCLUIDA => "Concluída",

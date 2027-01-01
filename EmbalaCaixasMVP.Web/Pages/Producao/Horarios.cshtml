@@ -1,0 +1,44 @@
+@page "/Producao/Horarios/{pedido:long}/{caixa:long}/{ordem:int}"
+@model HorariosModel
+@{
+    ViewData["Title"] = "Corrigir horários"; var e = Model.Etapa; var r = e.Registro;
+    var agora = DateTime.UtcNow.Local().ToString("yyyy-MM-ddTHH:mm");
+}
+<a class="volta" href="@Model.Volta">@Icones.Svg("arrow-left")@(Model.PorMaquina ? "Por máquina" : $"Pedido {e.PedidoId}")</a>
+<h1>Corrigir horários</h1>
+<p class="apoio">Pedido @e.PedidoId, @e.Cliente. Etapa @e.Ordem de @e.Codigo: @e.Operacoes.Texto().ToLowerInvariant(), em @e.Maquina.</p>
+<partial name="_Erros" />
+<form method="post" class="formulario" data-uma-vez>
+    <section class="folha campos">
+        <h2>Etapa</h2>
+        <campo asp-for="Horas.Inicio" rotulo="Início" obrigatorio="true" ajuda="@($"Registrado por {r.IniciadaPor}.")" ctl-max="@agora" />
+        @if (r.ConcluidaEm is not null) { <campo asp-for="Horas.Fim" rotulo="Fim" obrigatorio="true" ajuda="@($"Registrado por {r.ConcluidaPor}.")" ctl-max="@agora" /> }
+        else { <p class="apoio largo">A etapa ainda não foi concluída. O fim poderá ser corrigido depois de registrado.</p> }
+    </section>
+    @for (var i = 0; i < r.Pausas.Count; i++)
+    {
+        var p = r.Pausas[i];
+        <section class="folha campos">
+            <h2>@(r.Pausas.Count == 1 ? "Pausa" : $"{i + 1}ª pausa"): @p.Motivo.Rotulo().ToLowerInvariant()</h2>
+            @if (p.Observacao is not null) { <p class="apoio largo">@p.Observacao</p> }
+            <input type="hidden" name="Horas.Pausas[@i].Id" value="@p.Id">
+            <campo asp-for="Horas.Pausas[i].Inicio" rotulo="Parou" obrigatorio="true" ajuda="@($"Registrado por {p.IniciadaPor}.")" ctl-max="@agora" />
+            @if (p.EncerradaEm is not null) { <campo asp-for="Horas.Pausas[i].Volta" rotulo="Voltou" obrigatorio="true" ctl-max="@agora" /> }
+            else { <p class="apoio largo">A etapa ainda está em pausa.</p> }
+        </section>
+    }
+    <section class="folha campos">
+        <campo asp-for="Horas.Motivo" rotulo="Motivo da correção" obrigatorio="true" classe="largo" ajuda="Fica guardado com as horas anteriores e o seu usuário." ctl-maxlength="200" ctl-autocomplete="off" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar correção</button></div>
+</form>
+@if (e.Correcoes.Count > 0)
+{
+    <section class="folha" id="correcoes">
+        <h2>Correções anteriores</h2>
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>Registro</th><th>Era</th><th>Passou a</th><th>Motivo</th><th>Corrigido por</th></tr></thead>
+            <tbody>@foreach (var c in e.Correcoes) { <tr><td data-rotulo="Registro"><strong>@c.Registro.Rotulo()</strong>@if (c.Pausa is { } m) { <small>@m.Rotulo()</small> }</td><td data-rotulo="Era">@c.Antes.DataHora()</td><td data-rotulo="Passou a">@c.Depois.DataHora()</td><td data-rotulo="Motivo">@c.Motivo</td><td data-rotulo="Corrigido por">@c.CorrigidaPor<small>@c.CorrigidaEm.DataHora()</small></td></tr> }</tbody>
+        </table></div>
+    </section>
+}

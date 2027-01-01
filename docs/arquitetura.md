@@ -96,6 +96,8 @@ Cada máquina faz um trabalho por vez. O comando trava a linha da máquina para 
 
 As pausas ficam em `etapa_pausa`, no máximo uma aberta por etapa. O tempo real é o de relógio menos a soma delas. A pausa por `OUTRO_PEDIDO` marca `maquina_livre`, e o índice único deixa de contar aquela etapa: outro pedido pode começar, e a volta espera a máquina desocupar. Essa pausa não entra na soma de paradas, porque a máquina segue trabalhando.
 
+A correção de horário (`CorrigirHorarios`, só para o administrador) troca as horas de uma etapa e das suas pausas, sem criar nem apagar registro. Confere a ordem dentro da etapa, as etapas vizinhas e a ocupação da máquina por outros pedidos. Cada hora trocada vira uma linha em `etapa_correcao`, com a anterior, a nova, o motivo e quem mudou. A tela trabalha em minutos: a hora que continua no mesmo minuto fica intacta. Uma etapa reaberta já pode cruzar com outra na mesma máquina; por isso só se recusa a correção que aumenta o cruzamento.
+
 Quando todas as etapas terminam e ainda faltam fardos, uma passada nova (`rodada`) recomeça o processo sem apagar a anterior.
 
 A escolha olha um pedido por vez: não reparte a fila entre máquinas, o que seria um problema de programação da produção.

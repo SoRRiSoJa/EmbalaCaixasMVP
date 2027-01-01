@@ -106,6 +106,18 @@ cliente|recebe_ate|time without time zone||YES
 cliente|recebe_de2|time without time zone||YES
 cliente|recebe_ate2|time without time zone||YES
 cliente|recebe_dias|smallint||NO
+etapa_correcao|id|bigint||NO
+etapa_correcao|pedido_id|bigint||NO
+etapa_correcao|caixa_id|bigint||NO
+etapa_correcao|rodada|integer||NO
+etapa_correcao|ordem|integer||NO
+etapa_correcao|registro|character varying|10|NO
+etapa_correcao|pausa|character varying|20|YES
+etapa_correcao|antes|timestamp with time zone||NO
+etapa_correcao|depois|timestamp with time zone||NO
+etapa_correcao|motivo|character varying|200|NO
+etapa_correcao|corrigida_em|timestamp with time zone||NO
+etapa_correcao|corrigida_por|bigint||NO
 etapa_pausa|id|bigint||NO
 etapa_pausa|pedido_id|bigint||NO
 etapa_pausa|caixa_id|bigint||NO

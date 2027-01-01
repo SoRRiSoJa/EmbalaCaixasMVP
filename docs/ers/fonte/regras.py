@@ -39,6 +39,7 @@ RF=[
 ('RF_F28','Registrar início e fim de cada etapa, ou desfazer o registro','Evidente','Fundamental','Entregue','UC24','Produção > Por máquina; Pedido','/pedidos/{id}/processo/etapa','A N'),
 ('RF_F29','Produzir de novo o que faltou, sem perder os registros','Evidente','Fundamental','Entregue','UC24','Pedido','/pedidos/{id}/processo/nova-passada','A'),
 ('RF_F30','Pausar e retomar uma etapa, com o motivo','Evidente','Fundamental','Entregue','UC24','Produção > Por máquina; Pedido','/pedidos/{id}/processo/etapa','A N'),
+('RF_F31','Corrigir o horário de um registro, guardando o anterior','Evidente','Fundamental','Entregue','UC25','Produção > Corrigir horários','/pedidos/{id}/processo/horarios','A N'),
 ('RF_S10','Tempo parado de cada máquina, por motivo','Evidente','Saída','Entregue','UC24','Produção > Por máquina','/producao/maquinas','A N'),
 ('RF_S9','Tempo previsto e real de cada máquina','Evidente','Saída','Entregue','UC24','Produção > Por máquina','/producao/maquinas','A N'),
 ('RF_S8','Trabalho de cada máquina, na ordem da fila','Evidente','Saída','Entregue','UC23','Produção > Por máquina','/producao/maquinas','A N'),
@@ -86,6 +87,7 @@ RN=[
 ('RN35','Previsto e real','O previsto é copiado quando a etapa começa. O real vai do início ao fim registrados, menos as pausas.'),
 ('RN36','Fim da produção','Concluir etapas não altera o estoque: os fardos entram quando o lote é registrado. Se ainda faltarem fardos, uma passada nova recomeça o processo.'),
 ('RN37','Pausa','Toda pausa tem motivo, e “outro motivo” exige explicação. A etapa em pausa precisa ser retomada antes de ser concluída. Só a pausa por outro pedido na frente libera a máquina, e ela não conta como tempo parado.'),
+('RN38','Correção de horário','Só o administrador corrige, com motivo. As horas seguem a ordem dos registros e das etapas, não passam de agora nem de 30 dias da registrada, e não invadem o tempo de outro pedido na mesma máquina. A hora anterior fica guardada.'),
 ('RN24','Prova de custo','Um custo só é chamado de comprovado quando é igual ao limite inferior, calculado sem depender do método de arrumação. Acima de 12 pedidos por vez, não há prova.'),
 ('RN25','Custo por pedido','O custo da viagem é repartido pela parte do veículo que o pedido ocupa vezes a distância até o cliente. A soma é sempre o custo inteiro.'),
 ]

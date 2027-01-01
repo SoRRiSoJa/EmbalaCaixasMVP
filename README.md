@@ -8,7 +8,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 |---|---|
 | ![Carga com os fardos afastados](docs/imagens/carga-separada.png) | ![Carga até o passo 130](docs/imagens/carga-passo.png) |
 
-[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.5.pdf)
+[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.6.pdf)
 
 ## O que faz
 
@@ -20,7 +20,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 - **Confere o peso por eixo** na saída e depois de cada entrega.
 - **Organiza a produção.** Pedido sem estoque entra na fila; quando o lote é registrado, os fardos vão para quem está na frente.
 - **Define o processo de fabricação.** Com as máquinas cadastradas, mostra por quais delas cada pedido passa, em que ordem e em quanto tempo. Se uma não serve, diz o motivo.
-- **Acompanha a fabricação.** Registra o início, as pausas com motivo e o fim de cada etapa. Mostra em que máquina cada pedido está, compara o tempo previsto com o real e aponta o que mais para cada máquina.
+- **Acompanha a fabricação.** Registra o início, as pausas com motivo e o fim de cada etapa. Mostra em que máquina cada pedido está, compara o tempo previsto com o real e aponta o que mais para cada máquina. O administrador corrige horários errados, e os anteriores ficam guardados.
 - **Calcula o preço** pela área da peça e pela tabela por m², com desconto, frete e IPI estimado, e mostra quanto a entrega pesa em cada pedido.
 - **Arruma os fardos.** Respeita as medidas do baú e da porta, o apoio, o limite de cada pilha e a capacidade. Fardos soltos ou sobre paletes.
 - **Mostra em 3D.** Girar, aproximar, separar os fardos, ver uma parede por vez e acompanhar o carregamento.
