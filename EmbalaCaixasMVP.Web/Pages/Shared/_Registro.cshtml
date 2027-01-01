@@ -1,9 +1,31 @@
 @model RegistroVisivel
+@{
+    var qual = $"etapa {Model.Ordem} de {Model.Codigo}, pedido {Model.Pedido}";
+    void Campos() { @Html.AntiForgeryToken()<input type="hidden" name="pedido" value="@Model.Pedido"><input type="hidden" name="caixa" value="@Model.Caixa"><input type="hidden" name="ordem" value="@Model.Ordem"><input type="hidden" name="maquina" value="@Model.Maquina"> }
+}
 @if (Model.Acoes != AcoesEtapa.NENHUMA)
 {
-    <form method="post" action="@Model.Destino" class="registrar" data-uma-vez>@Html.AntiForgeryToken()<input type="hidden" name="pedido" value="@Model.Pedido"><input type="hidden" name="caixa" value="@Model.Caixa"><input type="hidden" name="ordem" value="@Model.Ordem"><input type="hidden" name="maquina" value="@Model.Maquina">
-        @{ var qual = $"etapa {Model.Ordem} de {Model.Codigo}, pedido {Model.Pedido}"; }
-        @if (Model.Acoes.HasFlag(AcoesEtapa.INICIAR)) { <button class="botao" name="acao" value="INICIAR" aria-label="Iniciar @qual">Iniciar</button> }
-        @if (Model.Acoes.HasFlag(AcoesEtapa.CONCLUIR)) { <button class="botao principal" name="acao" value="CONCLUIR" aria-label="Concluir @qual">Concluir</button> }
-        @if (Model.Acoes.HasFlag(AcoesEtapa.DESFAZER)) { <button class="botao" name="acao" value="DESFAZER" aria-label="Desfazer o @(Model.Concluida ? "fim" : "início") da @qual">Desfazer @(Model.Concluida ? "fim" : "início")</button> }</form>
+    <div class="registrar">
+        @if ((Model.Acoes & (AcoesEtapa.INICIAR | AcoesEtapa.CONCLUIR | AcoesEtapa.RETOMAR)) != 0)
+        {
+            <form method="post" action="@Model.Destino" data-uma-vez>@{ Campos(); }
+                @if (Model.Acoes.HasFlag(AcoesEtapa.INICIAR)) { <button class="botao" name="acao" value="INICIAR" aria-label="Iniciar @qual">Iniciar</button> }
+                @if (Model.Acoes.HasFlag(AcoesEtapa.RETOMAR)) { <button class="botao principal" name="acao" value="RETOMAR" aria-label="Retomar @qual">Retomar</button> }
+                @if (Model.Acoes.HasFlag(AcoesEtapa.CONCLUIR)) { <button class="botao principal" name="acao" value="CONCLUIR" aria-label="Concluir @qual">Concluir</button> }</form>
+        }
+        @if (Model.Acoes.HasFlag(AcoesEtapa.DESFAZER))
+        {
+            <form method="post" action="@Model.Destino" data-uma-vez data-confirmar="@(Model.Ultimo == "início" && Model.Registro?.Pausas.Count > 0 ? "Desfazer o início apaga também as pausas desta etapa. Continuar?" : null)">@{ Campos(); }
+                <button class="botao" name="acao" value="DESFAZER" aria-label="Desfazer @Model.Ultimo da @qual">Desfazer @Model.Ultimo</button></form>
+        }
+        @if (Model.Acoes.HasFlag(AcoesEtapa.PAUSAR))
+        {
+            <details class="pausar"><summary aria-label="Pausar @qual">Pausar</summary>
+                <form method="post" action="@Model.Destino" data-uma-vez>@{ Campos(); }<input type="hidden" name="acao" value="PAUSAR">
+                    <label>Motivo<select name="motivo" required data-motivo><option value="">Escolha</option>@foreach (var m in Enum.GetValues<MotivoPausa>()) { <option value="@m">@m.Rotulo()</option> }</select></label>
+                    <label>Observação<input name="observacao" maxlength="200" autocomplete="off"></label>
+                    <small>"Outro pedido na frente" deixa a máquina livre. Em "Outro motivo", escreva qual.</small>
+                    <button class="botao">Pausar etapa</button></form></details>
+        }
+    </div>
 }

@@ -5,7 +5,7 @@
 1. **Pedidos > Novo pedido:** escolha o cliente, os fardos e, se precisar, o preço. O total aparece embaixo.
 2. **Tem estoque:** use **Confirmar pedido**. Os fardos ficam reservados.
 3. **Falta estoque:** use **Enviar para produção**. O que existe fica reservado, e o resto aparece em **Produção > Fila de produção**, com as máquinas por onde passa.
-4. **Produção > Por máquina:** registre o início e o fim de cada etapa.
+4. **Produção > Por máquina:** registre o início, as pausas e o fim de cada etapa.
 5. **Estoque > Lotes:** registre o que a produção terminou. Os fardos vão para quem está na frente da fila, e o pedido completo é confirmado sozinho.
 6. **Viagens > Planejar entregas:** marque os pedidos, o dia da saída e os veículos. O sistema divide tudo em viagens.
 7. **Registrar saída**, na viagem: baixa o estoque.
@@ -89,14 +89,30 @@ Em **Produção > Por máquina**, ou no próprio pedido, use **Iniciar** quando 
 
 - A etapa só começa depois que a anterior começou, e só termina depois que ela terminou.
 - Cada máquina faz um trabalho por vez. Se outro pedido ficou aberto nela, conclua-o antes.
-- Registrou errado? Use **Desfazer início** ou **Desfazer fim**.
+- Registrou errado? Use **Desfazer início**, **Desfazer pausa** ou **Desfazer fim**.
 - Concluir a última etapa não põe os fardos no estoque: **registre o lote**.
 - Se o lote foi registrado e ainda faltam fardos, use **Produzir o que falta**, no pedido. O processo recomeça, e os registros anteriores ficam guardados.
 - Com a produção começada, o pedido não volta a rascunho. Para cancelar, conclua ou desfaça antes a etapa em andamento.
 
+#### Pausar
+
+Parou a máquina no meio da etapa? Use **Pausar**, escolha o motivo e, na volta, **Retomar**. O tempo parado sai do tempo real.
+
+| Motivo | A máquina |
+|---|---|
+| Refeição, fim do turno, falta de material, quebra, ajuste ou limpeza, falta de operador, outro motivo | Continua ocupada por este pedido |
+| **Outro pedido na frente** | Fica livre para o pedido urgente. Este volta quando ela desocupar |
+
+- Em **Outro motivo**, escreva qual foi.
+- Retome antes de concluir. Quem esquece de retomar tira da conta um tempo que foi de trabalho.
+- **Desfazer pausa** apaga a pausa, como se a máquina não tivesse parado. Desfazer o início apaga também as pausas.
+- A pausa por quebra não muda o cadastro. Se o conserto for demorar, ponha a máquina **em manutenção**, para os próximos processos desviarem dela.
+
 A **Fila de produção** mostra quantas etapas cada pedido já concluiu e em que máquina está.
 
-**Previsto e real**, no fim da tela **Por máquina**, compara os tempos dos últimos 30 dias. O real conta do início ao fim, com almoço, paradas e noites no meio. Se a diferença se repete, acerte a velocidade ou o preparo no cadastro da máquina.
+**Previsto e real**, no fim da tela **Por máquina**, compara os tempos dos últimos 30 dias. O real conta do início ao fim, sem as pausas registradas. Se a diferença se repete, acerte a velocidade ou o preparo no cadastro da máquina.
+
+Logo abaixo, **O que mais parou as máquinas** soma as pausas por máquina e motivo, da maior para a menor.
 
 ## Preço
 

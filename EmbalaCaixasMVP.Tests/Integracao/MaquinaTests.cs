@@ -141,7 +141,7 @@ public sealed class MaquinaTests : IAsyncLifetime
         await _api.SqlAsync<long>($"with u as (update pedido_etapa set iniciada_em = iniciada_em - interval '90 minutes' where pedido_id = {id} and ordem = 1 returning 1) select count(*) from u");
         var carga = await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas");
         var onduladeira = carga.Maquinas.Single(m => m.Nome == "Onduladeira").Tarefas;
-        Assert.Equal((id, AcoesEtapa.CONCLUIR | AcoesEtapa.DESFAZER), (onduladeira[0].PedidoId, onduladeira[0].Acoes));
+        Assert.Equal((id, AcoesEtapa.CONCLUIR | AcoesEtapa.DESFAZER | AcoesEtapa.PAUSAR), (onduladeira[0].PedidoId, onduladeira[0].Acoes));
         Assert.InRange(onduladeira[0].DecorridoMinutos, 90, 95);
         Assert.Equal(0, onduladeira.Single(t => t.PedidoId == outro).PreparoMinutos);
         Assert.All(onduladeira.Skip(1), t => Assert.Equal(AcoesEtapa.NENHUMA, t.Acoes));
@@ -182,7 +182,7 @@ public sealed class MaquinaTests : IAsyncLifetime
         // O pedido sai da fila com a etapa aberta: ela continua na máquina e ainda pode ser concluída.
         await Http.EnviarAsync<long>(Post, "estoque/lotes", new RegistrarLote(caixa, "ETP-2", new DateOnly(2026, 6, 2), 500, null));
         Assert.NotEqual(StatusPedido.NA_FILA, (await Http.ObterAsync<PedidoDto>($"pedidos/{id}")).Status);
-        Assert.Equal(AcoesEtapa.CONCLUIR, (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Id == linha.Id).Tarefas[0].Acoes);
+        Assert.Equal(AcoesEtapa.CONCLUIR | AcoesEtapa.PAUSAR, (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Id == linha.Id).Tarefas[0].Acoes);
         await Registrar(1, AcoesEtapa.CONCLUIR);
         Assert.Equal("registro_invalido", await Recusar(id, 1, AcoesEtapa.DESFAZER));
     }
@@ -197,5 +197,72 @@ public sealed class MaquinaTests : IAsyncLifetime
         Assert.Single(respostas, r => r.IsSuccessStatusCode);
         Assert.DoesNotContain(respostas, r => (int)r.StatusCode >= 500);
         Assert.Equal(1, await _api.SqlAsync<long>("select count(*) from pedido_etapa where iniciada_em is not null"));
+    }
+
+    [Fact]
+    public async Task Pausa_sai_do_tempo_real_e_so_outro_pedido_libera_a_maquina()
+    {
+        var caixa = await _api.SqlAsync<long>("select id from caixa where codigo = 'CX 24'");
+        var (id, outro) = (await NaFilaAsync(caixa, 40), await NaFilaAsync(caixa, 20));
+        var x = await ProcessoAsync(id);
+        Task Registrar(long pedido, AcoesEtapa acao, MotivoPausa? motivo = null, string? obs = null) => Http.EnviarAsync<Nada>(Post, $"pedidos/{pedido}/processo/etapa", Registro(pedido, x, 1, acao) with { Motivo = motivo, Observacao = obs });
+        async Task<string?> Recusar(long pedido, AcoesEtapa acao, MotivoPausa? motivo = null) => await Http.FalharAsync(Post, $"pedidos/{pedido}/processo/etapa", Registro(pedido, x, 1, acao) with { Motivo = motivo });
+        async Task<EtapaDto> EtapaAsync(long pedido) => (await ProcessoAsync(pedido)).Etapas[0];
+        // Recua os registros, para haver tempo a contar.
+        Task Passar(int minutos) => _api.SqlAsync<long>($"with p as (update etapa_pausa set iniciada_em = iniciada_em - interval '{minutos} min', encerrada_em = encerrada_em - interval '{minutos} min' where pedido_id = {id} returning 1), e as (update pedido_etapa set iniciada_em = iniciada_em - interval '{minutos} min' where pedido_id = {id} and iniciada_em is not null returning 1) select (select count(*) from p) + (select count(*) from e)");
+
+        Assert.Equal("registro_invalido", await Recusar(id, AcoesEtapa.PAUSAR, MotivoPausa.QUEBRA));
+        await Registrar(id, AcoesEtapa.INICIAR);
+        Assert.Equal("validacao", await Recusar(id, AcoesEtapa.PAUSAR));
+        Assert.Equal("validacao", await Recusar(id, AcoesEtapa.PAUSAR, MotivoPausa.OUTRO));
+        Assert.Equal("registro_invalido", await Recusar(id, AcoesEtapa.RETOMAR));
+        await Passar(30);
+        await Registrar(id, AcoesEtapa.PAUSAR, MotivoPausa.FALTA_MATERIAL, " bobina ");
+        await Passar(60);
+
+        // Parada, continua ocupando a máquina e não conta tempo.
+        var parada = await EtapaAsync(id);
+        Assert.Equal(AcoesEtapa.RETOMAR | AcoesEtapa.DESFAZER, parada.Acoes);
+        Assert.Equal((MotivoPausa.FALTA_MATERIAL, "bobina"), (parada.Registro!.Pausa!.Motivo, parada.Registro.Pausa.Observacao));
+        Assert.Equal("registro_invalido", await Recusar(id, AcoesEtapa.CONCLUIR));
+        Assert.Equal("registro_invalido", await Recusar(id, AcoesEtapa.PAUSAR, MotivoPausa.QUEBRA));
+        Assert.Equal("maquina_ocupada", await Recusar(outro, AcoesEtapa.INICIAR));
+        Assert.Contains("CX 24 em Onduladeira, em pausa", (await Http.ObterAsync<FilaDto>("producao/fila")).Pedidos.Single(p => p.Id == id).Agora);
+        var linha = (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Nome == "Onduladeira");
+        Assert.InRange(linha.Tarefas[0].DecorridoMinutos, 30, 32);
+        Assert.Equal((MotivoPausa.FALTA_MATERIAL, 1), (linha.Paradas.Single().Motivo, linha.Paradas.Single().Vezes));
+        Assert.InRange(linha.Paradas.Single().Minutos, 60, 62);
+        await Registrar(id, AcoesEtapa.RETOMAR);
+
+        // Outro pedido na frente: a máquina fica livre, e quem parou só volta quando ela desocupar.
+        await Registrar(id, AcoesEtapa.PAUSAR, MotivoPausa.OUTRO_PEDIDO);
+        await Registrar(outro, AcoesEtapa.INICIAR);
+        Assert.Equal("maquina_ocupada", await Recusar(id, AcoesEtapa.RETOMAR));
+        Assert.Equal("maquina_ocupada", await Recusar(id, AcoesEtapa.DESFAZER));
+        linha = (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Nome == "Onduladeira");
+        Assert.Equal([outro, id], linha.Tarefas.Take(2).Select(t => t.PedidoId));
+        Assert.Equal(AcoesEtapa.NENHUMA, linha.Tarefas[1].Acoes);
+        Assert.Single(linha.Paradas);
+        await Registrar(outro, AcoesEtapa.CONCLUIR);
+        await Passar(20);
+        await Registrar(id, AcoesEtapa.RETOMAR);
+        Assert.Equal("maquina_ocupada", await Recusar(outro, AcoesEtapa.DESFAZER));
+
+        // Pausa registrada por engano é apagada, como se não tivesse parado.
+        await Registrar(id, AcoesEtapa.PAUSAR, MotivoPausa.REFEICAO);
+        await Passar(10);
+        await Registrar(id, AcoesEtapa.DESFAZER);
+        await Registrar(id, AcoesEtapa.CONCLUIR);
+        var fim = (await EtapaAsync(id)).Registro!;
+        Assert.Equal(2, fim.Pausas.Count);
+        Assert.InRange(fim.Minutos!.Value, 40, 42);
+        var historico = (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Nome == "Onduladeira").Historico!;
+        Assert.InRange(historico.RealMinutos, 40, 43);
+
+        // Desfazer o início leva as pausas.
+        await Registrar(id, AcoesEtapa.DESFAZER);
+        await Registrar(id, AcoesEtapa.DESFAZER);
+        Assert.Null((await EtapaAsync(id)).Registro);
+        Assert.Equal(0, await _api.SqlAsync<long>("select count(*) from etapa_pausa"));
     }
 }

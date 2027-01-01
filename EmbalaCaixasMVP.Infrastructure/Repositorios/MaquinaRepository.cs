@@ -50,11 +50,35 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
 {
     private const string Chave = "pedido_id = @PedidoId and caixa_id = @CaixaId and rodada = @Rodada and ordem = @Ordem";
 
-    public async Task<IReadOnlyList<EtapaGravada>> ListarAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct) => pedidos.Count == 0 ? [] : await db.ListarAsync<EtapaGravada>("""
-        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por
+    private sealed class PausaLida
+    {
+        public long PedidoId { get; init; }
+        public long CaixaId { get; init; }
+        public int Rodada { get; init; }
+        public int Ordem { get; init; }
+        public MotivoPausa Motivo { get; init; }
+        public string? Observacao { get; init; }
+        public DateTime IniciadaEm { get; init; }
+        public string IniciadaPor { get; init; } = "";
+        public DateTime? EncerradaEm { get; init; }
+    }
+
+    public async Task<IReadOnlyList<EtapaGravada>> ListarAsync(IReadOnlyCollection<long> pedidos, CancellationToken ct)
+    {
+        if (pedidos.Count == 0) return [];
+        var ids = new { ids = pedidos.ToArray() };
+        var pausas = (await db.ListarAsync<PausaLida>("""
+            select p.pedido_id, p.caixa_id, p.rodada, p.ordem, p.motivo, p.observacao, p.iniciada_em, u.login as iniciada_por, p.encerrada_em
+              from etapa_pausa p join usuario u on u.id = p.iniciada_por where p.pedido_id = any(@ids) order by p.id
+            """, ids, ct)).ToLookup(p => (p.PedidoId, p.CaixaId, p.Rodada, p.Ordem), p => new PausaEtapa { Motivo = p.Motivo, Observacao = p.Observacao, IniciadaEm = p.IniciadaEm, IniciadaPor = p.IniciadaPor, EncerradaEm = p.EncerradaEm });
+        return [.. (await EtapasAsync(ids, ct)).Select(e => e with { Pausas = [.. pausas[(e.PedidoId, e.CaixaId, e.Rodada, e.Ordem)]] })];
+    }
+
+    private Task<IReadOnlyList<EtapaGravada>> EtapasAsync(object ids, CancellationToken ct) => db.ListarAsync<EtapaGravada>("""
+        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por, e.maquina_livre
           from pedido_etapa e left join usuario i on i.id = e.iniciada_por left join usuario f on f.id = e.concluida_por
          where e.pedido_id = any(@ids) order by e.pedido_id, e.caixa_id, e.rodada, e.ordem
-        """, new { ids = pedidos.ToArray() }, ct);
+        """, ids, ct);
 
     public async Task GravarAsync(long pedidoId, long caixaId, int rodada, int manter, IReadOnlyList<Etapa> etapas, CancellationToken ct)
     {
@@ -65,15 +89,22 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
     }
 
     public async Task<IReadOnlyList<EtapaAberta>> AbertasAsync(CancellationToken ct) => await db.ListarAsync<EtapaAberta>("""
-        select e.pedido_id, e.caixa_id, e.ordem, e.maquina_id, c.nome as cliente, p.entregar_ate, p.urgente
+        select e.pedido_id, e.caixa_id, e.ordem, e.maquina_id, e.maquina_livre, exists (select 1 from etapa_pausa x where (x.pedido_id, x.caixa_id, x.rodada, x.ordem) = (e.pedido_id, e.caixa_id, e.rodada, e.ordem) and x.encerrada_em is null) as em_pausa, c.nome as cliente, p.entregar_ate, p.urgente
           from pedido_etapa e join pedido p on p.id = e.pedido_id join cliente c on c.id = p.cliente_id
-         where e.iniciada_em is not null and e.concluida_em is null order by e.maquina_id
+         where e.iniciada_em is not null and e.concluida_em is null order by e.maquina_id, e.maquina_livre, e.iniciada_em
         """, null, ct);
 
     public async Task<IReadOnlyList<HistoricoMaquina>> HistoricoAsync(int dias, CancellationToken ct) => await db.ListarAsync<HistoricoMaquina>("""
-        select maquina_id, count(*)::int as etapas, sum(preparo_minutos + producao_minutos) as previsto_minutos, sum(extract(epoch from concluida_em - iniciada_em) / 60) as real_minutos
-          from pedido_etapa where concluida_em >= now() - make_interval(days => @dias) group by maquina_id
+        select maquina_id, count(*)::int as etapas, sum(preparo_minutos + producao_minutos) as previsto_minutos, sum(greatest(0, extract(epoch from concluida_em - iniciada_em - coalesce(p.tempo, interval '0')) / 60)) as real_minutos
+          from pedido_etapa e left join lateral (select sum(x.encerrada_em - x.iniciada_em) as tempo from etapa_pausa x where (x.pedido_id, x.caixa_id, x.rodada, x.ordem) = (e.pedido_id, e.caixa_id, e.rodada, e.ordem)) p on true
+         where concluida_em >= now() - make_interval(days => @dias) group by maquina_id
         """, new { dias }, ct);
+
+    public async Task<IReadOnlyList<ParadaMaquina>> ParadasAsync(int dias, CancellationToken ct) => [.. (await db.ListarAsync<(long Maquina, string Motivo, int Vezes, decimal Minutos)>("""
+        select e.maquina_id, p.motivo, count(*)::int, sum(extract(epoch from coalesce(p.encerrada_em, now()) - p.iniciada_em) / 60)
+          from etapa_pausa p join pedido_etapa e using (pedido_id, caixa_id, rodada, ordem)
+         where p.iniciada_em >= now() - make_interval(days => @dias) and p.motivo <> 'OUTRO_PEDIDO' group by e.maquina_id, p.motivo
+        """, new { dias }, ct)).Select(p => new ParadaMaquina(p.Maquina, Enum.Parse<MotivoPausa>(p.Motivo), p.Vezes, p.Minutos))];
 
     public Task TravarMaquinaAsync(long maquinaId, CancellationToken ct) => db.ExecutarAsync("select id from maquina where id = @maquinaId for no key update", new { maquinaId }, ct);
 
@@ -83,7 +114,31 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
 
     public Task ConcluirAsync(EtapaGravada e, long usuario, CancellationToken ct) => db.ExecutarAsync($"update pedido_etapa set concluida_em = now(), concluida_por = @usuario where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, usuario }, ct);
 
-    public Task DesfazerAsync(EtapaGravada e, CancellationToken ct) => db.ExecutarAsync(e.Aberta
+    public async Task PausarAsync(EtapaGravada e, MotivoPausa motivo, string? observacao, long usuario, CancellationToken ct)
+    {
+        await db.ExecutarAsync("insert into etapa_pausa (pedido_id, caixa_id, rodada, ordem, motivo, observacao, iniciada_por) values (@PedidoId, @CaixaId, @Rodada, @Ordem, @motivo, @observacao, @usuario)",
+            new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, motivo = motivo.ToString(), observacao, usuario }, ct);
+        if (motivo == MotivoPausa.OUTRO_PEDIDO) await db.ExecutarAsync($"update pedido_etapa set maquina_livre = true where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
+    }
+
+    public async Task RetomarAsync(EtapaGravada e, long usuario, CancellationToken ct)
+    {
+        await db.ExecutarAsync($"update etapa_pausa set encerrada_em = now(), encerrada_por = @usuario where {Chave} and encerrada_em is null", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem, usuario }, ct);
+        await OcuparAsync(e, ct);
+    }
+
+    private Task OcuparAsync(EtapaGravada e, CancellationToken ct) => db.ExecutarAsync($"update pedido_etapa set maquina_livre = false where {Chave} and maquina_livre", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
+
+    public async Task DesfazerAsync(EtapaGravada e, CancellationToken ct)
+    {
+        var emPausa = e.Registro?.Pausa is not null;
+        // O início desfeito leva junto as pausas que a etapa teve.
+        if (e.Aberta) await db.ExecutarAsync($"delete from etapa_pausa where {Chave}{(emPausa ? " and encerrada_em is null" : "")}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
+        if (emPausa) await OcuparAsync(e, ct);
+        else await DesfazerMarcaAsync(e, ct);
+    }
+
+    private Task DesfazerMarcaAsync(EtapaGravada e, CancellationToken ct) => db.ExecutarAsync(e.Aberta
         ? $"update pedido_etapa set iniciada_em = null, iniciada_por = null, fardos = null, preparo_minutos = null, producao_minutos = null where {Chave}"
         : $"update pedido_etapa set concluida_em = null, concluida_por = null where {Chave}", new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
 

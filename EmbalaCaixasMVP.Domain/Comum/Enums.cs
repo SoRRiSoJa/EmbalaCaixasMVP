@@ -42,6 +42,9 @@ public enum Operacao { NENHUMA = 0, ONDULAR = 1, IMPRIMIR = 2, ENTALHAR = 4, COR
 [Flags]
 public enum OndasAceitas { NENHUMA = 0, E = 1, B = 2, C = 4, BC = 8, TODAS = 15 }
 
+/// <summary>Por que uma etapa parou. OUTRO_PEDIDO deixa a máquina livre; nos outros, ela continua ocupada.</summary>
+public enum MotivoPausa { REFEICAO, FIM_TURNO, FALTA_MATERIAL, QUEBRA, AJUSTE, FALTA_OPERADOR, OUTRO_PEDIDO, OUTRO }
+
 /// <summary>O que passa pela máquina em uma etapa.</summary>
 public enum UnidadeProduto { CHAPA, PECA, FARDO }
 
