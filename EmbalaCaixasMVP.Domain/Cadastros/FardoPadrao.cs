@@ -28,6 +28,9 @@ public static class FardoPadrao
         _ => (decimal)fardoPeso / caixasPorFardo / gramatura
     };
 
+    /// <summary>Chapa aberta da maleta: o comprimento dá a volta na caixa, a largura segue a altura e as ondas.</summary>
+    public static (int Comprimento, int Largura) ChapaAberta(int comprimento, int largura, int altura) => (2 * (comprimento + largura) + AbaDeCola, altura + largura);
+
     /// <summary>Chapas empilhadas, sem dobra.</summary>
     public static FardoCalculado Chapas(int comprimento, int largura, TipoOnda onda, int gramatura, int porFardo) =>
         new(comprimento, largura, (int)Math.Ceiling(1m * Espessura(onda) * porFardo / 100), (int)Math.Round((decimal)comprimento * largura * gramatura * porFardo / 1_000_000m));

@@ -18,6 +18,12 @@ caixa|modelo|character varying|20|NO
 caixa|cor|character varying|10|NO
 caixa|resina|boolean||NO
 caixa|preco|numeric|12,4|YES
+caixa|cores_impressao|integer||NO
+caixa|fechamento|character varying|10|NO
+caixa|chapa_comprimento|integer||YES
+caixa|chapa_largura|integer||YES
+caixa|pecas_por_chapa|integer||NO
+caixa|paletizar|boolean||NO
 carga|id|bigint||NO
 carga|pedido_id|bigint||YES
 carga|modo|character varying|20|NO
@@ -112,6 +118,29 @@ lote|saldo|integer||NO
 lote|reservado|integer||NO
 lote|observacao|character varying|200|YES
 lote|criado_em|timestamp with time zone||NO
+maquina|id|bigint||NO
+maquina|codigo|character varying|20|NO
+maquina|nome|character varying|80|NO
+maquina|tipo|character varying|30|NO
+maquina|linha_id|bigint||YES
+maquina|fabricante|character varying|60|YES
+maquina|modelo|character varying|60|YES
+maquina|ano|integer||YES
+maquina|operacoes|integer||NO
+maquina|largura_min|integer||YES
+maquina|largura_max|integer||YES
+maquina|comprimento_min|integer||YES
+maquina|comprimento_max|integer||YES
+maquina|refile|integer||NO
+maquina|ondas|integer||NO
+maquina|cores|integer||NO
+maquina|velocidade|integer||YES
+maquina|preparo_minutos|integer||NO
+maquina|custo_hora|numeric|10,2|NO
+maquina|ficha|jsonb||NO
+maquina|situacao|character varying|20|NO
+maquina|observacao|character varying|500|YES
+maquina|ativo|boolean||NO
 movimento_estoque|id|bigint||NO
 movimento_estoque|lote_id|bigint||NO
 movimento_estoque|tipo|character varying|20|NO
@@ -170,6 +199,12 @@ pedido|na_fila_em|timestamp with time zone||YES
 pedido|desconto_pct|numeric|5,2|NO
 pedido|frete_cobrado|numeric|12,2|NO
 pedido|ipi_pct|numeric|5,2|NO
+pedido_etapa|pedido_id|bigint||NO
+pedido_etapa|caixa_id|bigint||NO
+pedido_etapa|ordem|integer||NO
+pedido_etapa|operacoes|integer||NO
+pedido_etapa|maquina_id|bigint||YES
+pedido_etapa|escolhida|integer||NO
 pedido_item|pedido_id|bigint||NO
 pedido_item|caixa_id|bigint||NO
 pedido_item|fardos|integer||NO

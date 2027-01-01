@@ -118,25 +118,35 @@ public sealed class CaixaForm
     public int EmpilhamentoMaximo { get; set; } = 10;
     public bool PodeTombar { get; set; }
     public bool Ativo { get; set; } = true;
+    public int CoresImpressao { get; set; }
+    public Fechamento Fechamento { get; set; }
+    public decimal? ChapaComprimento { get; set; }
+    public decimal? ChapaLargura { get; set; }
+    public int PecasPorChapa { get; set; } = 1;
+    public bool Paletizar { get; set; }
 
     public static CaixaForm De(CaixaDto c) => new()
     {
         Codigo = c.Codigo, Descricao = c.Descricao, Onda = c.Onda, Comprimento = c.Comprimento / 10m, Largura = c.Largura / 10m, Altura = c.Altura / 10m, Gramatura = c.Gramatura, CaixasPorFardo = c.CaixasPorFardo,
         FardoComprimento = c.FardoComprimento / 10m, FardoLargura = c.FardoLargura / 10m, FardoAltura = c.FardoAltura / 10m, FardoPeso = c.FardoPeso / 1000m,
-        EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo, Modelo = c.Modelo, Cor = c.Cor, Resina = c.Resina, Preco = c.Preco
+        EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo, Modelo = c.Modelo, Cor = c.Cor, Resina = c.Resina, Preco = c.Preco,
+        CoresImpressao = c.CoresImpressao, Fechamento = c.Fechamento, ChapaComprimento = c.ChapaComprimento / 10m, ChapaLargura = c.ChapaLargura / 10m, PecasPorChapa = c.PecasPorChapa, Paletizar = c.Paletizar
     };
 
     public CaixaDto Dto() => new()
     {
         Codigo = Codigo ?? "", Descricao = Descricao ?? "", Onda = Onda, Comprimento = Medida.Mm(Comprimento), Largura = Medida.Mm(Largura), Altura = Medida.Mm(Altura), Gramatura = Gramatura, CaixasPorFardo = CaixasPorFardo,
         FardoComprimento = Medida.Mm(FardoComprimento), FardoLargura = Medida.Mm(FardoLargura), FardoAltura = Medida.Mm(FardoAltura), FardoPeso = Medida.Gramas(FardoPeso),
-        EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo, Modelo = Modelo, Cor = Cor, Resina = Resina, Preco = Preco
+        EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo, Modelo = Modelo, Cor = Cor, Resina = Resina, Preco = Preco,
+        CoresImpressao = CoresImpressao, Fechamento = Fechamento, ChapaComprimento = ChapaComprimento is > 0 ? Medida.Mm(ChapaComprimento.Value) : null, ChapaLargura = ChapaLargura is > 0 ? Medida.Mm(ChapaLargura.Value) : null,
+        PecasPorChapa = PecasPorChapa, Paletizar = Paletizar
     };
 }
 
 public sealed class CaixaEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
 {
     [BindProperty] public CaixaForm Caixa { get; set; } = new();
+    public Application.Producao.ProcessoProduto? Processo { get; private set; }
     public long? Id { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(long? id, CancellationToken ct)
@@ -145,6 +155,7 @@ public sealed class CaixaEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         if (id is not { } n) return Page();
         if (await OuNulo(Api.CaixaAsync(n, ct)) is not { } c) return NotFound();
         Caixa = CaixaForm.De(c);
+        Processo = await Api.ProcessoDoProdutoAsync(n, 100, ct);
         return Page();
     }
 

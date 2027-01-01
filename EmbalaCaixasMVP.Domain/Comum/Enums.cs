@@ -22,3 +22,28 @@ public enum StatusViagem { PLANEJADA, EM_ROTA, CONCLUIDA }
 public enum OrigemDistancias { ESTIMADAS, RUAS }
 
 public enum TipoMovimento { ENTRADA, EXPEDICAO, AJUSTE }
+
+/// <summary>Como a caixa é fechada na lateral.</summary>
+public enum Fechamento { COLA, GRAMPO, NENHUM }
+
+public enum SituacaoMaquina { DISPONIVEL, MANUTENCAO }
+
+/// <summary>Na ordem do processo. De PORTA_BOBINAS a EMPILHADOR são conjuntos da onduladeira, não etapas.</summary>
+public enum TipoMaquina
+{
+    ONDULADEIRA, PORTA_BOBINAS, CABECOTE_ONDULADOR, PRE_AQUECEDOR, COLADEIRA_DUPLA, RISCADEIRA, CORTADEIRA, EMPILHADOR,
+    IMPRESSORA_FLEXO, SLOTTER, CORTE_VINCO_ROTATIVA, CORTE_VINCO_PLANA, FFG, COLADEIRA, GRAMPEADEIRA, AMARRADEIRA, PALETIZADORA
+}
+
+/// <summary>O que é feito com o papelão. O valor segue a ordem do processo.</summary>
+[Flags]
+public enum Operacao { NENHUMA = 0, ONDULAR = 1, IMPRIMIR = 2, ENTALHAR = 4, CORTE_VINCO = 8, COLAR = 16, GRAMPEAR = 32, AMARRAR = 64, PALETIZAR = 128 }
+
+[Flags]
+public enum OndasAceitas { NENHUMA = 0, E = 1, B = 2, C = 4, BC = 8, TODAS = 15 }
+
+/// <summary>O que passa pela máquina em uma etapa.</summary>
+public enum UnidadeProduto { CHAPA, PECA, FARDO }
+
+/// <summary>O que a velocidade da máquina conta.</summary>
+public enum UnidadeVelocidade { METROS_MINUTO, CHAPAS_HORA, PECAS_HORA, FARDOS_HORA }

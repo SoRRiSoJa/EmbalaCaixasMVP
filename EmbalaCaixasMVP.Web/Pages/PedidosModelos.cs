@@ -3,6 +3,7 @@ using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Pedidos;
+using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Comum;
 using EmbalaCaixasMVP.Domain.Pedidos;
@@ -98,6 +99,7 @@ public sealed class PedidoVerModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     public PedidoDto Pedido { get; private set; } = null!;
     public CargaDto? Carga { get; private set; }
     public IReadOnlyList<VeiculoDto> Frota { get; private set; } = [];
+    public ProcessoPedido? Processo { get; private set; }
     /// <summary>A carga automática ainda está na fila ou em cálculo.</summary>
     public bool Calculando => Pedido is { Status: StatusPedido.CONFIRMADO, TemCarga: false, ViagemId: null, AvisoCarga: null };
 
@@ -107,8 +109,14 @@ public sealed class PedidoVerModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         Pedido = p;
         if (p.TemCarga && p.ViagemId is null && p.Status != StatusPedido.CANCELADO) Carga = await OuNulo(Api.CargaAsync(id, ct));
         if (p is { Status: StatusPedido.CONFIRMADO, ViagemId: null }) Frota = [.. (await Api.VeiculosAsync(false, ct)).Where(v => v.Situacao == SituacaoVeiculo.DISPONIVEL)];
+        if (p.Status != StatusPedido.CANCELADO) Processo = await Api.ProcessoAsync(id, ct);
         return Page();
     }
+
+    public async Task<IActionResult> OnPostTrocarAsync(long id, long caixa, Operacao operacao, long maquina, CancellationToken ct) =>
+        Concluir(await Tentar(Api.TrocarMaquinaAsync(id, new(id, caixa, operacao, maquina), ct)), "Máquina trocada. O resto do processo foi acertado.", $"/Pedidos/{id}#processo");
+    public async Task<IActionResult> OnPostRefazerAsync(long id, CancellationToken ct) =>
+        Concluir(await Tentar(Api.RefazerProcessoAsync(id, ct)), "Processo refeito com as máquinas disponíveis agora.", $"/Pedidos/{id}#processo");
 
     public async Task<IActionResult> OnPostConfirmarAsync(long id, CancellationToken ct) => Concluir(await Tentar(Api.ConfirmarPedidoAsync(id, ct)), "Pedido confirmado e estoque reservado.", $"/Pedidos/{id}");
     public async Task<IActionResult> OnPostProduzirAsync(long id, CancellationToken ct) => Concluir(await Tentar(Api.ProduzirPedidoAsync(id, ct)), "Pedido na fila de produção. O que havia no estoque já está reservado.", $"/Pedidos/{id}");

@@ -1,0 +1,29 @@
+@page "/Maquinas"
+@model MaquinasModel
+@{ ViewData["Title"] = "Máquinas"; var semLinha = Model.Lista.All(m => m.Tipo != TipoMaquina.ONDULADEIRA); }
+<div class="cabecalho"><div><h1>Máquinas</h1><p class="apoio">O sistema usa este cadastro para definir por quais máquinas cada pedido passa.</p></div>@if (Model.Administra) { <a class="botao principal" href="/Maquinas/Editar">@Icones.Svg("plus")Nova máquina</a> }</div>
+<form class="filtros" method="get"><campo asp-for="Inativas" rotulo="Mostrar inativas" /><button class="botao">Atualizar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">Nenhuma máquina cadastrada. Comece pelas que formam etapas: onduladeira, impressora, slotter, corte e vinco, coladeira e amarradeira. Quem compra a chapa pronta não precisa de onduladeira.</p> }
+else
+{
+    @if (semLinha) { <p class="aviso">Sem onduladeira no cadastro, o processo começa com chapa comprada.</p> }
+    <div class="rolagem"><table class="lista maquinas">
+        <thead><tr><th>Máquina</th><th>Faz</th><th>Medidas aceitas</th><th class="num">Velocidade</th><th class="num">Preparo</th><th class="num">Custo por hora</th><th>Situação</th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Lista)
+        {
+            var info = CatalogoMaquinas.De(m.Tipo);
+            <tr class="@(m.LinhaId is null ? null : "conjunto") @(m.Ativo ? null : "inativo")">
+                <td data-rotulo="Máquina">@if (Model.Administra) { <a href="/Maquinas/Editar/@m.Id"><strong>@m.Nome</strong></a> } else { <strong>@m.Nome</strong> }<small>@m.Codigo@(m.Nome == info.Nome ? "" : $", {info.Nome}")@(m.Ativo ? "" : ", inativa")</small></td>
+                <td data-rotulo="Faz">@if (info.Conjunto) { <span class="apoio">Parte de @m.Linha</span> } else { <span>@m.Operacoes.Texto()</span> }@if (m.Cores > 0) { <small>até @m.Cores @(m.Cores == 1 ? "cor" : "cores")</small> }</td>
+                <td data-rotulo="Medidas">@Faixa(m.LarguraMin, m.LarguraMax, "largura")<small>@Faixa(m.ComprimentoMin, m.ComprimentoMax, "comprimento")</small></td>
+                <td data-rotulo="Velocidade" class="num">@(m.Velocidade is { } v ? $"{v.Qtd()}\u00a0{info.Unidade.Rotulo()}" : "–")</td>
+                <td data-rotulo="Preparo" class="num">@(info.Conjunto ? "–" : Formatos.Minutos(m.PreparoMinutos))</td><td data-rotulo="Custo" class="num">@(m.CustoHora > 0 ? m.CustoHora.Moeda() : "–")</td>
+                <td data-rotulo="Situação"><span class="@(m.Situacao == SituacaoMaquina.DISPONIVEL ? null : "alerta")">@m.Situacao.Rotulo()</span></td></tr>
+        }
+        </tbody>
+    </table></div>
+}
+@functions {
+    private static string Faixa(int? de, int? ate, string nome) => (de, ate) switch { (null, null) => "", (null, _) => $"{nome} até {ate.Value.Cm()}\u00a0cm", (_, null) => $"{nome} desde {de.Value.Cm()}\u00a0cm", _ => $"{nome} {de.Value.Cm()} a {ate.Value.Cm()}\u00a0cm" };
+}

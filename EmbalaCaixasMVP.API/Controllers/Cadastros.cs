@@ -1,7 +1,9 @@
 using EmbalaCaixasMVP.API.Comum;
 using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Comum;
+using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Domain.Comum;
+using EmbalaCaixasMVP.Domain.Producao;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,8 +32,20 @@ public sealed class CaixasController(ISender m) : ApiController(m)
     [HttpGet("fardo-sugerido")]
     public Task<ActionResult<FardoSugerido>> Sugerir(int comprimento, int largura, int altura, TipoOnda onda, int caixasPorFardo, int gramatura = 0, ModeloCaixa modelo = ModeloCaixa.MALETA, CancellationToken ct = default) =>
         Enviar(new SugerirFardo(comprimento, largura, altura, onda, gramatura, caixasPorFardo, modelo), ct);
+    /// <summary>Por quais máquinas o produto passaria agora, e em quanto tempo.</summary>
+    [HttpGet("{id:long}/processo")] public Task<ActionResult<ProcessoProduto>> Processo(long id, int fardos = 100, CancellationToken ct = default) => Enviar(new SimularProcesso(id, fardos), ct);
     [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(CaixaDto caixa, CancellationToken ct) => Enviar(new SalvarCaixa(caixa with { Id = 0 }), ct);
     [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, CaixaDto caixa, CancellationToken ct) => Enviar(new SalvarCaixa(caixa with { Id = id }), ct);
+}
+
+public sealed class MaquinasController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<IReadOnlyList<MaquinaDto>>> Listar(bool inativas = false, CancellationToken ct = default) => Enviar(new ListarMaquinas(inativas), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<MaquinaDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterMaquina(id), ct);
+    /// <summary>Tipos de máquina, com as operações, a unidade da velocidade e os dados da ficha técnica de cada um.</summary>
+    [HttpGet("tipos")] public ActionResult<IReadOnlyList<InfoMaquina>> Tipos() => Ok(CatalogoMaquinas.Todos);
+    [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(MaquinaDto maquina, CancellationToken ct) => Enviar(new SalvarMaquina(maquina with { Id = 0 }), ct);
+    [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, MaquinaDto maquina, CancellationToken ct) => Enviar(new SalvarMaquina(maquina with { Id = id }), ct);
 }
 
 public sealed class VeiculosController(ISender m) : ApiController(m)

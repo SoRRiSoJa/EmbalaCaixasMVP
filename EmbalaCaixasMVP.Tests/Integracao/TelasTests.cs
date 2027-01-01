@@ -1,6 +1,7 @@
 extern alias web;
 using System.Net;
 using System.Text.RegularExpressions;
+using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Comum;
 using EmbalaCaixasMVP.Application.Pedidos;
@@ -81,6 +82,7 @@ public sealed partial class TelasTests
             ["/Caixas/Editar"] = ["/Caixas/Editar", $"/Caixas/Editar/{caixa}"],
             ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}"],
             ["/Veiculos/Editar"] = ["/Veiculos/Editar", $"/Veiculos/Editar/{van}"],
+            ["/Maquinas/Editar"] = ["/Maquinas/Editar", .. Enum.GetValues<TipoMaquina>().Select(t => $"/Maquinas/Editar?tipo={t}"), .. (await http.ObterAsync<List<MaquinaDto>>("maquinas")).Select(m => $"/Maquinas/Editar/{m.Id}")],
             ["/Ajustes/Usuarios"] = ["/Ajustes/Usuarios", "/Ajustes/Usuarios?id=1"]
         };
         var telas = fabrica.Telas();
@@ -96,8 +98,8 @@ public sealed partial class TelasTests
         // O operador trabalha sem os cadastros técnicos nem os ajustes.
         await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
         using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
-        await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
-        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar" })
+        await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
+        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar" })
         {
             using var r = await operador.GetAsync(proibida, Ct);
             Assert.NotEqual(HttpStatusCode.OK, r.StatusCode);
@@ -114,7 +116,7 @@ public sealed partial class TelasTests
     {
         await using var fabrica = await Fabrica.AbrirAsync(demo: false);
         using var admin = await fabrica.EntrarAsync("admin", ApiFixture.SenhaAdmin);
-        await AbrirAsync(admin, [.. fabrica.Telas().Where(t => !t.Rota.Contains('{') && t.Nome is not ("/Entrar" or "/Apoio")).Select(t => $"/{t.Rota}"), "/Pedidos/Editar", "/Caixas/Editar", "/Clientes/Editar", "/Veiculos/Editar"]);
+        await AbrirAsync(admin, [.. fabrica.Telas().Where(t => !t.Rota.Contains('{') && t.Nome is not ("/Entrar" or "/Apoio")).Select(t => $"/{t.Rota}"), "/Pedidos/Editar", "/Caixas/Editar", "/Clientes/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Maquinas/Editar?tipo=EMPILHADOR"]);
     }
 
     // ------------------------------------------------------------ apoio

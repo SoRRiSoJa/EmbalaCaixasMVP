@@ -4,7 +4,7 @@
 
 1. **Pedidos > Novo pedido:** escolha o cliente, os fardos e, se precisar, o preço. O total aparece embaixo.
 2. **Tem estoque:** use **Confirmar pedido**. Os fardos ficam reservados.
-3. **Falta estoque:** use **Enviar para produção**. O que existe fica reservado, e o resto aparece em **Pedidos > Fila de produção**.
+3. **Falta estoque:** use **Enviar para produção**. O que existe fica reservado, e o resto aparece em **Produção > Fila de produção**, com as máquinas por onde passa.
 4. **Estoque > Lotes:** registre o que a produção terminou. Os fardos vão para quem está na frente da fila, e o pedido completo é confirmado sozinho.
 5. **Viagens > Planejar entregas:** marque os pedidos, o dia da saída e os veículos. O sistema divide tudo em viagens.
 6. **Registrar saída**, na viagem: baixa o estoque.
@@ -45,6 +45,41 @@ Pedido sem viagem vem com o motivo. **Sem localização:** informe o CEP do clie
 
 Para mudar uma viagem planejada, use **Desfazer viagem** e planeje de novo.
 
+## Máquinas e processo de fabricação
+
+### Cadastrar as máquinas
+
+Em **Produção > Máquinas**, use **Nova máquina** e escolha o tipo. Os campos mudam conforme a máquina.
+
+- **Medidas:** largura é o que atravessa a máquina; comprimento, o que avança. Campo em branco não limita.
+- **Velocidade:** use a média real, com as paradas. A do catálogo é o máximo em condição ideal.
+- **Preparo:** minutos para trocar medida, clichê, faca e tinta. Ele decide muito em tiragem pequena.
+- **O que ela faz:** marque o que o modelo também faz na mesma passada, como a impressora que entalha.
+- **Ficha técnica** e **custo por hora** são para consulta. A escolha é pelo tempo.
+
+A onduladeira é uma linha só. Cadastre-a primeiro e, se quiser, os conjuntos dela: porta-bobinas, cabeçotes, ponte, coladeira dupla, riscadeira, cortadeira e empilhador. A linha anda na velocidade do mais lento e para quando um deles está em manutenção. Sem onduladeira no cadastro, a primeira etapa aparece como **chapa comprada**.
+
+![Máquinas cadastradas](imagens/maquinas.png)
+
+### Dizer como o produto é feito
+
+Em **Estoque > Produtos**, na parte **Fabricação**, informe as cores da impressão, o fechamento (cola, grampo ou nenhum) e se sai sobre paletes. No corte e vinco, informe também a chapa e quantas peças a faca tira de uma vez. Sem isso, o tamanho não é conferido e o tempo é aproximado. Depois de salvar, a página mostra um exemplo do processo.
+
+### Ver e mudar o processo de um pedido
+
+No pedido, **Processo de fabricação** mostra as etapas na ordem, com a máquina, a quantidade e o tempo de cada uma.
+
+![Processo de fabricação de um pedido](imagens/processo.png)
+
+- Em rascunho, é uma prévia com as máquinas de agora. Ao **Enviar para produção**, o processo fica gravado.
+- Na fila, use **Trocar** para escolher outra máquina. O resto do caminho se ajusta a ela.
+- **Refazer processo** esquece as trocas e escolhe de novo, com as máquinas disponíveis.
+- Etapa sem máquina mostra o motivo de cada uma não servir: tamanho, onda, cores ou manutenção.
+
+**Produção > Por máquina** soma o que cada máquina tem para fazer, na ordem da fila. Quando uma entra em manutenção, os pedidos que dependem dela aparecem no alto.
+
+O sistema não divide o trabalho entre máquinas iguais. Se uma estiver cheia e a outra vazia, troque à mão.
+
 ## Preço
 
 O preço de cada peça vem, nesta ordem, do que foi digitado no pedido, do cadastro do produto ou da tabela por m² em **Ajustes**. Fica gravado no pedido: mudar a tabela não altera pedido antigo.
@@ -60,6 +95,8 @@ A sugestão é só um começo. **Meça e pese um fardo amarrado de verdade** e c
 **Fardos em uma pilha, no máximo** é quantos fardos iguais podem ficar um sobre o outro sem amassar o de baixo. O sistema usa esse número também para fardos misturados, comparando o peso.
 
 ## Cadastrar um veículo
+
+Fica em **Viagens > Veículos**.
 
 Meça o baú **por dentro**, descontando reforços, ganchos e caixas de roda. Informe a porta só se ela for menor que o baú.
 
@@ -122,4 +159,4 @@ O número da carga muda a cada cálculo. Antes de começar, confira se o do pape
 
 ## Quem pode o quê
 
-O **operador** cuida de pedidos, produção, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, veículos, saldos, ajustes e usuários.
+O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, máquinas, veículos, saldos, ajustes e usuários.

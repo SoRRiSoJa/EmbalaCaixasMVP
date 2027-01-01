@@ -40,6 +40,13 @@ public interface ICadastrosApi
     [Post("/caixas")] Task<long> CriarCaixaAsync([Body] CaixaDto caixa, CancellationToken ct);
     [Put("/caixas/{id}")] Task<long> AlterarCaixaAsync(long id, [Body] CaixaDto caixa, CancellationToken ct);
 
+    [Get("/caixas/{id}/processo")] Task<ProcessoProduto> ProcessoDoProdutoAsync(long id, int fardos, CancellationToken ct);
+
+    [Get("/maquinas")] Task<IReadOnlyList<MaquinaDto>> MaquinasAsync(bool inativas, CancellationToken ct);
+    [Get("/maquinas/{id}")] Task<MaquinaDto> MaquinaAsync(long id, CancellationToken ct);
+    [Post("/maquinas")] Task<long> CriarMaquinaAsync([Body] MaquinaDto maquina, CancellationToken ct);
+    [Put("/maquinas/{id}")] Task<long> AlterarMaquinaAsync(long id, [Body] MaquinaDto maquina, CancellationToken ct);
+
     [Get("/veiculos")] Task<IReadOnlyList<VeiculoDto>> VeiculosAsync(bool inativos, CancellationToken ct);
     [Get("/veiculos/{id}")] Task<VeiculoDto> VeiculoAsync(long id, CancellationToken ct);
     [Post("/veiculos")] Task<long> CriarVeiculoAsync([Body] VeiculoDto veiculo, CancellationToken ct);
@@ -69,6 +76,10 @@ public interface IPedidosApi
     [Post("/pedidos/{id}/produzir")] Task ProduzirPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/rascunho")] Task RascunhoPedidoAsync(long id, CancellationToken ct);
     [Get("/producao/fila")] Task<FilaDto> FilaAsync(CancellationToken ct);
+    [Get("/producao/maquinas")] Task<CargaDasMaquinas> CargaDasMaquinasAsync(CancellationToken ct);
+    [Get("/pedidos/{id}/processo")] Task<ProcessoPedido> ProcessoAsync(long id, CancellationToken ct);
+    [Post("/pedidos/{id}/processo/maquina")] Task TrocarMaquinaAsync(long id, [Body] TrocarMaquina comando, CancellationToken ct);
+    [Post("/pedidos/{id}/processo/refazer")] Task RefazerProcessoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/expedir")] Task ExpedirPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/entregar")] Task EntregarPedidoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/cancelar")] Task CancelarPedidoAsync(long id, CancellationToken ct);

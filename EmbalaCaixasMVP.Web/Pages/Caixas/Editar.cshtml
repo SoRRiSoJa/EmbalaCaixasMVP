@@ -21,6 +21,18 @@
         <campo asp-for="Caixa.Preco" rotulo="Preço por peça (R$)" ajuda="Em branco, usa a tabela por m² de Ajustes." />
     </section>
     <section class="folha campos">
+        <h2>Fabricação</h2>
+        <p class="apoio largo">Define as etapas e as máquinas por onde o produto passa.</p>
+        <campo asp-for="Caixa.CoresImpressao" rotulo="Cores da impressão" ajuda="Zero é sem impressão." />
+        <campo asp-for="Caixa.Fechamento" rotulo="Fechamento lateral" opcoes="PaginaBase.OpcoesEnum<Fechamento>()" obrigatorio="true" ajuda="Não vale para chapa." />
+        <campo asp-for="Caixa.Paletizar" rotulo="Sai da produção sobre paletes" classe="largo" />
+        <fieldset class="largo"><legend>Só no corte e vinco</legend><div class="campos">
+            <campo asp-for="Caixa.ChapaComprimento" rotulo="Comprimento da chapa (cm)" />
+            <campo asp-for="Caixa.ChapaLargura" rotulo="Largura da chapa (cm)" />
+            <campo asp-for="Caixa.PecasPorChapa" rotulo="Peças por chapa" ajuda="Quantas a faca tira de uma vez." />
+        </div></fieldset>
+    </section>
+    <section class="folha campos">
         <h2>Fardo</h2>
         <campo asp-for="Caixa.CaixasPorFardo" rotulo="Peças por fardo" obrigatorio="true" />
         <div class="campo largo"><button type="button" class="botao" data-sugerir>Calcular medidas do fardo</button><small data-sugestao aria-live="polite">Estimativa pela planificação da maleta, com quatro abas em cima e embaixo. Em corte e vinco, a faca muda a medida. Meça um fardo real e corrija.</small></div>
@@ -34,3 +46,7 @@
     </section>
     <div class="fecho"><button class="botao principal">Salvar produto</button></div>
 </form>
+@if (Model.Processo is { } processo)
+{
+    <section class="folha"><div><h2>Processo com as máquinas de agora</h2><p class="apoio">Exemplo para @processo.Produzir.Fardos(): cerca de @Formatos.Minutos(processo.Minutos) de máquina. Considera o que está salvo.</p></div><partial name="_Processo" model="new ProcessoVisivel(processo, null, false)" /></section>
+}

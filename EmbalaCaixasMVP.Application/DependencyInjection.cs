@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
         services.AddScoped<CargaServico>();
         services.AddScoped<FilaServico>();
+        services.AddScoped<ProcessoServico>();
         services.AddScoped<PlanoServico>();
         return services;
     }

@@ -43,6 +43,13 @@ public sealed class PedidosController(ISender m) : ApiController(m)
     [HttpPost("{id:long}/entregar")] public Task<ActionResult<Nada>> Entregar(long id, CancellationToken ct) => Enviar(new EntregarPedido(id), ct);
     [HttpPost("{id:long}/cancelar")] public Task<ActionResult<Nada>> Cancelar(long id, CancellationToken ct) => Enviar(new CancelarPedido(id), ct);
 
+    /// <summary>Processo de fabricação: por quais máquinas cada produto passa, e em que ordem.</summary>
+    [HttpGet("{id:long}/processo")] public Task<ActionResult<ProcessoPedido>> Processo(long id, CancellationToken ct) => Enviar(new ObterProcesso(id), ct);
+    /// <summary>Troca a máquina de uma operação e refaz o resto do caminho. Só na fila de produção.</summary>
+    [HttpPost("{id:long}/processo/maquina")] public Task<ActionResult<Nada>> TrocarMaquina(long id, TrocarMaquina c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
+    /// <summary>Monta o processo de novo, com as máquinas disponíveis agora.</summary>
+    [HttpPost("{id:long}/processo/refazer")] public Task<ActionResult<Nada>> Refazer(long id, CancellationToken ct) => Enviar(new RefazerProcesso(id), ct);
+
     /// <summary>Carga atual do pedido, com a posição de cada fardo.</summary>
     [HttpGet("{id:long}/carga")] public Task<ActionResult<CargaDto>> Carga(long id, CancellationToken ct) => Enviar(new ObterCarga(id), ct);
     /// <summary>Calcula a carga agora e troca a anterior.</summary>
@@ -53,6 +60,8 @@ public sealed class ProducaoController(ISender m) : ApiController(m)
 {
     /// <summary>Pedidos que esperam produção, na ordem de atendimento, e quanto falta de cada produto.</summary>
     [HttpGet("fila")] public Task<ActionResult<FilaDto>> Fila(CancellationToken ct) => Enviar(new ObterFila(), ct);
+    /// <summary>O que cada máquina tem para fazer, na ordem da fila, com o tempo estimado.</summary>
+    [HttpGet("maquinas")] public Task<ActionResult<CargaDasMaquinas>> Maquinas(CancellationToken ct) => Enviar(new ObterCargaDasMaquinas(), ct);
 }
 
 public sealed class ViagensController(ISender m) : ApiController(m)

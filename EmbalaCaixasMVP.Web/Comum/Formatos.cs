@@ -35,6 +35,8 @@ public static class Formatos
 
     public static string Km(this int metros) => (metros / 1000m).ToString("#,##0", Br) + "\u00a0km";
     public static string Duracao(this int segundos) => segundos < 3600 ? $"{(segundos + 59) / 60}\u00a0min" : $"{segundos / 3600}h{segundos % 3600 / 60:00}";
+    /// <summary>Tempo de máquina, a partir de minutos.</summary>
+    public static string Minutos(decimal minutos) => ((int)Math.Ceiling(minutos * 60)).Duracao();
     /// <summary>Preço de uma peça: abaixo de um real, o centavo não basta.</summary>
     public static string Unitario(this decimal v) => v.ToString("C4", Br).Replace(' ', '\u00a0');
 
@@ -56,6 +58,10 @@ public static class Formatos
         TipoVeiculo.VAN => "Van", TipoVeiculo.VUC => "VUC", TipoVeiculo.TRES_QUARTOS => "Três-quartos", TipoVeiculo.TOCO => "Toco", TipoVeiculo.TRUCK => "Truck", TipoVeiculo.CARRETA => "Carreta",
         SituacaoVeiculo.DISPONIVEL => "Disponível", SituacaoVeiculo.EM_VIAGEM => "Em viagem", SituacaoVeiculo.MANUTENCAO => "Em manutenção",
         ModeloCaixa.MALETA => "Maleta", ModeloCaixa.CORTE_VINCO => "Corte e vinco", ModeloCaixa.CHAPA => "Chapa", CorCapa.PARDA => "Parda", CorCapa.BRANCA => "Branca",
+        SituacaoMaquina.DISPONIVEL => "Disponível", SituacaoMaquina.MANUTENCAO => "Em manutenção",
+        Fechamento.COLA => "Colada", Fechamento.GRAMPO => "Grampeada", Fechamento.NENHUM => "Sem fechamento (entregue aberta)",
+        UnidadeProduto.CHAPA => "chapas", UnidadeProduto.PECA => "peças", UnidadeProduto.FARDO => "fardos",
+        UnidadeVelocidade.METROS_MINUTO => "m/min", UnidadeVelocidade.CHAPAS_HORA => "chapas/h", UnidadeVelocidade.PECAS_HORA => "peças/h", UnidadeVelocidade.FARDOS_HORA => "fardos/h",
         StatusViagem.PLANEJADA => "Planejada", StatusViagem.EM_ROTA => "Em rota", StatusViagem.CONCLUIDA => "Concluída",
         MotivoSemViagem.SEM_LOCALIZACAO => "o cliente está sem localização: informe o CEP no cadastro", MotivoSemViagem.NAO_CABE => "não cabe inteiro em nenhum dos veículos: use a carga própria do pedido", MotivoSemViagem.LONGE_DEMAIS => "ir e voltar passa da duração máxima da viagem", MotivoSemViagem.FORA_DO_HORARIO => "não há como chegar dentro do horário de recebimento nesse dia: escolha outro dia ou outra primeira saída", MotivoSemViagem.SEM_VEICULO => "faltou veículo",
         StatusPedido.RASCUNHO => "Rascunho", StatusPedido.NA_FILA => "Na fila", StatusPedido.CONFIRMADO => "Confirmado", StatusPedido.EXPEDIDO => "Expedido", StatusPedido.ENTREGUE => "Entregue", StatusPedido.CANCELADO => "Cancelado",

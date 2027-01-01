@@ -27,6 +27,16 @@ public sealed record CaixaDto
     public bool Ativo { get; init; } = true;
     /// <summary>Preço por peça. Nulo usa a tabela por metro quadrado.</summary>
     public decimal? Preco { get; init; }
+    /// <summary>Zero é sem impressão.</summary>
+    public int CoresImpressao { get; init; }
+    public Fechamento Fechamento { get; init; }
+    /// <summary>Chapa que entra na faca, no corte e vinco. Nos outros tipos, sai das medidas do produto.</summary>
+    public int? ChapaComprimento { get; init; }
+    /// <summary>Dimensão no sentido das ondas.</summary>
+    public int? ChapaLargura { get; init; }
+    public int PecasPorChapa { get; init; } = 1;
+    /// <summary>Sai da produção sobre paletes.</summary>
+    public bool Paletizar { get; init; }
     /// <summary>Papelão gasto em uma peça.</summary>
     public decimal AreaM2 => FardoPadrao.AreaM2(Modelo, Comprimento, Largura, Altura, Math.Max(Gramatura, 1), FardoPeso, Math.Max(CaixasPorFardo, 1));
 }
@@ -67,6 +77,12 @@ public sealed class SalvarCaixaValidator : AbstractValidator<SalvarCaixa>
         RuleFor(c => c.Caixa.FardoLargura).InclusiveBetween(50, 6000).WithName("Largura do fardo (mm)");
         RuleFor(c => c.Caixa.FardoAltura).InclusiveBetween(10, 3000).WithName("Altura do fardo (mm)");
         RuleFor(c => c.Caixa.FardoPeso).InclusiveBetween(100, 2_000_000).WithName("Peso do fardo (g)");
+        RuleFor(c => c.Caixa.CoresImpressao).InclusiveBetween(0, 12).WithName("Cores da impressão");
+        RuleFor(c => c.Caixa.Fechamento).IsInEnum().WithName("Fechamento");
+        RuleFor(c => c.Caixa.PecasPorChapa).InclusiveBetween(1, 200).WithName("Peças por chapa");
+        RuleFor(c => c.Caixa.ChapaComprimento).InclusiveBetween(50, 10_000).WithName("Comprimento da chapa (mm)");
+        RuleFor(c => c.Caixa.ChapaLargura).InclusiveBetween(50, 10_000).WithName("Largura da chapa (mm)");
+        RuleFor(c => c.Caixa).Must(c => c.ChapaComprimento is null == c.ChapaLargura is null).WithName("Chapa").WithMessage("Informe o comprimento e a largura da chapa, ou deixe os dois em branco.");
         RuleFor(c => c.Caixa.EmpilhamentoMaximo).InclusiveBetween(1, 50).WithName("Empilhamento máximo");
     }
 }
@@ -96,6 +112,8 @@ public sealed class CaixasHandler(ICaixaRepository caixas) :
     public async Task<Resultado<long>> Handle(SalvarCaixa c, CancellationToken ct)
     {
         var caixa = c.Caixa with { Codigo = c.Caixa.Codigo.Trim().ToUpperInvariant(), Descricao = c.Caixa.Descricao.Trim(), Altura = c.Caixa.Modelo == ModeloCaixa.CHAPA ? 0 : c.Caixa.Altura };
+        if (caixa.Modelo == ModeloCaixa.CHAPA) caixa = caixa with { Fechamento = Fechamento.NENHUM };
+        if (caixa.Modelo != ModeloCaixa.CORTE_VINCO) caixa = caixa with { ChapaComprimento = null, ChapaLargura = null, PecasPorChapa = 1 };
         if (await caixas.CodigoEmUsoAsync(caixa.Codigo, caixa.Id == 0 ? null : caixa.Id, ct)) return Erro.Conflito("codigo_em_uso", "Já existe uma caixa com este código.");
         if (caixa.Id == 0) return await caixas.InserirAsync(caixa, ct);
         return await caixas.AtualizarAsync(caixa, ct) ? caixa.Id : Erro.NaoEncontrado("Caixa");

@@ -1,0 +1,29 @@
+@page "/Producao/Maquinas"
+@model CargaDasMaquinasModel
+@{ ViewData["Title"] = "Trabalho por máquina"; var c = Model.Carga; var comTarefa = c.Maquinas.Where(m => m.Tarefas.Count > 0).ToList(); var livres = c.Maquinas.Where(m => m.Tarefas.Count == 0).ToList(); var maior = Math.Max(1, comTarefa.Select(m => m.Minutos).DefaultIfEmpty(1).Max()); }
+<div><h1>Trabalho por máquina</h1><p class="apoio">O que falta produzir para os pedidos da fila, em cada máquina. Os tempos somam preparo e produção, pela velocidade do cadastro.</p></div>
+@if (c.Maquinas.Count == 0) { <p class="vazio">Cadastre as máquinas para ver o trabalho de cada uma. <a href="/Maquinas">Ver máquinas</a></p> }
+@if (c.Pendencias.Count > 0)
+{
+    <div class="aviso falha"><p><strong>Etapas que não podem ser feitas assim.</strong> Abra o pedido para trocar a máquina ou refazer o processo.</p>
+        <ul>@foreach (var x in c.Pendencias) { <li><a href="/Pedidos/@x.PedidoId#processo">Pedido @x.PedidoId</a>, @x.Codigo, @x.Operacoes.Texto().ToLowerInvariant(): @x.Problema.</li> }</ul></div>
+}
+@if (c.Maquinas.Count > 0 && comTarefa.Count == 0 && c.Pendencias.Count == 0) { <p class="vazio">Nada na fila de produção.</p> }
+@foreach (var m in comTarefa)
+{
+    <section class="folha">
+        <div class="cabecalho"><div><h2>@m.Nome</h2>@if (m.Aviso is not null) { <p class="alerta">@m.Nome @m.Aviso</p> }</div><p class="numero">@Formatos.Minutos(m.Minutos)</p></div>
+        <meter min="0" max="@((int)maior)" value="@((int)m.Minutos)" aria-label="Trabalho em relação à máquina mais ocupada"></meter>
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>Pedido</th><th>Produto</th><th>Operação</th><th class="num">Quantidade</th><th>Entregar até</th><th class="num">Preparo</th><th class="num">Produção</th></tr></thead>
+            <tbody>@foreach (var t in m.Tarefas)
+            {
+                <tr><td data-rotulo="Pedido"><a href="/Pedidos/@t.PedidoId#processo"><strong>@t.PedidoId</strong></a><small>@t.Cliente</small></td><td data-rotulo="Produto"><strong>@t.Codigo</strong></td><td data-rotulo="Operação">@t.Operacoes.Texto()<small>etapa @t.Ordem</small></td>
+                    <td data-rotulo="Quantidade" class="num">@t.Quantidade.Qtd() @t.Unidade.Rotulo()</td>
+                    <td data-rotulo="Entregar até"><span class="@(t.EntregarAte < Formatos.Hoje ? "alerta" : null)">@t.EntregarAte.Dia()</span>@if (t.Urgente) { <small class="alerta">Urgente</small> }</td>
+                    <td data-rotulo="Preparo" class="num">@(t.PreparoMinutos > 0 ? Formatos.Minutos(t.PreparoMinutos) : "já feito")</td><td data-rotulo="Produção" class="num">@Formatos.Minutos(t.ProducaoMinutos)</td></tr>
+            }</tbody>
+        </table></div>
+    </section>
+}
+@if (livres.Count > 0) { <section class="folha"><h2>Sem trabalho na fila</h2><p>@foreach (var m in livres) { <span>@m.Nome@(m.Aviso is null ? "" : $" ({m.Aviso})")@(m == livres[^1] ? "." : ", ")</span> }</p></section> }

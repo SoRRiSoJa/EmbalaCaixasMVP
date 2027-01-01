@@ -94,6 +94,18 @@ internal sealed class TimeOnlyHandler : SqlMapper.TypeHandler<TimeOnly>
     public override TimeOnly Parse(object value) => value is TimeOnly t ? t : TimeOnly.FromTimeSpan((TimeSpan)value);
 }
 
+/// <summary>Ficha técnica, gravada em jsonb.</summary>
+internal sealed class FichaHandler : SqlMapper.TypeHandler<Dictionary<string, decimal>>
+{
+    public override void SetValue(IDbDataParameter parameter, Dictionary<string, decimal>? value)
+    {
+        ((NpgsqlParameter)parameter).NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Jsonb;
+        parameter.Value = System.Text.Json.JsonSerializer.Serialize(value ?? []);
+    }
+
+    public override Dictionary<string, decimal> Parse(object value) => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, decimal>>((string)value)!;
+}
+
 internal static class ConfiguracaoDapper
 {
     internal static void Iniciar()
@@ -101,5 +113,6 @@ internal static class ConfiguracaoDapper
         DefaultTypeMap.MatchNamesWithUnderscores = true;
         SqlMapper.AddTypeHandler(new DateOnlyHandler());
         SqlMapper.AddTypeHandler(new TimeOnlyHandler());
+        SqlMapper.AddTypeHandler(new FichaHandler());
     }
 }

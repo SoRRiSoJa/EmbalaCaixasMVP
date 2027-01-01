@@ -1,0 +1,27 @@
+@model ProcessoVisivel
+@{ var x = Model.Produto; var produz = x.Produzir > 0; var troca = Model.Pedido is not null && x.Etapas.Any(e => e.Trocas.Count > 0); }
+@if (Model.ComTitulo)
+{
+    <div><h3>@x.Codigo, @x.Descricao</h3>
+    <p class="apoio">@(produz ? $"Produzir {x.Produzir.Fardos()} ({x.Pecas.Qtd()} peças), em cerca de {Formatos.Minutos(x.Minutos)} de máquina." : "Há estoque: não precisa ser produzido.")</p></div>
+}
+@if (x.SemMedida) { <p class="aviso">Falta a medida da chapa no cadastro do produto. O tamanho não foi conferido nas máquinas, e o tempo é aproximado.</p> }
+<div class="rolagem"><table class="lista processo">
+    <thead><tr><th>Etapa</th><th>Operação</th><th>Máquina</th>@if (produz) { <th class="num">Quantidade</th><th class="num">Preparo</th><th class="num">Produção</th> }@if (troca) { <th>Trocar por</th> }</tr></thead>
+    <tbody>
+    @foreach (var e in x.Etapas)
+    {
+        <tr><td data-rotulo="Etapa"><span class="ordem">@e.Ordem</span></td><td data-rotulo="Operação">@e.Operacoes.Texto()</td>
+            <td data-rotulo="Máquina">@if (e.Maquina is not null) { <strong>@e.Maquina</strong> } else if (e.ChapaComprada) { <strong>Chapa comprada</strong><small>Sem onduladeira no cadastro</small> } else { <strong class="alerta">Sem máquina</strong> }@if (e.Escolhida) { <small>Escolhida à mão</small> }@if (e.Problema is not null) { <small class="alerta">@e.Problema</small> }</td>
+            @if (produz) { <td data-rotulo="Quantidade" class="num">@e.Quantidade.Qtd() @e.Unidade.Rotulo()</td><td data-rotulo="Preparo" class="num">@(e.MaquinaId is null || e.Problema is not null ? "–" : Formatos.Minutos(e.PreparoMinutos))</td><td data-rotulo="Produção" class="num">@(e.MaquinaId is null || e.Problema is not null ? "–" : Formatos.Minutos(e.ProducaoMinutos))</td> }
+            @if (troca)
+            {
+                <td data-rotulo="Trocar por" class="@(e.Trocas.Count == 0 ? "vazia" : null)">@if (e.Trocas.Count > 0)
+                {
+                    <form method="post" action="/Pedidos/@Model.Pedido?handler=Trocar" class="trocar" data-uma-vez>@Html.AntiForgeryToken()<input type="hidden" name="caixa" value="@x.CaixaId"><input type="hidden" name="operacao" value="@e.Operacoes.Separar().First()">
+                        <select name="maquina" aria-label="Outra máquina para a etapa @e.Ordem de @x.Codigo">@foreach (var o in e.Trocas) { <option value="@o.Id">@o.Nome</option> }</select><button class="botao">Trocar</button></form>
+                }</td>
+            }</tr>
+    }
+    </tbody>
+</table></div>
