@@ -5,10 +5,11 @@
 1. **Pedidos > Novo pedido:** escolha o cliente, os fardos e, se precisar, o preço. O total aparece embaixo.
 2. **Tem estoque:** use **Confirmar pedido**. Os fardos ficam reservados.
 3. **Falta estoque:** use **Enviar para produção**. O que existe fica reservado, e o resto aparece em **Produção > Fila de produção**, com as máquinas por onde passa.
-4. **Estoque > Lotes:** registre o que a produção terminou. Os fardos vão para quem está na frente da fila, e o pedido completo é confirmado sozinho.
-5. **Viagens > Planejar entregas:** marque os pedidos, o dia da saída e os veículos. O sistema divide tudo em viagens.
-6. **Registrar saída**, na viagem: baixa o estoque.
-7. **Registrar entrega**, em cada cliente. A última libera o veículo.
+4. **Produção > Por máquina:** registre o início e o fim de cada etapa.
+5. **Estoque > Lotes:** registre o que a produção terminou. Os fardos vão para quem está na frente da fila, e o pedido completo é confirmado sozinho.
+6. **Viagens > Planejar entregas:** marque os pedidos, o dia da saída e os veículos. O sistema divide tudo em viagens.
+7. **Registrar saída**, na viagem: baixa o estoque.
+8. **Registrar entrega**, em cada cliente. A última libera o veículo.
 
 ![Viagem com as entregas na ordem](imagens/viagem.png)
 
@@ -72,13 +73,30 @@ No pedido, **Processo de fabricação** mostra as etapas na ordem, com a máquin
 ![Processo de fabricação de um pedido](imagens/processo.png)
 
 - Em rascunho, é uma prévia com as máquinas de agora. Ao **Enviar para produção**, o processo fica gravado.
-- Na fila, use **Trocar** para escolher outra máquina. O resto do caminho se ajusta a ela.
-- **Refazer processo** esquece as trocas e escolhe de novo, com as máquinas disponíveis.
+- Na fila, use **Trocar** para escolher outra máquina. O resto do caminho se ajusta a ela. Etapa que já começou não muda.
+- **Refazer processo** esquece as trocas e escolhe de novo, com as máquinas disponíveis, o que ainda não começou.
 - Etapa sem máquina mostra o motivo de cada uma não servir: tamanho, onda, cores ou manutenção.
 
 **Produção > Por máquina** soma o que cada máquina tem para fazer, na ordem da fila. Quando uma entra em manutenção, os pedidos que dependem dela aparecem no alto.
 
 O sistema não divide o trabalho entre máquinas iguais. Se uma estiver cheia e a outra vazia, troque à mão.
+
+### Registrar o início e o fim das etapas
+
+Em **Produção > Por máquina**, ou no próprio pedido, use **Iniciar** quando a máquina começar o preparo e **Concluir** quando a última peça sair. A tela serve no celular, ao lado da máquina.
+
+![Trabalho de cada máquina](imagens/por-maquina.png)
+
+- A etapa só começa depois que a anterior começou, e só termina depois que ela terminou.
+- Cada máquina faz um trabalho por vez. Se outro pedido ficou aberto nela, conclua-o antes.
+- Registrou errado? Use **Desfazer início** ou **Desfazer fim**.
+- Concluir a última etapa não põe os fardos no estoque: **registre o lote**.
+- Se o lote foi registrado e ainda faltam fardos, use **Produzir o que falta**, no pedido. O processo recomeça, e os registros anteriores ficam guardados.
+- Com a produção começada, o pedido não volta a rascunho. Para cancelar, conclua ou desfaça antes a etapa em andamento.
+
+A **Fila de produção** mostra quantas etapas cada pedido já concluiu e em que máquina está.
+
+**Previsto e real**, no fim da tela **Por máquina**, compara os tempos dos últimos 30 dias. O real conta do início ao fim, com almoço, paradas e noites no meio. Se a diferença se repete, acerte a velocidade ou o preparo no cadastro da máquina.
 
 ## Preço
 

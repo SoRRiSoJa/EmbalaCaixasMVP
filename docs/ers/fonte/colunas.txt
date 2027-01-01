@@ -205,6 +205,14 @@ pedido_etapa|ordem|integer||NO
 pedido_etapa|operacoes|integer||NO
 pedido_etapa|maquina_id|bigint||YES
 pedido_etapa|escolhida|integer||NO
+pedido_etapa|rodada|integer||NO
+pedido_etapa|fardos|integer||YES
+pedido_etapa|preparo_minutos|numeric|10,2|YES
+pedido_etapa|producao_minutos|numeric|10,2|YES
+pedido_etapa|iniciada_em|timestamp with time zone||YES
+pedido_etapa|iniciada_por|bigint||YES
+pedido_etapa|concluida_em|timestamp with time zone||YES
+pedido_etapa|concluida_por|bigint||YES
 pedido_item|pedido_id|bigint||NO
 pedido_item|caixa_id|bigint||NO
 pedido_item|fardos|integer||NO

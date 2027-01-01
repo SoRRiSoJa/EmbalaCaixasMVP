@@ -135,7 +135,7 @@ public sealed class SalvarPedidoValidator : AbstractValidator<SalvarPedido>
     }
 }
 
-public sealed class PedidosHandler(IPedidoRepository pedidos, IEstoqueRepository estoque, IVeiculoRepository veiculos, IClienteRepository clientes, ICaixaRepository caixas, IParametrosRepository parametros, FilaServico fila, IOutbox outbox, IUsuarioAtual usuario) :
+public sealed class PedidosHandler(IPedidoRepository pedidos, IEstoqueRepository estoque, IVeiculoRepository veiculos, IClienteRepository clientes, ICaixaRepository caixas, IParametrosRepository parametros, FilaServico fila, IProcessoRepository processos, IOutbox outbox, IUsuarioAtual usuario) :
     IRequestHandler<ListarPedidos, Resultado<Pagina<PedidoResumo>>>, IRequestHandler<ObterPedido, Resultado<PedidoDto>>, IRequestHandler<SalvarPedido, Resultado<long>>,
     IRequestHandler<ConfirmarPedido, Resultado<Nada>>, IRequestHandler<ExpedirPedido, Resultado<Nada>>, IRequestHandler<EntregarPedido, Resultado<Nada>>, IRequestHandler<CancelarPedido, Resultado<Nada>>
 {
@@ -229,6 +229,7 @@ public sealed class PedidosHandler(IPedidoRepository pedidos, IEstoqueRepository
         await fila.TravarAsync(ct);
         if (await pedidos.TravarAsync(c.Id, ct) is not { } pedido) return Erro.NaoEncontrado("Pedido");
         if (await pedidos.ViagemAsync(c.Id, ct) is { } viagem && pedido.Status == StatusPedido.CONFIRMADO) return NaViagem(viagem);
+        if ((await processos.ListarAsync([c.Id], ct)).Any(e => e.Aberta)) return Erro.Regra("etapa_em_andamento", "Há uma etapa em andamento na produção. Conclua ou desfaça o registro antes de cancelar.");
         if (pedido.Cancelar() is { Sucesso: false } recusa) return recusa;
         var separacoes = await pedidos.SeparacoesAsync(c.Id, ct);
         var lotes = await estoque.TravarAsync([.. separacoes.Select(s => s.LoteId)], ct);

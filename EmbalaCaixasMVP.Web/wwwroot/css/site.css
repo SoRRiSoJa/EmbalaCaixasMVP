@@ -150,6 +150,8 @@ legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 .trocar { display: flex; gap: .5rem; } .trocar select { min-width: 0; flex: 1 1 8rem; max-width: 14rem; } .trocar .botao { padding-inline: .75rem; }
 @media screen and (max-width: 52rem) { .trocar { flex-wrap: wrap; } .trocar select { flex-basis: 100%; } }
 @media (min-width: 52.01rem) { .maquinas td:nth-child(3) { white-space: nowrap; } }
+.andamento { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; } .andando { color: var(--marca); font-weight: 600; }
+.registrar { display: flex; flex-wrap: wrap; gap: .5rem; } .registrar .botao { padding-inline: .75rem; }
 .processos { display: flex; flex-direction: column; gap: 1.25rem; }
 
 /* Viagem */

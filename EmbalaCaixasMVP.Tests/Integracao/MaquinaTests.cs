@@ -98,4 +98,104 @@ public sealed class MaquinaTests : IAsyncLifetime
         await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/rascunho");
         Assert.Equal(0, await _api.SqlAsync<long>($"select count(*) from pedido_etapa where pedido_id = {id}"));
     }
+
+    private async Task<long> NaFilaAsync(long caixa, int fardos)
+    {
+        var id = await Http.EnviarAsync<long>(Post, "pedidos", new SalvarPedido(null, await _api.SqlAsync<long>("select min(id) from cliente"), null, null, [new(caixa, fardos)], Guid.NewGuid()));
+        await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/produzir");
+        return id;
+    }
+
+    private async Task<ProcessoProduto> ProcessoAsync(long id) => (await Http.ObterAsync<ProcessoPedido>($"pedidos/{id}/processo")).Produtos.Single();
+
+    private static RegistrarEtapa Registro(long id, ProcessoProduto x, int ordem, AcoesEtapa acao) => new(id, x.CaixaId, ordem, x.Etapas[ordem - 1].MaquinaId!.Value, acao);
+
+    [Fact]
+    public async Task Etapas_sao_registradas_na_ordem_ate_o_lote()
+    {
+        var caixa = await _api.SqlAsync<long>("select id from caixa where codigo = 'CX 24'");
+        var (id, outro) = (await NaFilaAsync(caixa, 40), await NaFilaAsync(caixa, 20));
+        var x = await ProcessoAsync(id);
+        Assert.Equal(5, x.Etapas.Count);
+        Assert.Equal(AcoesEtapa.INICIAR, x.Etapas[0].Acoes);
+        Assert.All(x.Etapas.Skip(1), e => Assert.Equal(AcoesEtapa.NENHUMA, e.Acoes));
+        Task Registrar(int ordem, AcoesEtapa acao) => Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/processo/etapa", Registro(id, x, ordem, acao));
+        Task<string?> Recusar(long pedido, int ordem, AcoesEtapa acao) => Http.FalharAsync(Post, $"pedidos/{pedido}/processo/etapa", Registro(pedido, x, ordem, acao))!;
+
+        Assert.Equal("registro_invalido", await Recusar(id, 2, AcoesEtapa.INICIAR));
+        Assert.Equal("registro_invalido", await Recusar(id, 1, AcoesEtapa.CONCLUIR));
+        Assert.Equal("validacao", await Recusar(id, 1, AcoesEtapa.INICIAR | AcoesEtapa.CONCLUIR));
+        await Registrar(1, AcoesEtapa.INICIAR);
+        Assert.Equal("registro_invalido", await Recusar(id, 1, AcoesEtapa.INICIAR));
+        Assert.Equal("maquina_ocupada", await Recusar(outro, 1, AcoesEtapa.INICIAR));
+        Assert.Equal("producao_iniciada", await Http.FalharAsync(Post, $"pedidos/{id}/rascunho"));
+        Assert.Equal("etapa_em_andamento", await Http.FalharAsync(Post, $"pedidos/{id}/cancelar"));
+        Assert.Equal("etapa_iniciada", await Http.FalharAsync(Post, $"pedidos/{id}/processo/maquina", new TrocarMaquina(id, caixa, Operacao.ONDULAR, x.Etapas[0].MaquinaId!.Value)));
+        Assert.Equal("processo_mudou", await Http.FalharAsync(Post, $"pedidos/{id}/processo/etapa", Registro(id, x, 1, AcoesEtapa.CONCLUIR) with { MaquinaId = x.Etapas[1].MaquinaId!.Value }));
+
+        // A segunda pode começar com a primeira andando, mas não terminar antes dela.
+        await Registrar(2, AcoesEtapa.INICIAR);
+        Assert.Equal("registro_invalido", await Recusar(id, 2, AcoesEtapa.CONCLUIR));
+        Assert.Equal("registro_invalido", await Recusar(id, 1, AcoesEtapa.DESFAZER));
+        await Registrar(2, AcoesEtapa.DESFAZER);
+        await _api.SqlAsync<long>($"with u as (update pedido_etapa set iniciada_em = iniciada_em - interval '90 minutes' where pedido_id = {id} and ordem = 1 returning 1) select count(*) from u");
+        var carga = await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas");
+        var onduladeira = carga.Maquinas.Single(m => m.Nome == "Onduladeira").Tarefas;
+        Assert.Equal((id, AcoesEtapa.CONCLUIR | AcoesEtapa.DESFAZER), (onduladeira[0].PedidoId, onduladeira[0].Acoes));
+        Assert.InRange(onduladeira[0].DecorridoMinutos, 90, 95);
+        Assert.Equal(0, onduladeira.Single(t => t.PedidoId == outro).PreparoMinutos);
+        Assert.All(onduladeira.Skip(1), t => Assert.Equal(AcoesEtapa.NENHUMA, t.Acoes));
+        Assert.Contains("CX 24 em Onduladeira", (await Http.ObterAsync<FilaDto>("producao/fila")).Pedidos.Single(p => p.Id == id).Agora);
+
+        await Registrar(1, AcoesEtapa.CONCLUIR);
+        // Mudar o cadastro depois não muda o que foi previsto, e refazer não mexe no que foi feito.
+        var previsto = (await ProcessoAsync(id)).Etapas[0].Minutos;
+        var linha = await Http.ObterAsync<MaquinaDto>($"maquinas/{x.Etapas[0].MaquinaId}");
+        await Http.EnviarAsync<long>(Put, $"maquinas/{linha.Id}", linha with { Velocidade = 10, PreparoMinutos = 300 });
+        await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/processo/refazer");
+        x = await ProcessoAsync(id);
+        Assert.Equal(previsto, x.Etapas[0].Minutos);
+        Assert.InRange(x.Etapas[0].Registro!.Minutos!.Value, 90, 95);
+        Assert.Equal("admin", x.Etapas[0].Registro!.ConcluidaPor);
+        var historico = (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Id == linha.Id).Historico!;
+        Assert.Equal((1, previsto), (historico.Etapas, historico.PrevistoMinutos));
+        Assert.InRange(historico.RealMinutos, 90, 95);
+
+        for (var i = 2; i <= 5; i++) { await Registrar(i, AcoesEtapa.INICIAR); await Registrar(i, AcoesEtapa.CONCLUIR); }
+        Assert.True((await ProcessoAsync(id)).Concluido);
+
+        // O lote veio menor: uma passada nova recomeça só o que falta e guarda a anterior.
+        await Http.EnviarAsync<long>(Post, "estoque/lotes", new RegistrarLote(caixa, "ETP-1", new DateOnly(2026, 6, 1), 30, null));
+        var falta = (await ProcessoAsync(id)).Produzir;
+        if (falta > 0)
+        {
+            await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/processo/nova-passada", new NovaPassada(id, caixa));
+            x = await ProcessoAsync(id);
+            Assert.Equal((2, falta), (x.Rodada, x.Produzir));
+            Assert.All(x.Etapas, e => Assert.Null(e.Registro));
+            Assert.Equal("passada_em_andamento", await Http.FalharAsync(Post, $"pedidos/{id}/processo/nova-passada", new NovaPassada(id, caixa)));
+            Assert.Equal(5, await _api.SqlAsync<long>($"select count(*) from pedido_etapa where pedido_id = {id} and rodada = 1 and concluida_em is not null"));
+            await Registrar(1, AcoesEtapa.INICIAR);
+        }
+        Assert.True(falta > 0);
+
+        // O pedido sai da fila com a etapa aberta: ela continua na máquina e ainda pode ser concluída.
+        await Http.EnviarAsync<long>(Post, "estoque/lotes", new RegistrarLote(caixa, "ETP-2", new DateOnly(2026, 6, 2), 500, null));
+        Assert.NotEqual(StatusPedido.NA_FILA, (await Http.ObterAsync<PedidoDto>($"pedidos/{id}")).Status);
+        Assert.Equal(AcoesEtapa.CONCLUIR, (await Http.ObterAsync<CargaDasMaquinas>("producao/maquinas")).Maquinas.Single(m => m.Id == linha.Id).Tarefas[0].Acoes);
+        await Registrar(1, AcoesEtapa.CONCLUIR);
+        Assert.Equal("registro_invalido", await Recusar(id, 1, AcoesEtapa.DESFAZER));
+    }
+
+    [Fact]
+    public async Task Dois_inicios_ao_mesmo_tempo_na_mesma_maquina_so_um_vale()
+    {
+        var caixa = await _api.SqlAsync<long>("select id from caixa where codigo = 'CX 24'");
+        long[] ids = [await NaFilaAsync(caixa, 5), await NaFilaAsync(caixa, 6), await NaFilaAsync(caixa, 7)];
+        var x = await ProcessoAsync(ids[0]);
+        var respostas = await Task.WhenAll(ids.Select(id => Http.ChamarAsync(Post, $"pedidos/{id}/processo/etapa", Registro(id, x, 1, AcoesEtapa.INICIAR))));
+        Assert.Single(respostas, r => r.IsSuccessStatusCode);
+        Assert.DoesNotContain(respostas, r => (int)r.StatusCode >= 500);
+        Assert.Equal(1, await _api.SqlAsync<long>("select count(*) from pedido_etapa where iniciada_em is not null"));
+    }
 }

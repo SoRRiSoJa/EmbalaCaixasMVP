@@ -126,7 +126,7 @@ public static class Processo
     }
 
     /// <summary>O que passa pela máquina: chapas até a faca ou o entalhe, peças depois, fardos no acabamento.</summary>
-    private static (int, UnidadeProduto) Quantidade(Operacao bloco, ProdutoFabricado p, int fardos) =>
+    public static (int Quantidade, UnidadeProduto Unidade) Quantidade(Operacao bloco, ProdutoFabricado p, int fardos) =>
         (bloco & (Operacao.ONDULAR | Operacao.IMPRIMIR | Operacao.ENTALHAR | Operacao.CORTE_VINCO)) != 0 ? (Chapas(p, fardos), UnidadeProduto.CHAPA)
         : (bloco & (Operacao.COLAR | Operacao.GRAMPEAR)) != 0 ? (fardos * p.PecasPorFardo, UnidadeProduto.PECA) : (fardos, UnidadeProduto.FARDO);
 
