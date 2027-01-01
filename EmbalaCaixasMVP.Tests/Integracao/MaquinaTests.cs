@@ -1,8 +1,10 @@
 using System.Net;
 using EmbalaCaixasMVP.Application.Cadastros;
+using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Pedidos;
 using EmbalaCaixasMVP.Application.Producao;
+using EmbalaCaixasMVP.Arrumacao;
 using EmbalaCaixasMVP.Domain.Comum;
 using EmbalaCaixasMVP.Domain.Producao;
 
@@ -343,5 +345,86 @@ public sealed class MaquinaTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
         await Registrar(id, 2, AcoesEtapa.DESFAZER);
         Assert.Equal(0, await _api.SqlAsync<long>($"select count(*) from etapa_correcao where pedido_id = {id} and ordem = 2"));
+    }
+
+    /// <summary>Recua a hora de início da etapa 1, pela tela de correção, e confere o que ficou guardado.</summary>
+    private async Task<HorariosEtapa> RecuarInicioAsync(long id, long caixa, int minutos)
+    {
+        var endereco = $"pedidos/{id}/processo/horarios";
+        var antes = await Http.ObterAsync<HorariosEtapa>($"{endereco}?caixa={caixa}&ordem=1");
+        var novo = antes.Registro.IniciadaEm.AddMinutes(-minutos);
+        await Http.EnviarAsync<Nada>(Put, endereco, new CorrigirHorarios(id, caixa, 1, novo, antes.Registro.ConcluidaEm, [], "Anotado errado"));
+        var depois = await Http.ObterAsync<HorariosEtapa>($"{endereco}?caixa={caixa}&ordem=1");
+        Assert.Equal((novo, antes.Registro.ConcluidaEm), (depois.Registro.IniciadaEm, depois.Registro.ConcluidaEm));
+        Assert.Equal(antes.Correcoes.Count + 1, depois.Correcoes.Count);
+        Assert.Equal((RegistroCorrigido.INICIO, antes.Registro.IniciadaEm, novo), (depois.Correcoes[0].Registro, depois.Correcoes[0].Antes, depois.Correcoes[0].Depois));
+        Assert.True((await ProcessoAsync(id)).Etapas[0].Registro!.Corrigida);
+        return depois;
+    }
+
+    [Fact]
+    public async Task Corrigir_depois_de_expedir_entregar_ou_cancelar_so_muda_as_horas()
+    {
+        var caixa = await _api.SqlAsync<long>("select id from caixa where codigo = 'CX 24'");
+        var (id, cancelado) = (await NaFilaAsync(caixa, 40), await NaFilaAsync(caixa, 20));
+        var x = await ProcessoAsync(id);
+        foreach (var pedido in new[] { cancelado, id })
+            foreach (var acao in new[] { AcoesEtapa.INICIAR, AcoesEtapa.CONCLUIR }) await Http.EnviarAsync<Nada>(Post, $"pedidos/{pedido}/processo/etapa", Registro(pedido, x, 1, acao));
+        // O cancelado usou a máquina há 300 minutos; o outro, há 100.
+        foreach (var (pedido, minutos) in new[] { (cancelado, 300), (id, 100) })
+            await _api.SqlAsync<long>($"with u as (update pedido_etapa set iniciada_em = iniciada_em - interval '{minutos} min', concluida_em = concluida_em - interval '{minutos - 10} min' where pedido_id = {pedido} and ordem = 1 returning 1) select count(*) from u");
+        await Http.EnviarAsync<Nada>(Post, $"pedidos/{cancelado}/cancelar");
+        for (var i = 2; i <= x.Etapas.Count; i++) foreach (var acao in new[] { AcoesEtapa.INICIAR, AcoesEtapa.CONCLUIR }) await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/processo/etapa", Registro(id, x, i, acao));
+        await Http.EnviarAsync<long>(Post, "estoque/lotes", new RegistrarLote(caixa, "EXP-1", new DateOnly(2026, 6, 1), 500, null));
+        await Http.EnviarAsync<long>(Post, $"pedidos/{id}/carga", new CalcularCarga(id, ModoCarga.SOLTA, []));
+
+        Task<string> EstadoAsync() => _api.SqlAsync<string>($"select concat_ws(' ', (select string_agg(id || status, ',' order by id) from pedido where id in ({id}, {cancelado})), (select sum(saldo) || '/' || sum(reservado) from lote), (select count(*) from movimento_estoque), (select count(*) from carga))");
+        foreach (var (acao, status) in new[] { ("expedir", StatusPedido.EXPEDIDO), ("entregar", StatusPedido.ENTREGUE) })
+        {
+            await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/{acao}");
+            var antes = await EstadoAsync();
+            await RecuarInicioAsync(id, caixa, 15);
+            Assert.Equal(antes, await EstadoAsync());
+            Assert.Equal(status, (await Http.ObterAsync<PedidoDto>($"pedidos/{id}")).Status);
+        }
+        var estado = await EstadoAsync();
+        await RecuarInicioAsync(cancelado, caixa, 15);
+        Assert.Equal(estado, await EstadoAsync());
+
+        // As regras continuam valendo, inclusive contra a máquina usada pelo pedido cancelado.
+        var h = await Http.ObterAsync<HorariosEtapa>($"pedidos/{id}/processo/horarios?caixa={caixa}&ordem=1");
+        var c = new CorrigirHorarios(id, caixa, 1, h.Registro.IniciadaEm, h.Registro.ConcluidaEm, [], "Anotado errado");
+        foreach (var errada in new[] { c with { Inicio = c.Inicio.AddMinutes(-180) }, c with { Fim = c.Inicio.AddMinutes(-5) } })
+            Assert.Equal("horario_invalido", await Http.FalharAsync(Put, $"pedidos/{id}/processo/horarios", errada));
+    }
+
+    [Fact]
+    public async Task Corrigir_numa_passada_nova_nao_mexe_na_anterior()
+    {
+        var caixa = await _api.SqlAsync<long>("select id from caixa where codigo = 'CX 24'");
+        var id = await NaFilaAsync(caixa, 40);
+        var x = await ProcessoAsync(id);
+        Task Registrar(int ordem, AcoesEtapa acao) => Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/processo/etapa", Registro(id, x, ordem, acao));
+        Task<string> PrimeiraAsync() => _api.SqlAsync<string>($"select string_agg(concat_ws(' ', ordem, iniciada_em, concluida_em), ',' order by ordem) from pedido_etapa where pedido_id = {id} and rodada = 1");
+        for (var i = 1; i <= x.Etapas.Count; i++) { await Registrar(i, AcoesEtapa.INICIAR); await Registrar(i, AcoesEtapa.CONCLUIR); }
+        await _api.SqlAsync<long>($"with u as (update pedido_etapa set iniciada_em = iniciada_em - interval '200 min', concluida_em = concluida_em - interval '190 min' where pedido_id = {id} returning 1) select count(*) from u");
+        await RecuarInicioAsync(id, caixa, 5);
+        await Http.EnviarAsync<Nada>(Post, $"pedidos/{id}/processo/nova-passada", new NovaPassada(id, caixa));
+        var primeira = await PrimeiraAsync();
+
+        // A passada nova começa sem registro e sem as correções da anterior.
+        Assert.Equal("nao_encontrado", await Http.FalharAsync(HttpMethod.Get, $"pedidos/{id}/processo/horarios?caixa={caixa}&ordem=1"));
+        x = await ProcessoAsync(id);
+        await Registrar(1, AcoesEtapa.INICIAR);
+        Assert.Single((await RecuarInicioAsync(id, caixa, 20)).Correcoes);
+        Assert.Equal(primeira, await PrimeiraAsync());
+
+        // A máquina estava com a passada anterior do mesmo pedido.
+        var aberta = (await Http.ObterAsync<HorariosEtapa>($"pedidos/{id}/processo/horarios?caixa={caixa}&ordem=1")).Registro;
+        Assert.Equal("horario_invalido", await Http.FalharAsync(Put, $"pedidos/{id}/processo/horarios", new CorrigirHorarios(id, caixa, 1, aberta.IniciadaEm.AddMinutes(-175), null, [], "Anotado errado")));
+
+        // Desfazer o início da passada nova apaga só as correções dela.
+        await Registrar(1, AcoesEtapa.DESFAZER);
+        Assert.Equal("1", await _api.SqlAsync<string>($"select string_agg(rodada::text, ',') from etapa_correcao where pedido_id = {id}"));
     }
 }
