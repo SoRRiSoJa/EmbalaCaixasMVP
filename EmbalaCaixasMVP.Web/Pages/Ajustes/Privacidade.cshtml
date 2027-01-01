@@ -1,0 +1,39 @@
+@page
+@model AjustesPrivacidadeModel
+@{ ViewData["Title"] = "Privacidade"; var p = Model.Dados; }
+<h1>Privacidade</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Aviso de privacidade</h2>
+        <p class="apoio largo">Qualquer pessoa pode abrir o <a href="/Privacidade">aviso</a>, mesmo sem entrar. Leia o texto e confira se ele descreve o que a empresa faz.</p>
+        <campo asp-for="Ajustes.Contato" rotulo="E-mail ou telefone para assuntos de privacidade" obrigatorio="true" classe="largo" ctl-maxlength="160" />
+        <campo asp-for="Ajustes.Encarregado" rotulo="Encarregado de dados" ajuda="Pessoa ou empresa indicada. Sem encarregado, basta o contato." ctl-maxlength="120" />
+        <campo asp-for="Ajustes.RetencaoMeses" rotulo="Prazo de guarda sem movimento (meses)" obrigatorio="true" ajuda="Confirme com a contabilidade e o jurídico." ctl-max="240" />
+        <campo asp-for="Ajustes.Complemento" rotulo="Complemento do aviso" linhas="3" classe="largo" ctl-maxlength="1000" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar</button></div>
+</form>
+<section class="folha">
+    <h2>Cadastros além do prazo</h2>
+    @if (p.TotalVencidos == 0) { <p class="apoio">Nenhum cliente está sem movimento há mais de @p.Aviso.RetencaoMeses meses.</p> }
+    else
+    {
+        <p class="apoio">@(p.TotalVencidos == 1 ? "1 cliente" : $"{p.TotalVencidos.Qtd()} clientes") sem pedido em andamento e sem movimento há mais de @p.Aviso.RetencaoMeses meses.@(p.TotalVencidos > p.Vencidos.Count ? $" Aparecem os {p.Vencidos.Count} mais antigos." : "") Nada é apagado sozinho: abra cada um e decida.</p>
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>Cliente</th><th>Cidade</th><th class="num">Pedidos</th><th>Último movimento</th></tr></thead>
+            <tbody>@foreach (var c in p.Vencidos) { <tr><td data-rotulo="Cliente"><a href="/Clientes/Dados/@c.Id"><strong>@c.Nome</strong></a></td><td data-rotulo="Cidade">@c.Cidade - @c.Uf</td><td data-rotulo="Pedidos" class="num">@c.Pedidos</td><td data-rotulo="Último movimento">@c.UltimoMovimento.DataHora()</td></tr> }</tbody>
+        </table></div>
+    }
+</section>
+<section class="folha">
+    <h2>O que já foi atendido</h2>
+    @if (p.Registros.Count == 0) { <p class="apoio">Cópias entregues e dados eliminados aparecem aqui. Para atender alguém, abra o cadastro do cliente.</p> }
+    else
+    {
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>Quando</th><th>O que foi feito</th><th>Cadastro</th><th>Por</th></tr></thead>
+            <tbody>@foreach (var r in p.Registros) { <tr><td data-rotulo="Quando">@r.OcorridoEm.DataHora()</td><td data-rotulo="O que foi feito">@r.Tipo.Rotulo()</td><td data-rotulo="Cadastro">@(r.Tipo == TipoRegistroPrivacidade.USUARIO ? "Usuário" : "Cliente") nº @r.Referencia</td><td data-rotulo="Por">@r.Usuario</td></tr> }</tbody>
+        </table></div>
+    }
+</section>

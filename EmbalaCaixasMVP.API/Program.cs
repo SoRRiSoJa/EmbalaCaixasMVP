@@ -40,14 +40,14 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         ValidIssuer = jwt.Value.Emissor, ValidAudience = jwt.Value.Audiencia, IssuerSigningKey = jwt.Value.ChaveAssinatura,
         ValidAlgorithms = [SecurityAlgorithms.HmacSha256], NameClaimType = "name", RoleClaimType = "role", ClockSkew = TimeSpan.FromSeconds(30)
     };
-    // Usuário inativado ou com nível alterado perde o acesso na hora, sem esperar o token expirar.
+    // Usuário inativado, com nível alterado ou com a senha trocada perde o acesso na hora, sem esperar o token expirar.
     o.Events = new JwtBearerEvents
     {
         OnTokenValidated = async c =>
         {
             var db = c.HttpContext.RequestServices.GetRequiredService<SessaoDb>();
-            var valido = long.TryParse(c.Principal?.FindFirst("sub")?.Value, out var id) && await db.ValorAsync<bool>(
-                "select exists (select 1 from usuario where id = @id and ativo and nivel = @nivel)", new { id, nivel = c.Principal!.FindFirst("role")?.Value }, c.HttpContext.RequestAborted);
+            var valido = long.TryParse(c.Principal?.FindFirst("sub")?.Value, out var id) && long.TryParse(c.Principal!.FindFirst("iat")?.Value, out var emitido) && await db.ValorAsync<bool>(
+                "select exists (select 1 from usuario where id = @id and ativo and nivel = @nivel and date_trunc('second', senha_em) <= to_timestamp(@emitido))", new { id, emitido, nivel = c.Principal!.FindFirst("role")?.Value }, c.HttpContext.RequestAborted);
             if (!valido) c.Fail("Usuário inativo ou com acesso alterado.");
         }
     };

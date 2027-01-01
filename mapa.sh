@@ -48,7 +48,8 @@ docker run --rm -v "$volume:/dados" "$imagem" sh -ec 'rm -rf /dados/atual && mv 
 
 echo "3/3 Ligando o serviço."
 gravar() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi; }
-gravar COMPOSE_PROFILES rotas
+perfis="$(sed -n 's/^COMPOSE_PROFILES=//p' .env)"
+[[ ",$perfis," == *,rotas,* ]] || gravar COMPOSE_PROFILES "${perfis:+$perfis,}rotas"
 gravar ROTAS_URL http://rotas:5000
 docker compose up -d --wait
 echo "Pronto. As próximas viagens usam as distâncias e os tempos pelas ruas."

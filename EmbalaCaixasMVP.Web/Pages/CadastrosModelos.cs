@@ -67,13 +67,14 @@ public sealed class ClienteEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api
     [BindProperty] public ClienteForm Cliente { get; set; } = new();
     public long? Id { get; private set; }
     public decimal? DistanciaKm { get; private set; }
+    public bool Anonimizado { get; private set; }
 
     public async Task<IActionResult> OnGetAsync(long? id, CancellationToken ct)
     {
         Id = id;
         if (id is not { } n) return Page();
         if (await OuNulo(Api.ClienteAsync(n, ct)) is not { } c) return NotFound();
-        (Cliente, DistanciaKm) = (ClienteForm.De(c.Dados), c.DistanciaKm);
+        (Cliente, DistanciaKm, Anonimizado) = (ClienteForm.De(c.Dados), c.DistanciaKm, c.Anonimizado);
         return Page();
     }
 
@@ -394,7 +395,7 @@ public sealed class UsuariosModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     public async Task OnGetAsync(long? id, CancellationToken ct)
     {
         Lista = await Api.UsuariosAsync(ct);
-        if (Lista.FirstOrDefault(u => u.Id == id) is { } u) Usuario = new() { Id = u.Id, Login = u.Login, Nivel = u.Nivel, Ativo = u.Ativo };
+        if (Lista.FirstOrDefault(u => u.Id == id && !u.Anonimizado) is { } u) Usuario = new() { Id = u.Id, Login = u.Login, Nivel = u.Nivel, Ativo = u.Ativo };
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)
@@ -408,4 +409,6 @@ public sealed class UsuariosModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         Lista = await Api.UsuariosAsync(ct);
         return Page();
     }
+
+    public async Task<IActionResult> OnPostAnonimizarAsync(long id, CancellationToken ct) => Concluir(await Tentar(Api.AnonimizarUsuarioAsync(id, ct)), "Login trocado por um número, inclusive no histórico.", "/Ajustes/Usuarios");
 }

@@ -1,0 +1,10 @@
+{
+	# Aparelho que abre pelo número do IP não diz o nome do servidor.
+	default_sni {$ENDERECO}
+	auto_https disable_redirects
+}
+
+https://{$ENDERECO} {
+	tls internal
+	reverse_proxy web:8080
+}

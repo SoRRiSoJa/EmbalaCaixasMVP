@@ -71,6 +71,13 @@ public sealed partial class TelasTests
         await http.EnviarAsync<Nada>(Post, $"viagens/{emRota}/sair");
         long[] viagens = [.. plano.Viagens, emRota];
 
+        // Um cliente sem pedidos, um anonimizado e alguém que saiu da empresa.
+        var ficha = new ClienteDados { Nome = "Cliente <b>das telas</b>", Cidade = "Assis", Uf = "SP" };
+        long novo = await http.EnviarAsync<long>(Post, "clientes", ficha), anonimo = await http.EnviarAsync<long>(Post, "clientes", ficha), saiu = await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "saiu.telas", "senha-de-saida", NivelAcesso.OPERADOR));
+        await http.EnviarAsync<Nada>(Post, $"pedidos/{await http.EnviarAsync<long>(Post, "pedidos", new SalvarPedido(null, anonimo, null, null, [new(caixa, 1)], Guid.NewGuid()))}/cancelar");
+        await http.EnviarAsync<object>(Post, $"privacidade/clientes/{anonimo}/eliminar");
+        await http.EnviarAsync<long>(HttpMethod.Put, $"usuarios/{saiu}", new SalvarUsuario(saiu, "saiu.telas", null, NivelAcesso.OPERADOR, false));
+
         long[] pedidos = [semEstoque, .. paraViagem, rascunho, confirmado, paletizado, cancelado, entregue, expedido, incompleto], comCarga = [paletizado, entregue, expedido, incompleto];
         var exemplos = new Dictionary<string, string[]>
         {
@@ -87,11 +94,12 @@ public sealed partial class TelasTests
             ["/Viagens/Relatorio"] = [.. viagens.Select(v => $"/Viagens/{v}/Relatorio")],
             ["/Estoque/Lotes"] = ["/Estoque/Lotes", $"/Estoque/Lotes?caixa={caixa}&zerados=true", "/Estoque/Lotes?busca=naoexiste"],
             ["/Caixas/Editar"] = ["/Caixas/Editar", $"/Caixas/Editar/{caixa}"],
-            ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}"],
+            ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}", $"/Clientes/Editar/{anonimo}"],
             ["/Veiculos/Editar"] = ["/Veiculos/Editar", $"/Veiculos/Editar/{van}"],
             ["/Maquinas/Editar"] = ["/Maquinas/Editar", .. Enum.GetValues<TipoMaquina>().Select(t => $"/Maquinas/Editar?tipo={t}"), .. (await http.ObterAsync<List<MaquinaDto>>("maquinas")).Select(m => $"/Maquinas/Editar/{m.Id}")],
             ["/Producao/Horarios"] = [$"/Producao/Horarios/{semEstoque}/{caixa}/{etapa.Ordem}", $"/Producao/Horarios/{semEstoque}/{caixa}/{etapa.Ordem}?porMaquina=true"],
-            ["/Ajustes/Usuarios"] = ["/Ajustes/Usuarios", "/Ajustes/Usuarios?id=1"]
+            ["/Ajustes/Usuarios"] = ["/Ajustes/Usuarios", "/Ajustes/Usuarios?id=1", $"/Ajustes/Usuarios?id={saiu}"],
+            ["/Clientes/Dados"] = [$"/Clientes/Dados/{cliente}", $"/Clientes/Dados/{cliente}?handler=Arquivo", $"/Clientes/Dados/{novo}"]
         };
         var telas = fabrica.Telas();
         var semExemplo = telas.Where(t => t.Rota.Contains('{') && !exemplos.ContainsKey(t.Nome)).Select(t => $"{t.Nome} ({t.Rota})");
@@ -103,18 +111,25 @@ public sealed partial class TelasTests
         // O que a pessoa digita aparece como texto, nunca como marcação.
         Assert.DoesNotContain("<b>das telas", await admin.GetStringAsync($"/Pedidos/{rascunho}", Ct));
 
+        Assert.DoesNotContain("<b>das telas", await admin.GetStringAsync($"/Clientes/Dados/{novo}", Ct));
+        // Um caminho de navegação só: a troca de senha mantém a sessão desta pessoa.
+        var conta = await fabrica.EnviarAsync(admin, "/Conta", new() { ["Atual"] = ApiFixture.SenhaAdmin, ["Nova"] = "outra-senha-do-admin", ["Repetida"] = "outra-senha-do-admin" });
+        Assert.Equal(HttpStatusCode.Redirect, conta);
+        await AbrirAsync(admin, ["/Conta", "/Ajustes/Privacidade"]);
+        http.DefaultRequestHeaders.Authorization = (await fabrica.Api.EntrarAsync("admin", "outra-senha-do-admin")).DefaultRequestHeaders.Authorization;
+
         // O operador trabalha sem os cadastros técnicos nem os ajustes.
         await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
         using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
-        await AbrirAsync(operador, ["/", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
-        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", exemplos["/Producao/Horarios"][0] })
+        await AbrirAsync(operador, ["/", "/Conta", "/Privacidade", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
+        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Ajustes/Privacidade", $"/Clientes/Dados/{cliente}", exemplos["/Producao/Horarios"][0] })
         {
             using var r = await operador.GetAsync(proibida, Ct);
             Assert.NotEqual(HttpStatusCode.OK, r.StatusCode);
         }
 
         using var visitante = fabrica.Visitante();
-        await AbrirAsync(visitante, ["/Entrar", "/Erro"]);
+        await AbrirAsync(visitante, ["/Entrar", "/Erro", "/Privacidade"]);
         using var semEntrar = await visitante.GetAsync("/Pedidos", Ct);
         Assert.Equal(HttpStatusCode.Redirect, semEntrar.StatusCode);
     }
@@ -178,6 +193,15 @@ public sealed partial class TelasTests
             using var r = await http.PostAsync("/Entrar", corpo, Ct);
             Assert.True(r.StatusCode == HttpStatusCode.Redirect, $"{login} não entrou: {(int)r.StatusCode}");
             return http;
+        }
+
+        /// <summary>Preenche e envia um formulário da página.</summary>
+        public async Task<HttpStatusCode> EnviarAsync(HttpClient http, string endereco, Dictionary<string, string> campos)
+        {
+            campos["__RequestVerificationToken"] = Antifalsificacao().Match(await http.GetStringAsync(endereco, Ct)).Groups[1].Value;
+            using var corpo = new FormUrlEncodedContent(campos);
+            using var r = await http.PostAsync(endereco, corpo, Ct);
+            return r.StatusCode;
         }
 
         public async ValueTask DisposeAsync()

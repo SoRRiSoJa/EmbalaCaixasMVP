@@ -4,6 +4,8 @@
 <a class="volta" href="/Clientes">@Icones.Svg("arrow-left")Clientes</a>
 <h1>@ViewData["Title"]</h1>
 <partial name="_Erros" />
+@if (Model.Anonimizado) { <p class="aviso">Os dados pessoais deste cliente foram eliminados. Os pedidos continuam no histórico, sem o nome. Se voltar a comprar, faça um cadastro novo.</p> }
+else {
 <form method="post" class="formulario">
     <section class="folha campos">
         <h2>Identificação</h2>
@@ -42,8 +44,9 @@
         </fieldset>
     </section>
     <section class="folha campos">
-        <campo asp-for="Cliente.Observacao" rotulo="Observação" linhas="2" classe="largo" />
+        <campo asp-for="Cliente.Observacao" rotulo="Observação" linhas="2" classe="largo" ajuda="Só o que ajuda na venda e na entrega. Não anote saúde, religião, opinião nem outros dados sensíveis." />
         <campo asp-for="Cliente.Ativo" rotulo="Cliente ativo" classe="largo" />
     </section>
-    <div class="fecho"><button class="botao principal">Salvar cliente</button></div>
+    <div class="fecho">@if (Model.Administra && Model.Id is not null) { <a href="/Clientes/Dados/@Model.Id">Cópia ou eliminação dos dados pessoais</a> }<button class="botao principal">Salvar cliente</button></div>
 </form>
+}

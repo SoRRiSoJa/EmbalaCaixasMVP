@@ -23,8 +23,9 @@ O script cria o `.env` com senhas sorteadas, monta as imagens, espera tudo respo
 Depois de entrar:
 
 1. **Ajustes > Fábrica e carga:** nome, CEP, horas de saída dos veículos e medidas do palete.
-2. **Ajustes > Usuários:** crie um acesso para cada pessoa e troque a senha do `admin`.
-3. **Produção > Máquinas**, **Estoque > Produtos**, **Viagens > Veículos** e **Clientes**.
+2. **Ajustes > Usuários:** crie um acesso para cada pessoa. Troque a senha do `admin` clicando no nome dele, no alto.
+3. **Ajustes > Privacidade:** contato e prazo de guarda. Veja [lgpd.md](lgpd.md).
+4. **Produção > Máquinas**, **Estoque > Produtos**, **Viagens > Veículos** e **Clientes**.
 
 ## Configuração (`.env`)
 
@@ -41,6 +42,7 @@ Depois de entrar:
 | `ROTAS_URL` | Endereço do serviço de rotas. Vazio usa distância estimada. O `./mapa.sh` preenche |
 | `WEB_PORTA`, `API_PORTA`, `DB_PORTA` | Portas no computador: 5390, 5380 e 5435 |
 | `WEB_ENDERECO` | `0.0.0.0` atende a rede local; `127.0.0.1`, só este computador |
+| `HTTPS`, `HTTPS_ENDERECO`, `HTTPS_PORTA` | Acesso cifrado. O `./https.sh` preenche; a porta padrão é 5443 |
 
 Depois de mudar, rode `./iniciar.sh` de novo.
 
@@ -64,7 +66,7 @@ Com duas regiões ou mais, as ruas residenciais ficam de fora para caber na mem�
 
 O script baixa o mapa do OpenStreetMap pela Geofabrik e liga o OSRM neste computador. Depois disso, nenhum endereço de cliente sai da fábrica para calcular rota. O mapa precisa conter a fábrica **e** todos os clientes da viagem. Se um endereço ficar a mais de 5 km da rua mais próxima do mapa, o plano inteiro usa a estimativa e a tela avisa. Os dados da demonstração precisam de `sudeste sul`.
 
-Para desligar, apague `COMPOSE_PROFILES` e `ROTAS_URL` do `.env` e rode `docker compose stop rotas` e `./iniciar.sh`.
+Para desligar, tire `rotas` de `COMPOSE_PROFILES` e apague `ROTAS_URL` do `.env` e rode `docker compose stop rotas` e `./iniciar.sh`.
 
 O tempo do OSRM é o de um carro e é multiplicado por 1,25 (`Rotas:FatorTempoCaminhao`).
 
@@ -76,7 +78,22 @@ Na mesma rede, abra `http://IP-DO-COMPUTADOR:5390`. No Fedora, libere a porta:
 sudo firewall-cmd --add-port=5390/tcp --permanent && sudo firewall-cmd --reload
 ```
 
-O acesso é por HTTP. Para usar fora da rede da fábrica, ponha um proxy com HTTPS na frente e deixe `WEB_ENDERECO=127.0.0.1`.
+Por HTTP, quem estiver na mesma rede pode ler o que passa, inclusive senhas. Prefira o acesso cifrado.
+
+### Acesso cifrado (HTTPS)
+
+```bash
+./https.sh 192.168.0.10      # o IP ou o nome deste computador na rede
+sudo firewall-cmd --add-port=5443/tcp --permanent && sudo firewall-cmd --reload
+```
+
+O script liga um proxy com certificado próprio, fecha a porta sem cifra para a rede e grava `certificado-embalacaixas.crt`. Instale esse arquivo em cada aparelho, como autoridade confiável, e abra `https://192.168.0.10:5443`. Sem instalar, o navegador avisa que não conhece o certificado. Use um IP fixo: se ele mudar, rode o script de novo.
+
+Com a cifra ligada, entre sempre pelo endereço `https://`, inclusive neste computador: por HTTP, o navegador pode recusar a sessão.
+
+Para desligar, tire `https` de `COMPOSE_PROFILES`, ponha `HTTPS=false` e `WEB_ENDERECO=0.0.0.0` no `.env` e rode `docker compose stop https` e `./iniciar.sh`.
+
+Para publicar na internet, use um domínio com certificado público e deixe `WEB_ENDERECO=127.0.0.1`.
 
 ## Parar, atualizar e remover
 
@@ -103,7 +120,7 @@ docker compose exec -T db pg_restore -U embalacaixas -d embalacaixas --clean --i
 docker compose start api web
 ```
 
-O arquivo tem dados de clientes. Guarde-o em lugar protegido, junto com o `.env`.
+O arquivo tem dados pessoais e não é cifrado. Guarde-o em lugar protegido, junto com o `.env`, e descarte os antigos. Restaurar traz de volta cadastros eliminados depois da cópia: veja [lgpd.md](lgpd.md#prazo-de-guarda).
 
 ## Sair da demonstração
 

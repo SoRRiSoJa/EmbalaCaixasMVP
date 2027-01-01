@@ -8,7 +8,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 |---|---|
 | ![Carga com os fardos afastados](docs/imagens/carga-separada.png) | ![Carga até o passo 130](docs/imagens/carga-passo.png) |
 
-[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.6.pdf)
+[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [Privacidade e LGPD](docs/lgpd.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.7.pdf)
 
 ## O que faz
 
@@ -26,6 +26,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 - **Mostra em 3D.** Girar, aproximar, separar os fardos, ver uma parede por vez e acompanhar o carregamento.
 - **Imprime o relatório.** Desenho numerado de cada parede, com caixa, lote e espaço para conferir.
 - **Controla o estoque.** Lotes contados em fardos, reserva do mais antigo para o mais novo, baixa na expedição e histórico.
+- **Ajuda a cumprir a LGPD.** Aviso de privacidade, cópia dos dados de um cliente para entregar a ele, eliminação ou anonimização, prazo de guarda e registro de cada atendimento.
 - **Preenche o endereço pelo CEP** e usa a localização para estimar o custo da viagem.
 
 ![Processo de fabricação de um pedido: etapas, máquinas, tempos e andamento](docs/imagens/processo.png)
@@ -33,6 +34,10 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 | Trabalho por máquina | Máquinas cadastradas |
 |---|---|
 | ![Fila de cada máquina, com botões para iniciar, pausar e concluir](docs/imagens/por-maquina.png) | ![Lista de máquinas com medidas, velocidade e preparo](docs/imagens/maquinas.png) |
+
+| Cópia dos dados de um cliente | Ajustes de privacidade |
+|---|---|
+| ![Dados pessoais de um cliente, prontos para imprimir ou baixar](docs/imagens/dados.png) | ![Contato, prazo de guarda e atendimentos registrados](docs/imagens/privacidade.png) |
 
 <p>
   <img src="docs/imagens/relatorio-1.png" width="48%" alt="Relatório: resumo do veículo, carga em perspectiva e instruções">
@@ -90,7 +95,8 @@ Em 100 cargas sorteadas de um pedido só, com a frota de demonstração, 47 saí
 - Um pedido não é dividido entre viagens.
 - O IPI é uma estimativa para a proposta. Não há faturamento nem nota fiscal.
 - Nenhum veículo real foi carregado com o relatório até agora. Confira as primeiras cargas na doca.
-- O acesso é por HTTP. Para usar pela internet, ponha HTTPS na frente.
+- O acesso começa por HTTP. `./https.sh` liga a cifra na rede da fábrica, com um certificado próprio que precisa ser instalado em cada aparelho. Publicar na internet pede um domínio e mais cuidados.
+- O sistema dá os meios para cumprir a LGPD, mas quem responde pelos dados é a empresa. O que ela precisa fazer está em [docs/lgpd.md](docs/lgpd.md).
 
 ## Tecnologia
 

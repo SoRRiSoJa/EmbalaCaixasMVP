@@ -27,6 +27,7 @@ public sealed class ClienteRepository(SessaoDb db, IParametrosRepository paramet
         public bool Ativo { get; init; }
         public decimal? Latitude { get; init; }
         public decimal? Longitude { get; init; }
+        public bool Anonimizado { get; init; }
     }
 
     public Task<Pagina<ClienteResumo>> ListarAsync(string? busca, bool inativos, Paginacao pagina, CancellationToken ct)
@@ -42,13 +43,13 @@ public sealed class ClienteRepository(SessaoDb db, IParametrosRepository paramet
 
     public async Task<ClienteDto?> ObterAsync(long id, CancellationToken ct)
     {
-        if (await db.ObterAsync<Linha>($"select cl.id, cl.nome, cl.documento, cl.contato, cl.telefone, cl.email, cl.cep, cl.logradouro, cl.numero, cl.complemento, cl.bairro, cl.cidade, cl.uf, cl.observacao, cl.ativo, cl.latitude, cl.longitude, {Recebimento} from cliente cl where cl.id = @id", new { id }, ct) is not { } c) return null;
+        if (await db.ObterAsync<Linha>($"select cl.id, cl.nome, cl.documento, cl.contato, cl.telefone, cl.email, cl.cep, cl.logradouro, cl.numero, cl.complemento, cl.bairro, cl.cidade, cl.uf, cl.observacao, cl.ativo, cl.latitude, cl.longitude, cl.anonimizado_em is not null as anonimizado, {Recebimento} from cliente cl where cl.id = @id", new { id }, ct) is not { } c) return null;
         var fabrica = await parametros.ObterAsync(ct);
         return new(c.Id, new()
         {
             Nome = c.Nome, Documento = c.Documento, Contato = c.Contato, Telefone = c.Telefone, Email = c.Email, Cep = c.Cep, Logradouro = c.Logradouro, Numero = c.Numero,
             Complemento = c.Complemento, Bairro = c.Bairro, Cidade = c.Cidade, Uf = c.Uf, Observacao = c.Observacao, Recebimento = c.Horario(), Ativo = c.Ativo
-        }, c.Latitude, c.Longitude, Frete.DistanciaKm(fabrica.Latitude, fabrica.Longitude, c.Latitude, c.Longitude));
+        }, c.Latitude, c.Longitude, Frete.DistanciaKm(fabrica.Latitude, fabrica.Longitude, c.Latitude, c.Longitude), c.Anonimizado);
     }
 
     public Task<bool> DocumentoEmUsoAsync(string documento, long? excetoId, CancellationToken ct) => db.ValorAsync<bool>(

@@ -53,7 +53,7 @@ public sealed record ClienteDados
     public bool Ativo { get; init; } = true;
 }
 
-public sealed record ClienteDto(long Id, ClienteDados Dados, decimal? Latitude, decimal? Longitude, decimal? DistanciaKm);
+public sealed record ClienteDto(long Id, ClienteDados Dados, decimal? Latitude, decimal? Longitude, decimal? DistanciaKm, bool Anonimizado = false);
 
 public interface IClienteRepository
 {
@@ -94,7 +94,12 @@ public sealed class SalvarClienteValidator : AbstractValidator<SalvarCliente>
 public sealed class ClientesHandler(IClienteRepository clientes, IConsultaCep ceps) :
     IRequestHandler<ListarClientes, Resultado<Pagina<ClienteResumo>>>, IRequestHandler<ObterCliente, Resultado<ClienteDto>>, IRequestHandler<SalvarCliente, Resultado<long>>
 {
-    public async Task<Resultado<Pagina<ClienteResumo>>> Handle(ListarClientes q, CancellationToken ct) => await clientes.ListarAsync(q.Busca, q.Inativos, q.Paginacao, ct);
+    public async Task<Resultado<Pagina<ClienteResumo>>> Handle(ListarClientes q, CancellationToken ct)
+    {
+        var pagina = await clientes.ListarAsync(q.Busca, q.Inativos, q.Paginacao, ct);
+        // CPF inteiro só no cadastro. CNPJ é de empresa e aparece completo.
+        return pagina with { Itens = [.. pagina.Itens.Select(c => c with { Documento = Documento.Ocultar(c.Documento) })] };
+    }
 
     public async Task<Resultado<ClienteDto>> Handle(ObterCliente q, CancellationToken ct) => await clientes.ObterAsync(q.Id, ct) is { } c ? c : Erro.NaoEncontrado("Cliente");
 
@@ -105,6 +110,7 @@ public sealed class ClientesHandler(IClienteRepository clientes, IConsultaCep ce
 
         var atual = c.Id is { } id ? await clientes.ObterAsync(id, ct) : null;
         if (c.Id is not null && atual is null) return Erro.NaoEncontrado("Cliente");
+        if (atual is { Anonimizado: true }) return Erro.Conflito("cliente_anonimizado", "Os dados pessoais deste cliente foram eliminados. Se voltar a comprar, faça um cadastro novo.");
 
         // A localização vem do CEP e só é buscada de novo quando ele muda ou ainda falta.
         var (latitude, longitude) = (atual?.Latitude, atual?.Longitude);

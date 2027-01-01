@@ -28,6 +28,7 @@
     </nav>
     <form method="post" action="/Entrar?handler=Sair" class="sair">
         @Html.AntiForgeryToken()
+        <a href="/Conta" title="Sua conta: trocar a senha" aria-current="@(Navegacao.Mesma(caminho, "/Conta") ? "page" : null)">@Icones.Svg("user")<span><span class="so-leitor">Sua conta: </span>@User.Identity?.Name</span></a>
         <button type="submit" title="Sair da conta @User.Identity?.Name">@Icones.Svg("log-out")<span>Sair</span></button>
     </form>
 </header>
