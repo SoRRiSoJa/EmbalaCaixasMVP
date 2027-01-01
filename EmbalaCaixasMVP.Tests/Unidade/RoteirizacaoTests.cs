@@ -293,6 +293,56 @@ public sealed class RoteirizacaoTests
         foreach (var nucleos in new[] { 2, 4, 8 }) Assert.Equal(sozinho, Plano(nucleos));
     }
 
+    [Theory]
+    [InlineData(20, 1, 1)] [InlineData(40, 2, 4)] [InlineData(90, 3, 4)] [InlineData(100, 4, 4)]
+    public void Com_muitos_pedidos_so_entra_no_plano_carga_aprovada_e_o_custo_confere(int entregas, int semente, int nucleos)
+    {
+        var r = new Random(semente);
+        var p = Sortear(r, entregas, entregas) with { TempoLimite = TimeSpan.FromSeconds(4), LimiteNucleos = nucleos };
+        if (semente % 2 == 1) p = ComHorario(p, r);
+        var aprovadas = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        var s = Roteirizador.Planejar(p, (v, o, livre, _, _) =>
+        {
+            var cabe = o.Sum(e => p.Entregas[e].Volume) <= v.VolumeUtil * 0.8 && (livre || !o.Zip(o.Skip(1)).Any(x => x.First % 5 == 0 && x.Second % 3 == 1));
+            if (cabe && !livre) aprovadas[$"{v with { Id = 0 }}|{string.Join(',', o)}"] = true;
+            return cabe;
+        });
+        Assert.Equal(Enumerable.Range(0, entregas), s.Rotas.SelectMany(x => x.Entregas).Concat(s.DeFora.Select(d => d.Entrega)).Order());
+        Assert.Equal(s.Rotas.Count, s.Rotas.Select(x => x.Veiculo.Id).Distinct().Count());
+        foreach (var rota in s.Rotas)
+        {
+            Assert.Contains($"{rota.Veiculo with { Id = 0 }}|{string.Join(',', rota.Entregas)}", aprovadas.Keys);
+            Assert.InRange(rota.Custo - Custo(p, rota.Veiculo, rota.Entregas, out _), -0.02m, 0.02m);
+        }
+        Assert.InRange(s.Rotas.Sum(x => x.Custo) - s.Custo, -0.01m * entregas, 0.01m * entregas);
+        Assert.False(s.Comprovada);
+    }
+
+    [Fact]
+    public void Com_bairros_separados_cada_veiculo_fica_com_um()
+    {
+        // Seis bairros em volta da fábrica, com oito pedidos cada, e seis veículos em que cabem oito: o certo é um veículo por bairro.
+        var r = new Random(1);
+        var pontos = Enumerable.Range(0, 48).Select(i => (X: 50_000 * Math.Cos(i % 6 * Math.PI / 3) + r.Next(8000), Y: 50_000 * Math.Sin(i % 6 * Math.PI / 3) + r.Next(8000))).Prepend((X: 0d, Y: 0d)).ToArray();
+        int[,] metros = new int[49, 49];
+        for (var a = 0; a < 49; a++) for (var b = 0; b < 49; b++) metros[a, b] = (int)Math.Sqrt(Math.Pow(pontos[a].X - pontos[b].X, 2) + Math.Pow(pontos[a].Y - pontos[b].Y, 2));
+        var p = new Problema([.. Enumerable.Range(1, 48).Select(i => new Entrega(i, i, 1, 1))], [.. Enumerable.Range(1, 6).Select(i => new Transporte(i, 8, 8, 100, 1, 0))], new(metros, new int[49, 49])) { TempoLimite = TimeSpan.FromSeconds(5), LimiteNucleos = 2 };
+        var s = Roteirizador.Planejar(p, Sempre);
+        Assert.Empty(s.DeFora);
+        Assert.All(s.Rotas, x => Assert.Single(x.Entregas.Select(e => e % 6).Distinct()));
+    }
+
+    [Fact]
+    public void Previsor_enganado_nao_deixa_pedido_de_fora()
+    {
+        // Tudo é pequeno e parece caber, mas só cabem dois por veículo.
+        var p = Sortear(new Random(3), 40, 20) with { TempoLimite = TimeSpan.FromSeconds(3), LimiteNucleos = 4 };
+        p = p with { Entregas = [.. p.Entregas.Select(e => e with { Volume = 1, PesoGramas = 1 })] };
+        var s = Roteirizador.Planejar(p, (_, o, _, _, _) => o.Count <= 2);
+        Assert.Empty(s.DeFora);
+        Assert.All(s.Rotas, x => Assert.Equal(2, x.Entregas.Count));
+    }
+
     [Fact]
     public void Sem_tempo_para_procurar_ninguem_fica_de_fora_com_veiculo_parado()
     {

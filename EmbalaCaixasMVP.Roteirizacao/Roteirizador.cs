@@ -53,6 +53,9 @@ public static class Roteirizador
         return new(rotas, [.. deFora.OrderBy(d => d.Item1)], Reais(custo), semMulta is { } m ? Reais(m) : null, semMulta == custo, x.CargasTestadas, x.Relogio.Elapsed);
     }
 
+    /// <summary>Até que parte do tempo vai o recozimento, quando é usado. O resto é dos grupos refeitos pelo método exato.</summary>
+    private const double ParteDoRecozimento = 0.7;
+
     private static decimal Reais(long custo) => Math.Round(custo / Contexto.Escala, 2, MidpointRounding.AwayFromZero);
 
     private static IEnumerable<int> Podem(Contexto x, int entrega) => Enumerable.Range(0, x.Classes.Count)
@@ -102,6 +105,7 @@ public static class Roteirizador
 
     /// <summary>
     /// Muitos pedidos: parte de uma solução montada por vizinhança e refaz, com o método exato, grupos de viagens próximas até nenhum melhorar.
+    /// Entre as duas coisas, quando a quantidade compensa, o recozimento procura outros planos mexendo em todas as viagens.
     /// Quando o grupo passa do tamanho do exato, entregas vizinhas na mesma rota andam juntas.
     /// </summary>
     private static List<Viagem> EmPedacos(Contexto x, List<int> atender, int[] frota)
@@ -121,6 +125,12 @@ public static class Roteirizador
         var partes = faltam.Chunk(EntregasNoExato).ToList();
         for (var p = 0; p < partes.Count; p++)
             Trocar([], new Exato(x, [.. partes[p].Select(e => new Trecho([e]))], livres).Resolver(limite / 3 * (p + 1) / partes.Count).Viagens);
+
+        if (atender.Count is >= Recozimento.MinimoDeEntregas and <= Recozimento.MaximoDeEntregas && x.Problema.Entregas.Count <= Recozimento.MaximoNoProblema && x.Relogio.Elapsed < limite * ParteDoRecozimento)
+        {
+            var melhores = new Recozimento(x, atender, frota, viagens, limite * ParteDoRecozimento).Resolver();
+            Trocar([.. viagens], melhores);
+        }
 
         // O grupo de uma viagem com as vizinhas mais próximas e os pedidos ainda de fora. A chave diz tudo o que muda o cálculo dele.
         Grupo Reunir(Viagem semente, int tamanho)

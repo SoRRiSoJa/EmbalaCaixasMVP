@@ -117,6 +117,25 @@ O problema é o de rotas com carga em três dimensões e frota variada (3L-CVRP)
 
 Acima de 12 pedidos, o plano começa por vizinhança, e grupos de viagens próximas são refeitos com o mesmo método até nenhum melhorar.
 
+### Recozimento, de 40 a 90 pedidos
+
+Os grupos só mexem em viagens vizinhas. De 40 a 90 pedidos, antes deles, o recozimento simulado (`Recozimento`) usa até 70% do tempo para procurar planos mexendo em todas as viagens:
+
+- **Movimento.** Tira até dez pedidos vizinhos das suas viagens e põe cada um onde sai mais barato. No começo, aceita planos até um pouco piores, para não ficar preso no primeiro que achou.
+- **Carga.** Testar cargas é o que mais demora. Por isso a carga só é testada se o plano já seria aceito, e um previsor, que aprende com as respostas, evita propor viagens que não devem caber. Nenhuma viagem entra no plano sem a carga conferida.
+- **Núcleos.** Uma busca por núcleo; de tempos em tempos, metade delas volta ao melhor plano. A busca é sorteada e para pelo relógio: planejar de novo os mesmos pedidos pode dar outro plano.
+
+Custo em relação ao método sem recozimento, com os mesmos 12 s de busca e 5 núcleos:
+
+| Pedidos | Roteirizador, 8 sorteios | Sistema completo, 6 sorteios |
+|---|---|---|
+| 40 | −3,5% | |
+| 45 | | −2,4% |
+| 60 | −3,2% | −3,9% |
+| 90 | −6,0% | −4,6% |
+
+O ganho varia de um conjunto para outro: no sistema completo, de 11,2% menor a 2,3% maior, e menor em 16 dos 18. Com 20 e 30 pedidos não houve diferença. Com 120, um dos sorteios deixou pedidos de fora, e por isso há um máximo.
+
 ### Desempenho e paralelismo
 
 - **Divisão incremental.** A cada carga recusada, só se refaz a parte da tabela que dependia daquele conjunto. O que era recalculado por inteiro levava 8,1 s de um plano grande; passou a 0,7 s.
@@ -142,7 +161,7 @@ O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não 
 | Alternativa | Por que não |
 |---|---|
 | A\* rua a rua | Um cálculo por par de pontos; o OSRM já faz isso com o mapa preparado |
-| Busca genética | Muito boa acima de 100 entregas, mas sem prova e sem a carga em 3D |
+| Busca genética | Nos protótipos com 45 e 60 pedidos, ficou atrás do recozimento na maioria das comparações: combina planos inteiros, e cada um pede muitas cargas novas em 3D |
 | [Branch-and-cut exato](https://arxiv.org/abs/2402.14868) | Prova o ótimo, mas exige um resolvedor de programação inteira |
 
 ## Banco de dados

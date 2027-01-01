@@ -87,8 +87,8 @@ css=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'ers.css')).rea
 svg=open(PJ+'icone.svg').read()
 capa=f'''<section class="capa"><div class="faixa"><img src="icone.svg" alt=""><b>EmbalaCaixasMVP</b></div>
 <div class="tit"><p class="doc">Especificação de Requisitos de Software</p><h1>EmbalaCaixasMVP</h1><p class="sub">Gestão de estoque, produção, pedidos e entregas para fábricas de papelão</p></div>
-<dl><div><dt>Versão do documento</dt><dd>1.7</dd></div><div><dt>Data</dt><dd>1º de janeiro de 2027</dd></div><div><dt>Responsável</dt><dd>SoRRiSoJa</dd></div></dl></section>'''
+<dl><div><dt>Versão do documento</dt><dd>1.8</dd></div><div><dt>Data</dt><dd>1º de janeiro de 2027</dd></div><div><dt>Responsável</dt><dd>SoRRiSoJa</dd></div></dl></section>'''
 sumario='<section class="sumario"><h2 class="semnum">Sumário</h2><ol>'+''.join(linhatoc(*t) for t in toc if t[0]<=3)+'</ol></section>'
-doc=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>EmbalaCaixasMVP: Especificação de Requisitos de Software, versão 1.7</title><style>{css}</style></head><body>{capa}{HIST}{sumario}{"".join(corpo)}</body></html>'
+doc=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>EmbalaCaixasMVP: Especificação de Requisitos de Software, versão 1.8</title><style>{css}</style></head><body>{capa}{HIST}{sumario}{"".join(corpo)}</body></html>'
 open(O+'site/ers.html','w').write(doc); json.dump(toc,open(O+'toc.json','w'))
 print(len(doc),'bytes',nfig[0],'figuras',ntab[0],'tabelas',len(UC),'UC')

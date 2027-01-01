@@ -40,7 +40,7 @@ Na viagem, a faixa de baixo do custo diz o quanto o plano é bom:
 
 - **Menor custo comprovado:** não existe divisão mais barata para estes pedidos, com estas distâncias, custos e horários de recebimento.
 - **Economia ainda possível de, no máximo, R$ X:** o plano pode ser o melhor, mas não deu para provar.
-- **Sem prova:** com mais de 12 pedidos por vez.
+- **Sem prova:** com mais de 12 pedidos por vez. De 40 a 90 pedidos, desfazer e planejar de novo pode dar um plano um pouco diferente.
 
 Pedido sem viagem vem com o motivo. **Sem localização:** informe o CEP do cliente. **Fora do horário de recebimento:** escolha outro dia ou outra primeira saída. **Não cabe inteiro em nenhum veículo:** use a carga própria do pedido, que aceita mais de um veículo.
 
