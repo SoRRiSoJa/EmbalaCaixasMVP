@@ -53,6 +53,8 @@ public sealed record PedidoLoteDto
     public string Codigo { get; init; } = "";
     public DateOnly FabricadoEm { get; init; }
     public int Fardos { get; init; }
+    public string? Endereco { get; init; }
+    public bool Bloqueado { get; init; }
 }
 
 public sealed record PedidoDto : ComRecebimento
@@ -188,7 +190,7 @@ public sealed class PedidosHandler(IPedidoRepository pedidos, IEstoqueRepository
         if (presos.Count > 0) return Erro.Regra("veiculo_indisponivel", $"Veículo indisponível: {string.Join(", ", presos)}. Recalcule a carga com outros veículos.");
         await veiculos.MudarSituacaoAsync([.. frota.Select(v => v.Id)], SituacaoVeiculo.EM_VIAGEM, ct);
 
-        await BaixarAsync([c.Id], pedidos, estoque, usuario.Id, ct);
+        if (await BaixarAsync([c.Id], pedidos, estoque, usuario.Id, ct) is { Sucesso: false } bloqueado) return bloqueado;
         await pedidos.GravarStatusAsync(pedido, ct);
         return Nada.Valor;
     }
@@ -207,12 +209,17 @@ public sealed class PedidosHandler(IPedidoRepository pedidos, IEstoqueRepository
 
     internal static Erro NaViagem(long viagem) => Erro.Regra("pedido_na_viagem", $"Este pedido está na viagem {viagem}. Desfaça a viagem para mexer nele sozinho.");
 
-    /// <summary>Tira do galpão os fardos separados para os pedidos.</summary>
-    internal static async Task BaixarAsync(IReadOnlyCollection<long> ids, IPedidoRepository pedidos, IEstoqueRepository estoque, long usuario, CancellationToken ct)
+    /// <summary>Tira do galpão os fardos separados para os pedidos. Lote bloqueado não sai.</summary>
+    internal static async Task<Resultado<Nada>> BaixarAsync(IReadOnlyCollection<long> ids, IPedidoRepository pedidos, IEstoqueRepository estoque, long usuario, CancellationToken ct)
     {
         var separacoes = new List<(long Pedido, Separacao Item)>();
         foreach (var id in ids) separacoes.AddRange((await pedidos.SeparacoesAsync(id, ct)).Select(s => (id, s)));
         var lotes = await estoque.TravarAsync([.. separacoes.Select(s => s.Item.LoteId).Distinct()], ct);
+        if (lotes.Where(l => l.Bloqueado).ToList() is { Count: > 0 } parados)
+        {
+            var presos = separacoes.Where(s => parados.Any(l => l.Id == s.Item.LoteId)).Select(s => s.Pedido).Distinct().Order().ToList();
+            return Erro.Regra("lote_bloqueado", $"Há fardos de lote bloqueado por qualidade: {string.Join(", ", parados.Select(l => l.Numero))} ({(presos.Count == 1 ? "pedido" : "pedidos")} {string.Join(", ", presos)}). Libere o lote em Estoque antes da saída.");
+        }
         var movimentos = new List<NovoMovimento>();
         foreach (var (pedido, s) in separacoes)
         {
@@ -222,6 +229,7 @@ public sealed class PedidosHandler(IPedidoRepository pedidos, IEstoqueRepository
         }
         await estoque.GravarAsync([.. lotes], ct);
         await estoque.MovimentarAsync(movimentos, ct);
+        return Nada.Valor;
     }
 
     public async Task<Resultado<Nada>> Handle(CancelarPedido c, CancellationToken ct)

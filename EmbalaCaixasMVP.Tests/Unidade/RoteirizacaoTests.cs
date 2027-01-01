@@ -229,7 +229,8 @@ public sealed class RoteirizacaoTests
             Assert.True(segundos <= p.JornadaSegundos);
             Assert.True(r.Entregas.Sum(e => p.Entregas[e].Volume) <= r.Veiculo.VolumeUtil && r.Entregas.Sum(e => p.Entregas[e].PesoGramas) <= r.Veiculo.CapacidadeGramas);
         }
-        Assert.Equal(s.Rotas.Sum(r => r.Custo), s.Custo, 1);
+        // Cada rota e o total são arredondados ao centavo em separado: a soma pode diferir em meio centavo por parcela.
+        Assert.InRange(s.Custo - s.Rotas.Sum(r => r.Custo), -0.005m * (s.Rotas.Count + 1), 0.005m * (s.Rotas.Count + 1));
         if (entregas > Roteirizador.EntregasNoExato) Assert.Null(s.CustoMinimo);
     }
 

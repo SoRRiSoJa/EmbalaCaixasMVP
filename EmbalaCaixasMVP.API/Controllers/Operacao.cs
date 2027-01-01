@@ -23,6 +23,50 @@ public sealed class EstoqueController(ISender m) : ApiController(m)
     [HttpPost("lotes")] public Task<ActionResult<long>> Registrar(RegistrarLote c, CancellationToken ct) => Enviar(c, ct);
     /// <summary>Acerta o saldo depois da contagem.</summary>
     [HttpPost("lotes/{id:long}/ajuste"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Ajustar(long id, AjustarLote c, CancellationToken ct) => Enviar(c with { LoteId = id }, ct);
+    /// <summary>Um lote com os pedidos que o usam, os movimentos e os bloqueios.</summary>
+    [HttpGet("lotes/{id:long}")] public Task<ActionResult<LoteDetalhe>> Lote(long id, CancellationToken ct) => Enviar(new ObterLote(id), ct);
+    /// <summary>Lugar no galpão. Vazio tira o endereço.</summary>
+    [HttpPut("lotes/{id:long}/endereco")] public Task<ActionResult<Nada>> Enderecar(long id, EnderecarLote c, CancellationToken ct) => Enviar(c with { LoteId = id }, ct);
+    /// <summary>Para o lote por qualidade: não é reservado nem expedido até a liberação.</summary>
+    [HttpPost("lotes/{id:long}/bloqueio")] public Task<ActionResult<Nada>> Bloquear(long id, BloquearLote c, CancellationToken ct) => Enviar(c with { LoteId = id }, ct);
+    [HttpPost("lotes/{id:long}/liberacao"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Liberar(long id, LiberarLote c, CancellationToken ct) => Enviar(c with { LoteId = id }, ct);
+    /// <summary>Reposição, giro, curva ABC e idade de produtos e papéis.</summary>
+    [HttpGet("analise")] public Task<ActionResult<AnaliseEstoque>> Analisar(CancellationToken ct) => Enviar(new AnalisarEstoque(), ct);
+}
+
+public sealed class PapeisController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<IReadOnlyList<PapelDto>>> Listar(string? busca, bool inativos = false, CancellationToken ct = default) => Enviar(new ListarPapeis(busca, inativos), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<PapelDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterPapel(id), ct);
+    [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(PapelDto papel, CancellationToken ct) => Enviar(new SalvarPapel(papel with { Id = 0 }), ct);
+    [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, PapelDto papel, CancellationToken ct) => Enviar(new SalvarPapel(papel with { Id = id }), ct);
+}
+
+public sealed class BobinasController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<Pagina<BobinaDto>>> Listar(long? papelId, string? busca, bool vazias = false, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarBobinas(papelId, busca, vazias, Pagina(pagina, tamanho)), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<BobinaDetalhe>> Obter(long id, CancellationToken ct) => Enviar(new ObterBobina(id), ct);
+    /// <summary>Chegada de uma bobina, pelo peso da balança.</summary>
+    [HttpPost] public Task<ActionResult<long>> Receber(ReceberBobina c, CancellationToken ct) => Enviar(c, ct);
+    /// <summary>Uso na onduladeira: informa o peso da sobra, e o sistema calcula o consumo.</summary>
+    [HttpPost("{id:long}/consumo")] public Task<ActionResult<Nada>> Consumir(long id, ConsumirBobina c, CancellationToken ct) => Enviar(c with { BobinaId = id }, ct);
+    [HttpPost("{id:long}/ajuste"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Ajustar(long id, AjustarBobina c, CancellationToken ct) => Enviar(c with { BobinaId = id }, ct);
+    [HttpPut("{id:long}/endereco")] public Task<ActionResult<Nada>> Enderecar(long id, EnderecarBobina c, CancellationToken ct) => Enviar(c with { BobinaId = id }, ct);
+    [HttpPost("{id:long}/bloqueio")] public Task<ActionResult<Nada>> Bloquear(long id, BloquearBobina c, CancellationToken ct) => Enviar(c with { BobinaId = id }, ct);
+    [HttpPost("{id:long}/liberacao"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Liberar(long id, LiberarBobina c, CancellationToken ct) => Enviar(c with { BobinaId = id }, ct);
+}
+
+public sealed class ContagensController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<PainelContagens>> Listar(int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarContagens(Pagina(pagina, tamanho)), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<ContagemDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterContagem(id), ct);
+    /// <summary>Escolhe os lotes ou as bobinas mais atrasados para contar.</summary>
+    [HttpPost] public Task<ActionResult<long>> Criar(CriarContagem c, CancellationToken ct) => Enviar(c, ct);
+    /// <summary>Grava o que foi contado. Pode ser em partes.</summary>
+    [HttpPost("{id:long}/itens")] public Task<ActionResult<Nada>> Anotar(long id, AnotarContagem c, CancellationToken ct) => Enviar(c with { Id = id }, ct);
+    /// <summary>Encerra e acerta o saldo dos itens escolhidos.</summary>
+    [HttpPost("{id:long}/fechar"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Fechar(long id, FecharContagem c, CancellationToken ct) => Enviar(c with { Id = id }, ct);
+    [HttpPost("{id:long}/cancelar"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Cancelar(long id, CancellationToken ct) => Enviar(new CancelarContagem(id), ct);
 }
 
 public sealed class PedidosController(ISender m) : ApiController(m)

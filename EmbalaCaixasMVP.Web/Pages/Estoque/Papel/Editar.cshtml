@@ -1,0 +1,24 @@
+@page "/Estoque/Papel/Editar/{id:long?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
+@model PapelEditarModel
+@{ ViewData["Title"] = Model.Id is null ? "Novo papel" : $"Papel {Model.Papel.Codigo}"; }
+<a class="volta" href="/Estoque/Papel">@Icones.Svg("arrow-left")Papel</a>
+<h1>@ViewData["Title"]</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Papel</h2>
+        <campo asp-for="Papel.Codigo" rotulo="Código" obrigatorio="true" ctl-maxlength="20" />
+        <campo asp-for="Papel.Descricao" rotulo="Descrição" obrigatorio="true" ctl-maxlength="120" classe="largo" />
+        <campo asp-for="Papel.Uso" rotulo="Uso" opcoes="PaginaBase.OpcoesEnum<UsoPapel>()" obrigatorio="true" />
+        <campo asp-for="Papel.Gramatura" rotulo="Gramatura (g/m²)" obrigatorio="true" />
+        <campo asp-for="Papel.Largura" rotulo="Largura da bobina (cm)" obrigatorio="true" />
+    </section>
+    <section class="folha campos">
+        <h2>Reposição</h2>
+        <campo asp-for="Papel.EstoqueMinimoKg" rotulo="Estoque mínimo (kg)" ajuda="Zero é sem mínimo." />
+        <campo asp-for="Papel.ReposicaoDias" rotulo="Dias para repor" obrigatorio="true" ajuda="Do pedido ao fornecedor até a chegada." ctl-max="180" />
+        <campo asp-for="Papel.Ativo" rotulo="Em uso" classe="largo" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar papel</button></div>
+</form>

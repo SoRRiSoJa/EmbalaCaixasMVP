@@ -11,7 +11,24 @@ public sealed class Lote
     public DateOnly FabricadoEm { get; init; }
     public int Saldo { get; private set; }
     public int Reservado { get; private set; }
-    public int Livre => Saldo - Reservado;
+    /// <summary>Parado por qualidade: não entra em reserva nova nem sai do galpão.</summary>
+    public bool Bloqueado { get; private set; }
+    public int Livre => Bloqueado ? 0 : Saldo - Reservado;
+
+    public Resultado<Nada> Bloquear()
+    {
+        if (Bloqueado) return Erro.Regra("ja_bloqueado", $"O lote {Numero} já está bloqueado.");
+        if (Saldo == 0) return Erro.Regra("sem_saldo", $"O lote {Numero} não tem mais fardos no galpão.");
+        Bloqueado = true;
+        return Nada.Valor;
+    }
+
+    public Resultado<Nada> Desbloquear()
+    {
+        if (!Bloqueado) return Erro.Regra("nao_bloqueado", $"O lote {Numero} não está bloqueado.");
+        Bloqueado = false;
+        return Nada.Valor;
+    }
 
     public Resultado<Nada> Ajustar(int novoSaldo)
     {

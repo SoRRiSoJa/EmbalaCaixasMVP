@@ -37,6 +37,10 @@ public sealed record CaixaDto
     public int PecasPorChapa { get; init; } = 1;
     /// <summary>Sai da produção sobre paletes.</summary>
     public bool Paletizar { get; init; }
+    /// <summary>Fardos livres que a fábrica quer ter sempre. Zero é sem mínimo.</summary>
+    public int EstoqueMinimo { get; init; }
+    /// <summary>Dias entre decidir produzir e ter os fardos no galpão.</summary>
+    public int ReposicaoDias { get; init; } = 5;
     /// <summary>Papelão gasto em uma peça.</summary>
     public decimal AreaM2 => FardoPadrao.AreaM2(Modelo, Comprimento, Largura, Altura, Math.Max(Gramatura, 1), FardoPeso, Math.Max(CaixasPorFardo, 1));
 }
@@ -83,6 +87,8 @@ public sealed class SalvarCaixaValidator : AbstractValidator<SalvarCaixa>
         RuleFor(c => c.Caixa.ChapaComprimento).InclusiveBetween(50, 10_000).WithName("Comprimento da chapa (mm)");
         RuleFor(c => c.Caixa.ChapaLargura).InclusiveBetween(50, 10_000).WithName("Largura da chapa (mm)");
         RuleFor(c => c.Caixa).Must(c => c.ChapaComprimento is null == c.ChapaLargura is null).WithName("Chapa").WithMessage("Informe o comprimento e a largura da chapa, ou deixe os dois em branco.");
+        RuleFor(c => c.Caixa.EstoqueMinimo).InclusiveBetween(0, 100_000).WithName("Estoque mínimo");
+        RuleFor(c => c.Caixa.ReposicaoDias).InclusiveBetween(1, 180).WithName("Prazo de reposição");
         RuleFor(c => c.Caixa.EmpilhamentoMaximo).InclusiveBetween(1, 50).WithName("Empilhamento máximo");
     }
 }

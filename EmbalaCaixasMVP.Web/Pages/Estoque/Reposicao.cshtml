@@ -1,0 +1,27 @@
+@page "/Estoque/Reposicao"
+@model ReposicaoModel
+@{ ViewData["Title"] = "Reposição"; }
+<div><h1>Reposição</h1><p class="apoio">O que falta para atender a fila de produção e voltar ao mínimo. O sugerido vem das saídas dos últimos 90 dias e dos dias para repor.</p></div>
+<form class="filtros" method="get"><campo asp-for="Tudo" rotulo="Mostrar também o que está em dia" /><button class="botao">Atualizar</button></form>
+@if (Model.SemMinimo > 0 && !Model.Tudo) { <p class="aviso">@(Model.SemMinimo == 1 ? "1 item tem giro e está" : $"{Model.SemMinimo} itens têm giro e estão") sem mínimo. <a href="/Estoque/Reposicao?tudo=true">Ver os valores sugeridos</a></p> }
+@foreach (var q in Model.Quadros)
+{
+    <h2>@q.Titulo</h2>
+    @if (q.Itens.Count == 0) { <p class="vazio">@(Model.Tudo ? "Nada cadastrado." : "Nada para repor.")</p> }
+    else
+    {
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>@(q.Papel ? "Papel" : "Produto")</th><th class="num">@(q.Papel ? "Pode usar" : "Livres")</th><th class="num">Dura cerca de</th>@if (!q.Papel) { <th class="num">Falta na fila</th> }<th class="num">Mínimo</th><th class="num">Sugerido</th><th class="num">@(q.Papel ? "Comprar" : "Produzir")</th></tr></thead>
+            <tbody>
+            @foreach (var i in q.Itens)
+            {
+                <tr><td data-rotulo="@(q.Papel ? "Papel" : "Produto")"><a href="@q.Link(i)"><strong>@i.Codigo</strong></a><small>@i.Descricao</small></td><td data-rotulo="@(q.Papel ? "Pode usar" : "Livres")" class="num @(i.AbaixoDoMinimo ? "alerta" : null)">@q.Qtd(i.Livre)</td>
+                    <td data-rotulo="Dura" class="num">@Dura(i.CoberturaDias)</td>@if (!q.Papel) { <td data-rotulo="Falta na fila" class="num">@(i.Falta == 0 ? "–" : i.Falta.Qtd())</td> }
+                    <td data-rotulo="Mínimo" class="num">@if (q.Administra) { <a href="@q.Editar(i)">@(i.Minimo == 0 ? "definir" : q.Qtd(i.Minimo))<span class="so-leitor"> o mínimo de @i.Codigo</span></a> } else { @(i.Minimo == 0 ? "–" : q.Qtd(i.Minimo)) }</td>
+                    <td data-rotulo="Sugerido" class="num">@(i.Sugerido is { } s ? q.Qtd(s) : "pouco histórico")<small>@i.PrazoDias @(i.PrazoDias == 1 ? "dia" : "dias") para repor</small></td><td data-rotulo="@(q.Papel ? "Comprar" : "Produzir")" class="num"><strong>@(i.Repor == 0 ? "–" : q.Qtd(i.Repor))</strong></td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+}
+@functions { private static string Dura(int? dias) => dias switch { null => "sem saída", 0 => "acabou", 1 => "1 dia", > 365 => "mais de um ano", var d => $"{d} dias" }; }

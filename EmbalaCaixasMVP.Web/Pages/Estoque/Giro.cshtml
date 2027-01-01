@@ -1,0 +1,23 @@
+@page "/Estoque/Giro"
+@model GiroModel
+@{ ViewData["Title"] = "Giro e idade"; }
+<div><h1>Giro e idade</h1><p class="apoio">A classe A junta 80% do peso que saiu em 90 dias; a B, os 15% seguintes; a C, o resto. Papelão parado absorve umidade e perde resistência.</p></div>
+@foreach (var q in Model.Quadros)
+{
+    <h2>@q.Titulo</h2>
+    @if (q.Itens.Count == 0) { <p class="vazio">Sem saldo nem saída para mostrar.</p> }
+    else
+    {
+        <div class="rolagem"><table class="lista">
+            <thead><tr><th>@(q.Papel ? "Papel" : "Produto")</th><th>Classe</th><th class="num">Saiu em 90 dias</th><th>Última saída</th><th class="num">No galpão</th><th class="num">Até 30 dias</th><th class="num">31 a 90</th><th class="num">Mais de 90</th></tr></thead>
+            <tbody>
+            @foreach (var i in q.Itens)
+            {
+                <tr><td data-rotulo="@(q.Papel ? "Papel" : "Produto")"><a href="@q.Link(i)"><strong>@i.Codigo</strong></a><small>@i.Descricao</small>@if (i.Parado) { <small class="alerta">Parado</small> }</td><td data-rotulo="Classe"><strong>@i.Classe</strong></td><td data-rotulo="Saiu em 90 dias" class="num">@q.Qtd((int)i.Saida)</td>
+                    <td data-rotulo="Última saída">@(i.UltimaSaida is { } u ? DateOnly.FromDateTime(u.Local()).Dia() : "–")</td><td data-rotulo="No galpão" class="num">@q.Qtd(i.Saldo)</td><td data-rotulo="Até 30 dias" class="num">@q.Qtd(i.Ate30)</td><td data-rotulo="31 a 90" class="num">@q.Qtd(i.De31a90)</td>
+                    <td data-rotulo="Mais de 90" class="num @(i.Mais90 > 0 ? "alerta" : null)">@q.Qtd(i.Mais90)</td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+}

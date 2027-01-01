@@ -1,0 +1,25 @@
+@model CuidadoEstoque
+<form method="post" asp-page-handler="Enderecar" class="folha" data-uma-vez>
+    <h2>Endereço no galpão</h2>
+    <div class="campo"><label for="endereco">Lugar</label><input id="endereco" name="endereco" maxlength="20" value="@Model.Endereco"><small>Exemplo: A-03. Em branco, fica sem endereço.</small></div>
+    <button class="botao">Salvar endereço</button>
+</form>
+@if (Model.Bloqueio is null)
+{
+    if (Model.TemSaldo)
+    {
+        <form method="post" asp-page-handler="Bloquear" class="folha" data-uma-vez>
+            <h2>Problema de qualidade?</h2>
+            <div class="campo"><label for="motivo-bloqueio">Motivo do bloqueio</label><input id="motivo-bloqueio" name="motivo" maxlength="200" required><small>Exemplo: umidade, descolamento, medida errada. Só o administrador libera.</small></div>
+            <button class="botao perigo">Bloquear</button>
+        </form>
+    }
+}
+else if (Model.Administra)
+{
+    <form method="post" asp-page-handler="Liberar" class="folha" data-uma-vez>
+        <h2>Liberar</h2>
+        <div class="campo"><label for="decisao">O que foi decidido</label><input id="decisao" name="decisao" maxlength="200" required><small>Exemplo: secou e passou no teste, sobras refugadas.</small></div>
+        <button class="botao principal">Liberar para uso</button>
+    </form>
+}

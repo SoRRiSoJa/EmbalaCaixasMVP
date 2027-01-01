@@ -6,6 +6,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 
 - **Caixa**: modelo fabricado, com medidas internas e onda. **Fardo**: maço de caixas desmontadas e amarradas; é o que se empilha e carrega.
 - **Lote**: produção de uma caixa, contada em fardos. **Reserva**: fardos separados para um pedido confirmado que ainda estão no galpão.
+- **Papel**: tipo de papel (uso, gramatura, largura). **Bobina**: um rolo dele, em quilos. **Bloqueio**: lote ou bobina parado por qualidade.
 - **Operação**: o que se faz na peça (ondular, imprimir, entalhar…). **Etapa**: uma passada por uma máquina, com uma ou mais operações seguidas. **Conjunto**: parte da onduladeira.
 - **Viagem**: um veículo, os pedidos que leva e a ordem de entrega. **Parada**: um cliente da viagem. **Plano**: viagens calculadas juntas.
 - **Carga**: arrumação calculada para um pedido ou uma viagem. **Parede**: fatia da carroceria, da frente para a porta; é a unidade de trabalho de quem carrega.
@@ -17,6 +18,8 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 **Fardo.** Medidas e peso são sugeridos pela planificação da caixa normal (FEFCO 0201): comprimento C+L, largura A+L, altura 2 × espessura × quantidade. A medida real, tirada com trena, sempre vale mais.
 
 **Estoque.** `saldo` é o que está no galpão, `reservado` é parte dele. Confirmar reserva (lote mais antigo primeiro), expedir baixa, cancelar devolve. Lotes alterados são travados em ordem de id.
+
+**Controle do estoque.** Livre desconta o bloqueado; `bloqueado` fica na linha do lote, que é a que se trava. Fila troca de lote no bloqueio; pedido confirmado mantém a reserva e não sai. Bobina: informa-se a sobra pesada, nunca o consumo. Contas em `Giro` (ABC por peso, 90 dias; mínimo é só sugestão). Contagem soma a diferença da hora contada ao saldo de agora e não mostra o saldo a quem conta.
 
 **Pedido.** RASCUNHO → (NA_FILA) → CONFIRMADO → EXPEDIDO → ENTREGUE; CANCELADO sai antes de expedir. Pedido em viagem expede e entrega por ela. Só se expede com carga atual, completa e com veículos disponíveis.
 
@@ -101,6 +104,7 @@ Convenções:
 - [x] 1.6: correção de horário dos registros
 - [x] 1.7: desempenho das viagens e das listas, privacidade (LGPD), troca de senha e HTTPS opcional
 - [x] 1.8: recozimento simulado nos planos de 40 a 90 pedidos
+- [x] 1.9: papel em bobinas, endereço, bloqueio, reposição, giro e contagem
 
 ## Git
 

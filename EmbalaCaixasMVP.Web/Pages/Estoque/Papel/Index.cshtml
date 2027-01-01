@@ -1,0 +1,21 @@
+@page "/Estoque/Papel"
+@model PapeisModel
+@{ ViewData["Title"] = "Papel"; }
+<div class="cabecalho"><div><h1>Papel</h1><p class="apoio">Bobinas de capa e de miolo, em quilos.</p></div><div class="acoes">@if (Model.Administra) { <a class="botao" href="/Estoque/Papel/Editar">@Icones.Svg("plus")Novo papel</a> }<a class="botao principal" href="/Estoque/Papel/Bobinas#novo">@Icones.Svg("plus")Receber bobina</a></div></div>
+<form class="filtros" method="get"><campo asp-for="Busca" rotulo="Código ou descrição" tipo="search" /><campo asp-for="Inativos" rotulo="Mostrar inativos" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">Nenhum papel cadastrado. Cadastre cada combinação de tipo, gramatura e largura que a onduladeira usa. Quem compra a chapa pronta não precisa desta parte.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Papel</th><th>Uso</th><th class="num">Gramatura</th><th class="num">Largura</th><th class="num">Bobinas</th><th class="num">No galpão</th><th class="num">Pode usar</th>@if (Model.Administra) { <th>Cadastro</th> }</tr></thead>
+        <tbody>
+        @foreach (var p in Model.Lista)
+        {
+            <tr class="@(p.Ativo ? null : "inativo")"><td data-rotulo="Papel"><a href="/Estoque/Papel/Bobinas?papel=@p.Id"><strong>@p.Codigo</strong></a><small>@p.Descricao@(p.Ativo ? "" : ", inativo")</small></td><td data-rotulo="Uso">@p.Uso.Rotulo()</td>
+                <td data-rotulo="Gramatura" class="num">@p.Gramatura g/m²</td><td data-rotulo="Largura" class="num">@p.Largura.Cm() cm</td><td data-rotulo="Bobinas" class="num">@p.Bobinas</td><td data-rotulo="No galpão" class="num">@p.SaldoKg.Quilos()</td>
+                <td data-rotulo="Pode usar" class="num"><strong class="@(p.LivreKg < p.EstoqueMinimoKg ? "alerta" : null)">@p.LivreKg.Quilos()</strong>@if (p.BloqueadoKg > 0) { <small class="alerta">@p.BloqueadoKg.Quilos() bloqueados</small> }@if (p.EstoqueMinimoKg > 0) { <small>mínimo @p.EstoqueMinimoKg.Quilos()</small> }</td>
+                @if (Model.Administra) { <td data-rotulo="Cadastro"><a href="/Estoque/Papel/Editar/@p.Id">Alterar<span class="so-leitor"> @p.Codigo</span></a></td> }</tr>
+        }
+        </tbody>
+    </table></div>
+}

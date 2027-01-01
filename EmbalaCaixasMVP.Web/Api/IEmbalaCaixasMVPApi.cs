@@ -75,6 +75,32 @@ public interface IEstoqueApi
     [Get("/estoque/movimentos")] Task<Pagina<MovimentoDto>> MovimentosAsync(long? caixaId, int pagina, int tamanho, CancellationToken ct);
     [Post("/estoque/lotes")] Task<long> RegistrarLoteAsync([Body] RegistrarLote comando, CancellationToken ct);
     [Post("/estoque/lotes/{id}/ajuste")] Task AjustarLoteAsync(long id, [Body] AjustarLote comando, CancellationToken ct);
+    [Get("/estoque/lotes/{id}")] Task<LoteDetalhe> LoteAsync(long id, CancellationToken ct);
+    [Put("/estoque/lotes/{id}/endereco")] Task EnderecarLoteAsync(long id, [Body] EnderecarLote comando, CancellationToken ct);
+    [Post("/estoque/lotes/{id}/bloqueio")] Task BloquearLoteAsync(long id, [Body] BloquearLote comando, CancellationToken ct);
+    [Post("/estoque/lotes/{id}/liberacao")] Task LiberarLoteAsync(long id, [Body] LiberarLote comando, CancellationToken ct);
+    [Get("/estoque/analise")] Task<AnaliseEstoque> AnaliseAsync(CancellationToken ct);
+
+    [Get("/papeis")] Task<IReadOnlyList<PapelDto>> PapeisAsync(string? busca, bool inativos, CancellationToken ct);
+    [Get("/papeis/{id}")] Task<PapelDto> PapelAsync(long id, CancellationToken ct);
+    [Post("/papeis")] Task<long> CriarPapelAsync([Body] PapelDto papel, CancellationToken ct);
+    [Put("/papeis/{id}")] Task<long> AlterarPapelAsync(long id, [Body] PapelDto papel, CancellationToken ct);
+
+    [Get("/bobinas")] Task<Pagina<BobinaDto>> BobinasAsync(long? papelId, string? busca, bool vazias, int pagina, int tamanho, CancellationToken ct);
+    [Get("/bobinas/{id}")] Task<BobinaDetalhe> BobinaAsync(long id, CancellationToken ct);
+    [Post("/bobinas")] Task<long> ReceberBobinaAsync([Body] ReceberBobina comando, CancellationToken ct);
+    [Post("/bobinas/{id}/consumo")] Task ConsumirBobinaAsync(long id, [Body] ConsumirBobina comando, CancellationToken ct);
+    [Post("/bobinas/{id}/ajuste")] Task AjustarBobinaAsync(long id, [Body] AjustarBobina comando, CancellationToken ct);
+    [Put("/bobinas/{id}/endereco")] Task EnderecarBobinaAsync(long id, [Body] EnderecarBobina comando, CancellationToken ct);
+    [Post("/bobinas/{id}/bloqueio")] Task BloquearBobinaAsync(long id, [Body] BloquearBobina comando, CancellationToken ct);
+    [Post("/bobinas/{id}/liberacao")] Task LiberarBobinaAsync(long id, [Body] LiberarBobina comando, CancellationToken ct);
+
+    [Get("/contagens")] Task<PainelContagens> ContagensAsync(int pagina, int tamanho, CancellationToken ct);
+    [Get("/contagens/{id}")] Task<ContagemDto> ContagemAsync(long id, CancellationToken ct);
+    [Post("/contagens")] Task<long> CriarContagemAsync([Body] CriarContagem comando, CancellationToken ct);
+    [Post("/contagens/{id}/itens")] Task AnotarContagemAsync(long id, [Body] AnotarContagem comando, CancellationToken ct);
+    [Post("/contagens/{id}/fechar")] Task FecharContagemAsync(long id, [Body] FecharContagem comando, CancellationToken ct);
+    [Post("/contagens/{id}/cancelar")] Task CancelarContagemAsync(long id, CancellationToken ct);
 }
 
 public interface IPedidosApi

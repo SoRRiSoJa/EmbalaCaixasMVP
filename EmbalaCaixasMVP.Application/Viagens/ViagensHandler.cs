@@ -39,7 +39,7 @@ public sealed class ViagensHandler(PlanoServico plano, IViagemRepository viagens
         var veiculo = (await veiculos.TravarAsync(viagem.VeiculoId, ct))!;
         if (!veiculo.Ativo || veiculo.Situacao != SituacaoVeiculo.DISPONIVEL) return Erro.Regra("veiculo_indisponivel", $"Veículo indisponível: {veiculo.Placa}. Desfaça a viagem e planeje com outro.");
         await veiculos.MudarSituacaoAsync([veiculo.Id], SituacaoVeiculo.EM_VIAGEM, ct);
-        await PedidosHandler.BaixarAsync(ids, pedidos, estoque, usuario.Id, ct);
+        if (await PedidosHandler.BaixarAsync(ids, pedidos, estoque, usuario.Id, ct) is { Sucesso: false } bloqueado) return bloqueado;
         await viagens.GravarStatusAsync(viagem, ct);
         return Nada.Valor;
     }

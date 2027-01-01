@@ -125,13 +125,16 @@ public sealed class CaixaForm
     public decimal? ChapaLargura { get; set; }
     public int PecasPorChapa { get; set; } = 1;
     public bool Paletizar { get; set; }
+    public int EstoqueMinimo { get; set; }
+    public int ReposicaoDias { get; set; } = 5;
 
     public static CaixaForm De(CaixaDto c) => new()
     {
         Codigo = c.Codigo, Descricao = c.Descricao, Onda = c.Onda, Comprimento = c.Comprimento / 10m, Largura = c.Largura / 10m, Altura = c.Altura / 10m, Gramatura = c.Gramatura, CaixasPorFardo = c.CaixasPorFardo,
         FardoComprimento = c.FardoComprimento / 10m, FardoLargura = c.FardoLargura / 10m, FardoAltura = c.FardoAltura / 10m, FardoPeso = c.FardoPeso / 1000m,
         EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo, Modelo = c.Modelo, Cor = c.Cor, Resina = c.Resina, Preco = c.Preco,
-        CoresImpressao = c.CoresImpressao, Fechamento = c.Fechamento, ChapaComprimento = c.ChapaComprimento / 10m, ChapaLargura = c.ChapaLargura / 10m, PecasPorChapa = c.PecasPorChapa, Paletizar = c.Paletizar
+        CoresImpressao = c.CoresImpressao, Fechamento = c.Fechamento, ChapaComprimento = c.ChapaComprimento / 10m, ChapaLargura = c.ChapaLargura / 10m, PecasPorChapa = c.PecasPorChapa, Paletizar = c.Paletizar,
+        EstoqueMinimo = c.EstoqueMinimo, ReposicaoDias = c.ReposicaoDias
     };
 
     public CaixaDto Dto() => new()
@@ -140,7 +143,7 @@ public sealed class CaixaForm
         FardoComprimento = Medida.Mm(FardoComprimento), FardoLargura = Medida.Mm(FardoLargura), FardoAltura = Medida.Mm(FardoAltura), FardoPeso = Medida.Gramas(FardoPeso),
         EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo, Modelo = Modelo, Cor = Cor, Resina = Resina, Preco = Preco,
         CoresImpressao = CoresImpressao, Fechamento = Fechamento, ChapaComprimento = ChapaComprimento is > 0 ? Medida.Mm(ChapaComprimento.Value) : null, ChapaLargura = ChapaLargura is > 0 ? Medida.Mm(ChapaLargura.Value) : null,
-        PecasPorChapa = PecasPorChapa, Paletizar = Paletizar
+        PecasPorChapa = PecasPorChapa, Paletizar = Paletizar, EstoqueMinimo = EstoqueMinimo, ReposicaoDias = ReposicaoDias
     };
 }
 
@@ -258,6 +261,7 @@ public sealed class LoteForm
     public DateOnly FabricadoEm { get; set; } = Formatos.Hoje;
     public int Fardos { get; set; }
     public string? Observacao { get; set; }
+    public string? Endereco { get; set; }
 }
 
 public sealed class LotesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
@@ -278,7 +282,7 @@ public sealed class LotesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
 
     public async Task<IActionResult> OnPostAsync(CancellationToken ct)
     {
-        if (ModelState.IsValid && Aceitar(await Tentar(Api.RegistrarLoteAsync(new(Lote.CaixaId, Lote.Numero ?? "", Lote.FabricadoEm, Lote.Fardos, Lote.Observacao), ct))))
+        if (ModelState.IsValid && Aceitar(await Tentar(Api.RegistrarLoteAsync(new(Lote.CaixaId, Lote.Numero ?? "", Lote.FabricadoEm, Lote.Fardos, Lote.Observacao, Lote.Endereco), ct))))
         {
             Avisar($"Lote {Lote.Numero} registrado com {Lote.Fardos.Fardos()}.");
             return Redirect("/Estoque/Lotes");
@@ -286,9 +290,6 @@ public sealed class LotesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         await CarregarAsync(ct);
         return Page();
     }
-
-    public async Task<IActionResult> OnPostAjustarAsync(long id, int saldo, string? motivo, CancellationToken ct) =>
-        Concluir(await Tentar(Api.AjustarLoteAsync(id, new(id, saldo, motivo ?? ""), ct)), "Saldo do lote ajustado.", "/Estoque/Lotes");
 
     private async Task CarregarAsync(CancellationToken ct)
     {

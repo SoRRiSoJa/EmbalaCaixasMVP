@@ -1,0 +1,65 @@
+@page "/Estoque/Contagens/{id:long}"
+@model ContagemModel
+@{
+    var (r, itens) = (Model.Contagem.Resumo, Model.Contagem.Itens); ViewData["Title"] = $"Contagem {r.Id}";
+    var (aberta, kg) = (r.Situacao == SituacaoContagem.ABERTA, r.Alvo == AlvoContagem.BOBINAS);
+    var diferencas = itens.Where(i => i.Diferenca is not null and not 0).ToList();
+    string Qtd(int? n) => n is not { } v ? "–" : kg ? v.Quilos() : v.Qtd();
+    string Sinal(int? n) => n is not { } v ? "–" : v == 0 ? "certo" : $"{(v > 0 ? "+" : "−")}{Qtd(Math.Abs(v))}";
+    string Link(ContagemItemDto i) => kg ? $"/Estoque/Papel/Bobina/{i.BobinaId}" : $"/Estoque/Lote/{i.LoteId}";
+}
+<a class="volta" href="/Estoque/Contagens">@Icones.Svg("arrow-left")Contagens</a>
+<div><h1>Contagem @r.Id</h1><p class="apoio">@r.Alvo.Rotulo(). @r.Contados de @r.Itens contados. @(aberta ? (kg ? "Pese cada bobina e anote os quilos." : "Conte os fardos de cada lote, também os já reservados.") : $"{r.Situacao.Rotulo()} por {r.EncerradaPor} em {r.EncerradaEm.DataHora()}.")</p></div>
+@if (aberta)
+{
+    <form method="post" asp-page-handler="Anotar" class="contagem">
+        <div class="rolagem"><table class="lista itens">
+            <thead><tr><th>Endereço</th><th>@(kg ? "Bobina" : "Lote")</th><th>@(kg ? "Papel" : "Produto")</th><th>@(kg ? "Quilos" : "Fardos contados")</th><th>Contado por</th></tr></thead>
+            <tbody>
+            @foreach (var i in itens)
+            {
+                <tr><td data-rotulo="Endereço"><strong>@(i.Endereco ?? "sem endereço")</strong></td><td data-rotulo="@(kg ? "Bobina" : "Lote")"><strong>@i.Numero</strong></td><td data-rotulo="@(kg ? "Papel" : "Produto")">@i.Codigo<small>@i.Descricao</small></td>
+                    <td data-rotulo="@(kg ? "Quilos" : "Fardos")"><input type="number" inputmode="numeric" min="0" max="100000" step="1" name="Contado[@i.Id]" value="@i.Contado" aria-label="@(kg ? "Quilos da bobina" : "Fardos do lote") @i.Numero"></td><td data-rotulo="Contado por">@(i.ContadoPor ?? "–")@if (i.ContadoEm is { } q) { <small>@q.DataHora()</small> }</td></tr>
+            }
+            </tbody>
+        </table></div>
+        <div class="fecho"><p class="apoio">Pode salvar aos poucos.</p><button class="botao principal">Salvar contagem</button></div>
+    </form>
+    @if (Model.Administra)
+    {
+        <section class="folha">
+            <h2>Conferir e encerrar</h2>
+            @if (r.Contados == 0) { <p class="apoio">As diferenças aparecem aqui quando os itens forem contados.</p> }
+            else
+            {
+                <form method="post" asp-page-handler="Fechar" class="conferir" data-uma-vez data-confirmar="Encerrar a contagem e acertar os saldos marcados?">
+                    @if (diferencas.Count == 0) { <p>Tudo o que foi contado bate com o sistema.</p> }
+                    else
+                    {
+                        <p class="apoio">Marque o que deve ser acertado no saldo. Na dúvida, conte de novo antes de encerrar.</p>
+                        <div class="rolagem"><table class="lista">
+                            <thead><tr><th>Acertar</th><th class="num">Sistema</th><th class="num">Contado</th><th class="num">Diferença</th></tr></thead>
+                            <tbody>@foreach (var i in diferencas) { <tr><td data-rotulo="Acertar"><label class="marcar"><input type="checkbox" name="ajustar" value="@i.Id" checked><span>@i.Numero, @i.Codigo</span></label></td><td data-rotulo="Sistema" class="num">@Qtd(i.Sistema)</td><td data-rotulo="Contado" class="num">@Qtd(i.Contado)</td><td data-rotulo="Diferença" class="num alerta">@Sinal(i.Diferenca)</td></tr> }</tbody>
+                        </table></div>
+                    }
+                    @if (r.Contados < r.Itens) { <p class="alerta">@(r.Itens - r.Contados) sem contar: ficam para uma próxima.</p> }
+                    <button class="botao principal">Encerrar contagem</button>
+                </form>
+            }
+            <form method="post" asp-page-handler="Cancelar" data-uma-vez data-confirmar="Cancelar a contagem? O que foi anotado não será usado."><button class="botao perigo">Cancelar contagem</button></form>
+        </section>
+    }
+}
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>@(kg ? "Bobina" : "Lote")</th><th>@(kg ? "Papel" : "Produto")</th><th>Endereço</th><th class="num">Sistema</th><th class="num">Contado</th><th class="num">Diferença</th></tr></thead>
+        <tbody>
+        @foreach (var i in itens)
+        {
+            <tr><td data-rotulo="@(kg ? "Bobina" : "Lote")"><a href="@Link(i)"><strong>@i.Numero</strong></a><small>classe @i.Classe</small></td><td data-rotulo="@(kg ? "Papel" : "Produto")">@i.Codigo<small>@i.Descricao</small></td><td data-rotulo="Endereço">@(i.Endereco ?? "–")</td><td data-rotulo="Sistema" class="num">@Qtd(i.Sistema)</td>
+                <td data-rotulo="Contado" class="num">@Qtd(i.Contado)</td><td data-rotulo="Diferença" class="num"><span class="@(i.Diferenca is null or 0 ? null : "alerta")">@Sinal(i.Diferenca)</span>@if (i.Ajustado) { <small>saldo acertado</small> }</td></tr>
+        }
+        </tbody>
+    </table></div>
+}

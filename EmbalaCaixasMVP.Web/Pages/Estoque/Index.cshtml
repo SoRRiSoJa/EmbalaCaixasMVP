@@ -12,7 +12,7 @@ else
         @foreach (var s in Model.Lista)
         {
             <tr><td data-rotulo="Caixa"><a href="/Estoque/Lotes?caixa=@s.CaixaId"><strong>@s.Codigo</strong></a><small>@s.Descricao</small></td><td data-rotulo="No galpão" class="num">@s.Saldo.Qtd()</td><td data-rotulo="Reservados" class="num">@s.Reservado.Qtd()</td>
-                <td data-rotulo="Livres" class="num @(s.Livre == 0 ? "alerta" : null)"><strong>@s.Livre.Qtd()</strong></td><td data-rotulo="Uso do saldo"><meter min="0" max="@Math.Max(s.Saldo, 1)" value="@s.Reservado">@s.Reservado de @s.Saldo</meter></td>
+                <td data-rotulo="Livres" class="num @(s.Livre == 0 ? "alerta" : null)"><strong>@s.Livre.Qtd()</strong>@if (s.Bloqueado > 0) { <small class="alerta">@s.Bloqueado.Qtd() bloqueados</small> }@if (s.Minimo > 0) { <small class="@(s.Livre < s.Minimo ? "alerta" : null)">mínimo @s.Minimo.Qtd()</small> }</td><td data-rotulo="Uso do saldo"><meter min="0" max="@Math.Max(s.Saldo, 1)" value="@s.Reservado">@s.Reservado de @s.Saldo</meter></td>
                 <td data-rotulo="Caixas livres" class="num">@((s.Livre * s.CaixasPorFardo).Qtd())</td><td data-rotulo="Mais antigo">@(s.MaisAntigo?.Dia() ?? "–")</td></tr>
         }
         </tbody>
