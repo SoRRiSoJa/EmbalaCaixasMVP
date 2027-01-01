@@ -4,6 +4,7 @@
     var v = Model.Viagem; var veiculo = Model.Veiculo; ViewData["Title"] = $"Viagem {v.Id}";
     var paradas = v.Entregas.GroupBy(e => e.Parada).ToList();
     var receita = v.Entregas.All(e => e.Receita is not null) ? v.Entregas.Sum(e => e.Receita) : null;
+    var previsoes = v.Previsoes(Formatos.Local); var saida = (v.SaidaEm ?? v.SaidaPrevista)?.Local();
 }
 <a class="volta" href="/Viagens">@Icones.Svg("arrow-left")Viagens</a>
 <div class="cabecalho">
@@ -11,6 +12,7 @@
         <h1>@(paradas.Count == 1 ? v.Entregas[0].Cliente : $"{paradas.Count} entregas com o {v.Veiculo}")</h1>
         <p>Viagem @v.Id <partial name="_StatusViagem" model="v.Status" /></p>
         <p class="apoio">@v.Veiculo, @Formatos.Placa(v.Placa). @v.Metros.Km() em @v.Segundos.Duracao(), da saída à volta@(v.Distancias == OrigemDistancias.ESTIMADAS ? " (estimativa, sem mapa de ruas)" : ", pelo mapa de ruas").</p>
+        @if (saida is { } s) { <p>@(v.SaidaEm is null ? "Saída prevista:" : "Saiu:") <strong>@s.Quando()</strong></p> }
     </div>
     <div class="acoes">
         @if (v.Status == StatusViagem.PLANEJADA)
@@ -35,11 +37,18 @@
                     <span class="ordem cor-@((g.Key - 1) % CargaModel.Cores.Length)">@g.Key</span>
                     <div>
                         <strong>@p.Cliente</strong><small>@p.Endereco</small>
-                        <small>@p.Metros.Km() @(g.Key == 1 ? "desde a fábrica" : "desde a entrega anterior"), chega @p.ChegadaSegundos.Duracao() depois da saída</small>
+                        <small>@p.Metros.Km() @(g.Key == 1 ? "desde a fábrica" : "desde a entrega anterior")@(previsoes.Count == 0 ? $", chega {p.ChegadaSegundos.Duracao()} depois da saída" : "")</small>
+                        @if (previsoes.TryGetValue(g.Key, out var quando))
+                        {
+                            <small>Chegada prevista: <b>@quando.Chegada.HoraDesde(saida!.Value)</b>@(quando.Espera >= TimeSpan.FromMinutes(1) ? $", espera {((int)quando.Espera.TotalSeconds).Duracao()} até abrir" : "")</small>
+                            if (!p.Horario().Livre) { <small>Recebe @p.Horario().Texto()</small> }
+                            if (quando.ForaDoHorario && g.Any(e => e.EntregueEm is null)) { <small class="alerta">@(v.SaidaEm is null ? "Fora do horário de recebimento, que mudou depois do plano. Desfaça a viagem e planeje de novo." : "Pela hora da saída, chega fora do horário de recebimento. Combine com o cliente.")</small> }
+                        }
+                        else if (!p.Horario().Livre) { <small>Recebe @p.Horario().Texto()</small> }
                         <ul>
                         @foreach (var e in g)
                         {
-                            <li><span><a href="/Pedidos/@e.PedidoId">Pedido @e.PedidoId</a>: @e.Fardos.Fardos(), @e.PesoKg.Qtd() kg, até @e.EntregarAte.Dia()@if (e.Urgente) { <b class="alerta">urgente</b> }</span>
+                            <li><span><a href="/Pedidos/@e.PedidoId">Pedido @e.PedidoId</a>: @e.Fardos.Fardos(), @e.PesoKg.Qtd() kg, até @e.EntregarAte.Dia()@if (quando is not null && e.EntregueEm is null && e.EntregarAte < DateOnly.FromDateTime(quando.Chegada)) { <b class="alerta"> depois do prazo</b> }@if (e.Urgente) { <b class="alerta">urgente</b> }</span>
                                 @if (e.EntregueEm is not null) { <small>Entregue em @e.EntregueEm.DataHora()</small> }
                                 else if (v.Status == StatusViagem.EM_ROTA) { <form method="post" asp-page-handler="Entregar" data-uma-vez><input type="hidden" name="pedido" value="@e.PedidoId"><button class="botao">Registrar entrega</button></form> }
                                 @if (!string.IsNullOrEmpty(e.Observacao)) { <small>@e.Observacao</small> }</li>
@@ -66,7 +75,7 @@
     <p class="apoio">O custo da viagem é repartido pelo espaço que cada pedido ocupa no veículo e pela distância até o cliente.</p>
     @if (v.PlanoComprovado)
     {
-        <p class="aviso"><strong>Menor custo comprovado.</strong> @(v.ViagensDoPlano == 1 ? "Esta viagem custa" : $"As {v.ViagensDoPlano} viagens deste plano custam") @v.PlanoCusto.Moeda(). Nenhuma outra divisão dos mesmos pedidos entre os veículos escolhidos sai por menos, com estas distâncias e custos.</p>
+        <p class="aviso"><strong>Menor custo comprovado.</strong> @(v.ViagensDoPlano == 1 ? "Esta viagem custa" : $"As {v.ViagensDoPlano} viagens deste plano custam") @v.PlanoCusto.Moeda(). Nenhuma outra divisão dos mesmos pedidos entre os veículos escolhidos sai por menos, com estas distâncias, custos e horários de recebimento.</p>
     }
     else if (v.PlanoMinimo is { } minimo)
     {

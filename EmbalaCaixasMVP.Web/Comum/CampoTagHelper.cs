@@ -64,6 +64,7 @@ public sealed class CampoTagHelper : TagHelper
                     _ when tipo == typeof(decimal) => ("text", " inputmode=\"decimal\" autocomplete=\"off\""),
                     _ when tipo == typeof(int) || tipo == typeof(long) => ("number", " min=\"0\""),
                     _ when tipo == typeof(DateOnly) => ("date", ""),
+                    _ when tipo == typeof(TimeOnly) => ("time", ""),
                     _ => ("text", "")
                 };
                 html.Append($"<input type=\"{input}\"{extra} value=\"{E(valor)}\" {comuns}>");
@@ -83,6 +84,7 @@ public sealed class CampoTagHelper : TagHelper
         null => "",
         decimal d => d.ToString("0.######", Formatos.Br),
         DateOnly d => d == default ? "" : d.ToString("yyyy-MM-dd"),
+        TimeOnly t => t.ToString("HH:mm"),
         _ => valor.ToString() ?? ""
     };
 

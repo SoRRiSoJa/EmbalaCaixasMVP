@@ -18,6 +18,8 @@ public interface IRelogio
 {
     DateTimeOffset Agora { get; }
     DateOnly Hoje { get; }
+    /// <summary>Dá o fuso a uma hora do relógio da parede.</summary>
+    DateTimeOffset NoFuso(DateTime local);
 }
 
 public interface IIdempotencia

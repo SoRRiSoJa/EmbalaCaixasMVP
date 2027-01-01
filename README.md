@@ -8,13 +8,14 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 |---|---|
 | ![Carga com os fardos afastados](docs/imagens/carga-separada.png) | ![Carga até o passo 130](docs/imagens/carga-passo.png) |
 
-[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.1.pdf)
+[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.2.pdf)
 
 ## O que faz
 
 ![Viagem com duas entregas: ordem, rota, custo por pedido e margem do plano](docs/imagens/viagem.png)
 
 - **Planeja as viagens.** Junta pedidos de vários clientes, escolhe os veículos e a ordem de entrega pelo menor custo de saída, quilômetro e hora. Só aceita a rota se a carga couber em 3D, com o fardo de cada cliente livre para descer na vez dele.
+- **Chega quando o cliente recebe.** Cada cliente tem até dois períodos por dia e os dias da semana. O plano define a hora de saída de cada veículo e mostra a de chegada.
 - **Diz o quanto o plano é bom.** Mostra se o custo é comprovadamente o menor ou quanto ainda se poderia economizar, no máximo.
 - **Confere o peso por eixo** na saída e depois de cada entrega.
 - **Organiza a produção.** Pedido sem estoque entra na fila; quando o lote é registrado, os fardos vão para quem está na frente.
@@ -67,7 +68,7 @@ Pela API, a arrumação está em `POST /api/v1/arrumacoes/simular`. O método es
 A arrumação em 3D e a divisão de pedidos entre veículos são problemas [NP-difíceis](https://arxiv.org/pdf/2101.00441): nenhum método conhecido garante a melhor resposta para qualquer tamanho em tempo útil. O sistema garante isto:
 
 - **Toda carga gravada é válida.** Um verificador separado confere colisão, apoio, pilha, peso, eixos e caminho de descarga.
-- **Até 12 pedidos por vez, o plano vem com prova ou com margem.** "Menor custo comprovado" quer dizer que nenhuma outra divisão dos mesmos pedidos custa menos, com aquelas distâncias, custos e duração máxima. Sem a prova, a tela mostra a maior economia que ainda seria possível.
+- **Até 12 pedidos por vez, o plano vem com prova ou com margem.** "Menor custo comprovado" quer dizer que nenhuma outra divisão dos mesmos pedidos custa menos, com aquelas distâncias, custos, horários de recebimento e duração máxima. Sem a prova, a tela mostra a maior economia que ainda seria possível.
 - **Com mais de 12 pedidos, não há prova.** É o melhor plano achado no tempo de busca.
 
 Em 100 cargas sorteadas de um pedido só, com a frota de demonstração, 47 saíram com prova. Nas outras, sobra dúvida porque o limite usado na prova é otimista.
@@ -76,7 +77,8 @@ Em 100 cargas sorteadas de um pedido só, com a frota de demonstração, 47 saí
 
 - O peso por eixo depende dos dados do veículo, tirados do manual e da balança. Sem eles, só o peso total é conferido. A conta não substitui a pesagem.
 - Sem o mapa de ruas, a distância é a linha reta mais 30%. Com ele (`./mapa.sh`), a rota é a de um carro: restrição a caminhão, pedágio e trânsito não entram.
-- Não há horário de recebimento por cliente. Um pedido não é dividido entre viagens.
+- O horário de recebimento vale para a chegada: a descarga pode passar do fim. Ele só é usado no planejamento de viagens; na carga própria de um pedido, aparece como aviso.
+- Um pedido não é dividido entre viagens.
 - O IPI é uma estimativa para a proposta. Não há faturamento nem nota fiscal.
 - Nenhum veículo real foi carregado com o relatório até agora. Confira as primeiras cargas na doca.
 - O acesso é por HTTP. Para usar pela internet, ponha HTTPS na frente.

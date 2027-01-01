@@ -55,7 +55,7 @@ public sealed record PedidoLoteDto
     public int Fardos { get; init; }
 }
 
-public sealed record PedidoDto
+public sealed record PedidoDto : ComRecebimento
 {
     public long Id { get; init; }
     public long ClienteId { get; init; }

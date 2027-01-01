@@ -1,3 +1,5 @@
+using EmbalaCaixasMVP.Domain.Cadastros;
+
 namespace EmbalaCaixasMVP.Application.Cadastros;
 
 public sealed record EnderecoCep(string Cep, string? Logradouro, string? Bairro, string? Cidade, string? Uf, decimal? Latitude, decimal? Longitude);
@@ -46,6 +48,8 @@ public sealed record ClienteDados
     public string Cidade { get; init; } = "";
     public string Uf { get; init; } = "";
     public string? Observacao { get; init; }
+    /// <summary>Sem nada preenchido, recebe a qualquer hora.</summary>
+    public Recebimento Recebimento { get; init; } = new();
     public bool Ativo { get; init; } = true;
 }
 
@@ -83,6 +87,7 @@ public sealed class SalvarClienteValidator : AbstractValidator<SalvarCliente>
         RuleFor(c => c.Dados.Complemento).MaximumLength(60).WithName("Complemento");
         RuleFor(c => c.Dados.Bairro).MaximumLength(80).WithName("Bairro");
         RuleFor(c => c.Dados.Observacao).MaximumLength(300).WithName("Observação");
+        RuleFor(c => c.Dados.Recebimento).NotNull().WithName("Recebimento").Custom((r, v) => { if (r?.Problema() is { } problema) v.AddFailure(problema); });
     }
 }
 

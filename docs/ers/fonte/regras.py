@@ -31,7 +31,7 @@ RF=[
 ('RF_F21','Provar o menor custo ou mostrar a margem','Oculto','Fundamental','Entregue','UC10, UC20','Pedido; Viagem','/viagens/planejar','A N'),
 ('RF_F22','Registrar saída e entregas da viagem','Evidente','Fundamental','Entregue','UC21','Viagem','/viagens/{id}/sair','A'),
 ('RF_F23','Faturamento e nota fiscal','Evidente','Fundamental','Adiado','–','','',''),
-('RF_F24','Respeitar o horário de recebimento do cliente','Oculto','Fundamental','Adiado','–','','',''),
+('RF_F24','Respeitar o horário de recebimento do cliente e definir a hora de saída','Oculto','Fundamental','Entregue','UC02, UC20','Clientes; Viagem','/viagens/planejar','A N'),
 ('RF_F25','Mover fardos à mão na carga','Evidente','Fundamental','Adiado','–','','',''),
 ('RF_S1','Consultar saldos por caixa e por lote','Evidente','Saída','Entregue','UC07','Estoque','/estoque/saldos','A N'),
 ('RF_S2','Consultar movimentos do estoque','Evidente','Saída','Entregue','UC07','Estoque > Movimentos','/estoque/movimentos','A N'),
@@ -65,6 +65,8 @@ RN=[
 ('RN21','Descarga livre','Nenhum fardo fica entre a porta e o fardo de quem desce antes. A última entrega entra primeiro. Palete não mistura clientes.'),
 ('RN22','Peso por eixo','Tara mais carga não passa do limite de nenhum dos dois apoios, na saída e depois de cada entrega. Só é conferido com os seis dados do veículo.'),
 ('RN23','Duração da viagem','Percurso, tempo fixo por cliente e descarga cabem na duração máxima dos Ajustes.'),
+('RN26','Horário de recebimento','Cada cliente tem até dois períodos por dia, nos dias marcados. Vale a hora da chegada. Quem chega antes espera, e a espera conta no tempo e no custo. Sem período, recebe a qualquer hora.'),
+('RN27','Hora de saída','Cada veículo sai entre a primeira saída do plano e a última dos Ajustes, na hora que dá o menor custo. Entre horas de mesmo custo, a mais cedo.'),
 ('RN24','Prova de custo','Um custo só é chamado de comprovado quando é igual ao limite inferior, calculado sem depender do método de arrumação. Acima de 12 pedidos por vez, não há prova.'),
 ('RN25','Custo por pedido','O custo da viagem é repartido pela parte do veículo que o pedido ocupa vezes a distância até o cliente. A soma é sempre o custo inteiro.'),
 ]
@@ -84,6 +86,7 @@ RNF=[
 ('RNF11','Instalação','Um comando cria as senhas e sobe tudo em contêineres.','Executado no Fedora 45'),
 ('RNF12','Manutenção','Arquitetura em camadas. O módulo de arrumação não depende de nenhuma delas. SQL versionado, com conferência de alteração.','Estrutura dos projetos'),
 ]
+RN.sort(key=lambda r:r[0])
 # Na ordem do código, qualquer que seja a ordem acima.
 RF.sort(key=lambda r:('BFS'.index(r[0][3]),int(r[0][4:])))
 RNF.sort(key=lambda r:r[0])

@@ -25,7 +25,7 @@ public sealed class RotasOpcoes
 /// Junta os dois módulos: o roteirizador propõe quem vai em cada veículo e em que ordem; a arrumação diz se cabe, com a descarga livre e os eixos dentro do limite.
 /// </summary>
 public sealed class PlanoServico(IViagemRepository viagens, IPedidoRepository pedidos, ICargaRepository cargas, IVeiculoRepository veiculos, IParametrosRepository parametros, IMatrizRotas rotas,
-    IOptions<ArrumacaoOpcoes> arrumacao, IOptions<RotasOpcoes> opcoesRota, IUsuarioAtual usuario, ILogger<PlanoServico> log)
+    IOptions<ArrumacaoOpcoes> arrumacao, IOptions<RotasOpcoes> opcoesRota, IUsuarioAtual usuario, IRelogio relogio, ILogger<PlanoServico> log)
 {
     private sealed record Item(long PedidoId, CaixaDto Caixa, int Fardos);
     private sealed record Carregado(Plano Plano, List<Fardo> Fardos, Dictionary<long, OrigemFardo> Origens);
@@ -65,14 +65,21 @@ public sealed class PlanoServico(IViagemRepository viagens, IPedidoRepository pe
         var opcoes = Conversoes.Opcoes(p, c.Modo, arrumacao.Value.LimiteNucleos) with { TempoLimite = TimeSpan.FromSeconds(5) };
         Fardo[] tipos = [.. itens.SelectMany(x => x).Select((x, i) => Conversoes.Fardo(i, x.Caixa, x.Fardos))];
 
+        // Ninguém sai no passado: para hoje, a primeira saída é, no mínimo, agora.
+        var (agora, saidaDe) = (relogio.Agora.DateTime, c.SaidaDe ?? p.SaidaDe);
+        var primeira = (c.Dia ?? PlanejarViagens.DiaPadrao(agora, saidaDe)).ToDateTime(saidaDe);
+        if (primeira < agora) primeira = agora.Date.AddMinutes(Math.Ceiling(agora.TimeOfDay.TotalMinutes));
+        var ultimaSaida = Math.Max(0, (int)(DateOnly.FromDateTime(primeira).ToDateTime(p.SaidaAte) - primeira).TotalSeconds);
+        var jornada = (int)(p.JornadaHoras * 3600);
+
         var problema = new Problema(
             [.. entregas.Select((e, i) => new Entrega(e.Id, e.ClienteId, itens[i].Sum(x => Volume(x.Caixa) * x.Fardos), itens[i].Sum(x => (long)x.Caixa.FardoPeso * x.Fardos),
-                (int)Math.Ceiling(itens[i].Sum(x => x.Fardos) * p.MinutosCemFardos * 60 / 100d), e.Urgente ? 20 : 1))],
+                (int)Math.Ceiling(itens[i].Sum(x => x.Fardos) * p.MinutosCemFardos * 60 / 100d), e.Urgente ? 20 : 1) { Janelas = e.Horario().Periodos(primeira, ultimaSaida + jornada) is { } periodos ? [.. periodos.Select(x => new Janela(x.Inicio, x.Fim))] : null })],
             [.. frota.Select(v => new Transporte(v.Id, Limites.VolumeUtil(modelos[v.Id], tipos), v.CapacidadeKg * 1000L, v.CustoSaida, v.CustoKm, v.CustoHora, $"{modelos[v.Id] with { Id = 0, Nome = "" }}", (double)v.Comprimento * v.Largura))],
             new(matriz.Metros, matriz.Segundos))
         {
             PisoMinimo = conjunto => Limites.PisoMinimo([.. conjunto.SelectMany(e => itens[e]).Select((x, i) => Conversoes.Fardo(i, x.Caixa, x.Fardos))]),
-            JornadaSegundos = (int)(p.JornadaHoras * 3600), SegundosPorParada = p.MinutosParada * 60, TempoLimite = TimeSpan.FromSeconds(opcoesRota.Value.SegundosBusca)
+            JornadaSegundos = jornada, UltimaSaidaSegundos = ultimaSaida, SegundosPorParada = p.MinutosParada * 60, TempoLimite = TimeSpan.FromSeconds(opcoesRota.Value.SegundosBusca)
         };
 
         // A carga aprovada na busca é a mesma que vai para o papel: não é calculada de novo.
@@ -88,7 +95,7 @@ public sealed class PlanoServico(IViagemRepository viagens, IPedidoRepository pe
 
         deFora.AddRange(solucao.DeFora.Select(d => new PedidoSemViagem(entregas[d.Entrega].Id, entregas[d.Entrega].Cliente, d.Motivo switch
         {
-            MotivoFora.NAO_CABE => MotivoSemViagem.NAO_CABE, MotivoFora.LONGE_DEMAIS => MotivoSemViagem.LONGE_DEMAIS, _ => MotivoSemViagem.SEM_VEICULO
+            MotivoFora.NAO_CABE => MotivoSemViagem.NAO_CABE, MotivoFora.LONGE_DEMAIS => MotivoSemViagem.LONGE_DEMAIS, MotivoFora.FORA_DO_HORARIO => MotivoSemViagem.FORA_DO_HORARIO, _ => MotivoSemViagem.SEM_VEICULO
         })));
         // Outra pessoa pode ter programado o mesmo veículo durante o cálculo.
         foreach (var id in solucao.Rotas.Select(r => r.Veiculo.Id).Order())
@@ -114,8 +121,8 @@ public sealed class PlanoServico(IViagemRepository viagens, IPedidoRepository pe
 
             var partes = Preco.Ratear(r.Custo, [.. r.Entregas.Select(e => (Math.Max(problema.Entregas[e].Volume / (double)veiculo.Interno.Volume, problema.Entregas[e].PesoGramas / (double)r.Veiculo.CapacidadeGramas), matriz.Metros[0, e + 1]))]);
             var paradas = Paradas(r.Entregas, entregas);
-            var viagem = await viagens.InserirAsync(new(r.Veiculo.Id, matriz.Origem, r.Metros, r.Segundos, r.Custo, planoId, solucao.Custo, solucao.CustoMinimo, solucao.Comprovada, usuario.Id,
-                [.. r.Entregas.Select((e, i) => new NovaEntrega(entregas[e].Id, paradas[i], matriz.Metros[i == 0 ? 0 : r.Entregas[i - 1] + 1, e + 1], r.Chegadas[i], partes[i]))]), ct);
+            var viagem = await viagens.InserirAsync(new(r.Veiculo.Id, matriz.Origem, r.Metros, r.Segundos, r.Custo, planoId, solucao.Custo, solucao.CustoMinimo, solucao.Comprovada, usuario.Id, relogio.NoFuso(primeira.AddSeconds(r.Saida)),
+                [.. r.Entregas.Select((e, i) => new NovaEntrega(entregas[e].Id, paradas[i], matriz.Metros[i == 0 ? 0 : r.Entregas[i - 1] + 1, e + 1], r.Chegadas[i], r.Esperas[i], partes[i]))]), ct);
             await cargas.SubstituirAsync(new(null, viagem, c.Modo, Math.Round(r.Metros / 1000m, 1), p.PaleteAlturaBase, plano, [], [], carga.Origens, await LotesAsync(plano, carga.Origens, ct)), ct);
             foreach (var e in r.Entregas) await pedidos.AvisarCargaAsync(entregas[e].Id, null, ct);
             criadas.Add(viagem);

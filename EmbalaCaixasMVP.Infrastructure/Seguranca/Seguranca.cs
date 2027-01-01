@@ -62,6 +62,7 @@ public sealed class Relogio(TimeProvider tempo, IOptions<EstabelecimentoOpcoes> 
     private readonly TimeZoneInfo _fuso = TimeZoneInfo.FindSystemTimeZoneById(opcoes.Value.FusoHorario);
     public DateTimeOffset Agora => TimeZoneInfo.ConvertTime(tempo.GetUtcNow(), _fuso);
     public DateOnly Hoje => DateOnly.FromDateTime(Agora.DateTime);
+    public DateTimeOffset NoFuso(DateTime local) => new(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), _fuso.GetUtcOffset(local));
 }
 
 public sealed class EstabelecimentoOpcoes

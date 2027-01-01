@@ -19,6 +19,48 @@ public sealed class RoteirizacaoTests
             [.. Enumerable.Range(1, veiculos).Select(i => new Transporte(i, r.Next(40, 120), r.Next(40, 120), r.Next(100, 900), r.Next(1, 8), r.Next(0, 60)))], new(metros, segundos)) { JornadaSegundos = jornada, SegundosPorParada = 900, TempoLimite = TimeSpan.FromMinutes(2) };
     }
 
+    /// <summary>Dá a cada cliente um ou dois períodos de recebimento por dia, com todos os tempos em múltiplos de cinco minutos.</summary>
+    private static Problema ComHorario(Problema p, Random r, int ultimaSaida = 21_600)
+    {
+        static int Cinco(int s) => s / 300 * 300;
+        // Pedidos do mesmo cliente ficam no mesmo lugar, e ir direto nunca demora mais do que dar a volta por outro ponto.
+        var n = p.Entregas.Count + 1;
+        int Lugar(int i) => i == 0 ? 0 : p.Entregas.ToList().FindIndex(e => e.ClienteId == p.Entregas[i - 1].ClienteId) + 1;
+        int[,] segundos = new int[n, n], metros = new int[n, n];
+        for (var a = 0; a < n; a++) for (var b = 0; b < n; b++) (segundos[a, b], metros[a, b]) = (Cinco(p.Matriz.Segundos[Lugar(a), Lugar(b)]), p.Matriz.Metros[Lugar(a), Lugar(b)]);
+        for (var c = 0; c < n; c++) for (var a = 0; a < n; a++) for (var b = 0; b < n; b++) segundos[a, b] = Math.Min(segundos[a, b], segundos[a, c] + segundos[c, b]);
+        var horarios = p.Entregas.Select(e => e.ClienteId).Distinct().ToDictionary(c => c, _ =>
+        {
+            int abre = Cinco(r.Next(-7200, 25_000)), fecha = abre + Cinco(r.Next(1800, 9000)), volta = fecha + Cinco(r.Next(1800, 9000));
+            Janela[]? dia = r.Next(4) switch { 0 => null, 1 => [new(abre, fecha)], _ => [new(abre, fecha), new(volta, volta + Cinco(r.Next(1800, 9000)))] };
+            return dia;
+        });
+        return p with { Entregas = [.. p.Entregas.Select(e => e with { DescargaSegundos = Cinco(e.DescargaSegundos), Janelas = horarios[e.ClienteId] })], Matriz = new(metros, segundos), UltimaSaidaSegundos = ultimaSaida };
+    }
+
+    /// <summary>Simula a viagem, minuto a minuto do relógio. Nulo quando chega depois de o cliente fechar.</summary>
+    private static int? Duracao(Problema p, IReadOnlyList<int> ordem, int saida)
+    {
+        var (agora, de) = (saida, -1);
+        foreach (var e in ordem)
+        {
+            agora += p.Matriz.Segundos[de + 1, e + 1];
+            if (de < 0 || p.Entregas[de].ClienteId != p.Entregas[e].ClienteId)
+            {
+                if (p.Entregas[e].Janelas is { } janelas)
+                {
+                    var aberta = janelas.Where(j => agora <= j.Fim).Select(j => (int?)j.Inicio).FirstOrDefault();
+                    if (aberta is not { } abre) return null;
+                    agora = Math.Max(agora, abre);
+                }
+                agora += p.SegundosPorParada;
+            }
+            agora += p.Entregas[e].DescargaSegundos;
+            de = e;
+        }
+        return agora + p.Matriz.Segundos[de + 1, 0] - saida;
+    }
+
     private static decimal Custo(Problema p, Transporte v, IReadOnlyList<int> ordem, out int segundos)
     {
         long metros = 0; segundos = 0; var de = -1;
@@ -29,6 +71,11 @@ public sealed class RoteirizacaoTests
             de = e;
         }
         metros += p.Matriz.Metros[de + 1, 0]; segundos += p.Matriz.Segundos[de + 1, 0];
+        if (p.Entregas.Any(e => e.Janelas is not null))
+        {
+            segundos = Enumerable.Range(0, p.UltimaSaidaSegundos / 300 + 1).Min(i => Duracao(p, ordem, i * 300)) ?? int.MaxValue;
+            if (segundos == int.MaxValue) return decimal.MaxValue;
+        }
         return v.CustoSaida + v.CustoKm * metros / 1000 + v.CustoHora * segundos / 3600;
     }
 
@@ -47,7 +94,7 @@ public sealed class RoteirizacaoTests
                 foreach (var o in Ordens(itens))
                 {
                     var c = Custo(p, veiculo, o, out var s);
-                    if ((p.JornadaSegundos == 0 || s <= p.JornadaSegundos) && (m is null || c < m) && cabe(veiculo, o, false, 0)) m = c;
+                    if (c < decimal.MaxValue && (p.JornadaSegundos == 0 || s <= p.JornadaSegundos) && (m is null || c < m) && cabe(veiculo, o, false, 0)) m = c;
                 }
             return melhores[(v, conjunto)] = m;
         }
@@ -76,6 +123,76 @@ public sealed class RoteirizacaoTests
             Assert.InRange(s.Custo, custo - 0.05m, custo + 0.05m);
             Assert.True(s.Comprovada);
         }
+    }
+
+    [Fact]
+    public void Com_horario_de_recebimento_o_resultado_e_o_mesmo_de_testar_tudo()
+    {
+        var comEspera = 0;
+        for (var semente = 1; semente <= 60; semente++)
+        {
+            var r = new Random(semente);
+            var p = ComHorario(Sortear(r, 5, 3, semente % 2 == 0 ? 30_000 : 0), r, semente % 3 * 10_800);
+            if (semente % 4 == 0) p = p with { OrdensPorConjunto = 1000 };
+            Cabe cabe = semente % 4 == 0 ? (_, o, livre, _) => livre || !o.Zip(o.Skip(1)).Any(x => p.Entregas[x.First].ClienteId % 2 == 0 && p.Entregas[x.Second].ClienteId % 2 == 1) : Sempre;
+            var (fora, custo) = ForcaBruta(p, cabe);
+            var s = Roteirizador.Planejar(p, cabe);
+            Assert.Equal(fora, s.DeFora.Count);
+            Assert.InRange(s.Custo, custo - 0.05m, custo + 0.05m);
+            if (semente % 4 != 0) Assert.True(s.Comprovada);
+            if (s.CustoMinimo is { } minimo) Assert.True(minimo <= s.Custo);
+            foreach (var rota in s.Rotas) { ConferirHorarios(p, rota); comEspera += rota.Esperas.Count(e => e > 0); }
+        }
+        Assert.True(comEspera > 10);
+    }
+
+    private static void ConferirHorarios(Problema p, Rota r)
+    {
+        Assert.InRange(r.Saida, 0, p.UltimaSaidaSegundos);
+        Assert.Equal(Duracao(p, r.Entregas, r.Saida), r.Segundos);
+        for (var i = 0; i < r.Entregas.Count; i++)
+        {
+            if (p.Entregas[r.Entregas[i]].Janelas is not { } janelas || i > 0 && p.Entregas[r.Entregas[i - 1]].ClienteId == p.Entregas[r.Entregas[i]].ClienteId) continue;
+            Assert.Contains(janelas, j => r.Saida + r.Chegadas[i] + r.Esperas[i] is var inicio && inicio >= j.Inicio && inicio <= j.Fim);
+        }
+    }
+
+    [Fact]
+    public void Sai_mais_tarde_para_nao_esperar_na_porta_do_cliente()
+    {
+        int[,] metros = { { 0, 60_000, 60_000 }, { 60_000, 0, 10_000 }, { 60_000, 10_000, 0 } }, segundos = { { 0, 3600, 3600 }, { 3600, 0, 600 }, { 3600, 600, 0 } };
+        var p = new Problema([new(1, 1, 10, 1) { Janelas = [new(21_600, 30_000)] }, new(2, 2, 10, 1)], [new(1, 50, 100, 100, 2, 30)], new(metros, segundos)) { UltimaSaidaSegundos = 36_000, JornadaSegundos = 36_000 };
+        var r = Assert.Single(Roteirizador.Planejar(p, Sempre).Rotas);
+        Assert.All(r.Esperas, e => Assert.Equal(0, e));
+        Assert.Equal(7800, r.Segundos);
+        // Com a saída fixa, espera. E quem só recebe antes de o veículo conseguir chegar fica de fora, com o motivo.
+        r = Assert.Single(Roteirizador.Planejar(p with { UltimaSaidaSegundos = 0 }, Sempre).Rotas);
+        Assert.Equal([2, 1], r.Entregas.Select(e => e + 1));
+        Assert.Equal([0, 21_600 - 4200], r.Esperas);
+        foreach (Janela[] nunca in new Janela[][] { [new(0, 3599)], [] })
+            Assert.Equal([(0, MotivoFora.FORA_DO_HORARIO)], Roteirizador.Planejar(p with { Entregas = [p.Entregas[0] with { Janelas = nunca }, p.Entregas[1]] }, Sempre).DeFora);
+    }
+
+    [Theory]
+    [InlineData(12, 1)] [InlineData(12, 2)] [InlineData(12, 3)] [InlineData(40, 4)]
+    public void Muitas_entregas_pequenas_com_horario_saem_no_tempo_e_dentro_dele(int entregas, int semente)
+    {
+        var r = new Random(semente);
+        var p = ComHorario(Sortear(r, entregas, 8, 43_200), r);
+        p = p with { Entregas = [.. p.Entregas.Select(e => e with { Volume = 1, PesoGramas = 1 })], Matriz = p.Matriz with { Segundos = Reduzir(p.Matriz.Segundos) }, TempoLimite = TimeSpan.FromSeconds(6) };
+        var s = Roteirizador.Planejar(p, Sempre);
+        Assert.Equal(Enumerable.Range(0, entregas), s.Rotas.SelectMany(x => x.Entregas).Concat(s.DeFora.Select(d => d.Entrega)).Order());
+        Assert.DoesNotContain(s.DeFora, d => d.Motivo == MotivoFora.SEM_VEICULO);
+        Assert.All(s.Rotas, x => { ConferirHorarios(p, x); Assert.True(x.Segundos <= p.JornadaSegundos); });
+        if (entregas <= Roteirizador.EntregasNoExato) Assert.True(s.Comprovada);
+        Assert.True(s.Duracao < TimeSpan.FromSeconds(15));
+    }
+
+    private static int[,] Reduzir(int[,] segundos)
+    {
+        var menor = (int[,])segundos.Clone();
+        for (var a = 0; a < menor.GetLength(0); a++) for (var b = 0; b < menor.GetLength(1); b++) menor[a, b] = menor[a, b] / 900 * 300;
+        return menor;
     }
 
     [Fact]

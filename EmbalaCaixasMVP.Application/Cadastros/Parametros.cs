@@ -27,6 +27,9 @@ public sealed record ParametrosDto
     public int MinutosCemFardos { get; init; } = 40;
     /// <summary>Tempo máximo de uma viagem, da saída à volta.</summary>
     public decimal JornadaHoras { get; init; } = 10;
+    /// <summary>Entre estas horas os veículos podem sair da fábrica.</summary>
+    public TimeOnly SaidaDe { get; init; } = new(7, 0);
+    public TimeOnly SaidaAte { get; init; } = new(18, 0);
     public IReadOnlyList<PrecoOnda> Precos { get; init; } = [];
 }
 
@@ -65,6 +68,7 @@ public sealed class SalvarParametrosValidator : AbstractValidator<SalvarParametr
         RuleFor(c => c.Dados.MinutosParada).InclusiveBetween(0, 480).WithName("Minutos por parada");
         RuleFor(c => c.Dados.MinutosCemFardos).InclusiveBetween(0, 600).WithName("Minutos para descarregar 100 fardos");
         RuleFor(c => c.Dados.JornadaHoras).InclusiveBetween(1, 240).WithName("Duração máxima da viagem (horas)");
+        RuleFor(c => c.Dados.SaidaAte).GreaterThanOrEqualTo(c => c.Dados.SaidaDe).WithMessage("A última saída não pode ser antes da primeira.");
         RuleForEach(c => c.Dados.Precos).ChildRules(p => { p.RuleFor(x => x.Onda).IsInEnum(); p.RuleFor(x => x.PrecoM2).GreaterThan(0).LessThanOrEqualTo(99_999).WithName("Preço por m²"); });
     }
 }

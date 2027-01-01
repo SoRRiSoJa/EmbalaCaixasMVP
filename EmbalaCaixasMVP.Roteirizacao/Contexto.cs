@@ -2,6 +2,9 @@ using System.Diagnostics;
 
 namespace EmbalaCaixasMVP.Roteirizacao;
 
+/// <summary>Saídas entre <paramref name="De"/> e <paramref name="Ate"/> que levam o mesmo tempo, com as esperas, até ficar livre no último cliente visitado.</summary>
+internal readonly record struct Trajeto(long De, long Ate, long Duracao);
+
 /// <summary>Custos em décimos de milésimo de real, inteiros: a soma não depende da ordem e a prova de ótimo compara números iguais.</summary>
 internal sealed class Contexto(Problema problema, Cabe cabe, CancellationToken ct)
 {
@@ -42,7 +45,49 @@ internal sealed class Contexto(Problema problema, Cabe cabe, CancellationToken c
         return (long)Math.Round((v.CustoKm * problema.Matriz.Metros[de + 1, para + 1] / 1000m + v.CustoHora * Tempo(de, para) / 3600m) * Escala);
     }
 
-    public long Custo(int classe, IReadOnlyList<int> entregas) => Saida(classe) + entregas.Prepend(-1).Zip(entregas.Append(-1), (a, b) => Custo(classe, a, b)).Sum();
+    /// <summary>Tempo parado à espera do cliente. Custa como o de viagem.</summary>
+    public long CustoEspera(int classe, long segundos) => (long)Math.Round(Classes[classe].Modelo.CustoHora * segundos / 3600m * Escala);
+
+    public bool TemHorario { get; } = problema.Entregas.Any(e => e.Janelas is not null);
+
+    /// <summary>Saídas possíveis, antes de visitar alguém.</summary>
+    public Trajeto[] Partida => [new(0, TemHorario ? problema.UltimaSaidaSegundos : 0, 0)];
+
+    /// <summary>
+    /// Leva o trajeto até a próxima entrega. De cada trecho de espera fica só a saída mais tardia: as anteriores terminam na mesma hora e demoram mais.
+    /// Vazio quando nenhuma saída chega dentro do horário.
+    /// </summary>
+    public Trajeto[] Avancar(Trajeto[] trajetos, int de, int para)
+    {
+        var total = Tempo(de, para);
+        if (para < 0 || problema.Entregas[para].Janelas is not { } janelas || MesmaParada(de, para)) return [.. trajetos.Select(t => t with { Duracao = t.Duracao + total })];
+        var viagem = problema.Matriz.Segundos[de + 1, para + 1];
+        var novo = new List<Trajeto>();
+        foreach (var t in trajetos)
+        {
+            long atraso = t.Duracao + viagem, primeira = t.De + atraso, ultima = t.Ate + atraso, fechou = long.MinValue;
+            foreach (var j in janelas)
+            {
+                // Mesmo saindo por último, chega com o cliente fechado: espera abrir.
+                if (ultima > fechou && ultima < j.Inicio) novo.Add(new(t.Ate, t.Ate, j.Inicio - t.Ate + total - viagem));
+                var (a, b) = (Math.Max(primeira, j.Inicio), Math.Min(ultima, j.Fim));
+                if (a <= b) novo.Add(new(a - atraso, b - atraso, t.Duracao + total));
+                fechou = j.Fim;
+            }
+        }
+        return [.. novo];
+    }
+
+    /// <summary>Última hora em que dá para deixar <paramref name="de"/> e ainda atender <paramref name="para"/>, que precisa ficar livre até <paramref name="limite"/>.</summary>
+    public long UltimaPartida(int de, int para, long limite)
+    {
+        var total = Tempo(de, para);
+        if (para < 0 || problema.Entregas[para].Janelas is not { } janelas || MesmaParada(de, para)) return limite - total;
+        var viagem = problema.Matriz.Segundos[de + 1, para + 1];
+        for (var i = janelas.Count - 1; i >= 0; i--)
+            if (limite - (total - viagem) is var inicio && inicio >= janelas[i].Inicio) return Math.Min(inicio, janelas[i].Fim) - viagem;
+        return long.MinValue / 2;
+    }
 
     public bool Cabe(int classe, int[] entregas, bool ordemLivre)
     {

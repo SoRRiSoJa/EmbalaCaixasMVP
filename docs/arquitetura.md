@@ -82,13 +82,23 @@ O problema é o de rotas com carga em três dimensões e frota variada (3L-CVRP)
 3. **Divisão dos pedidos entre os veículos**, também por programação dinâmica, sem deixar combinação de fora.
 4. **Carga.** Só os conjuntos escolhidos são arrumados em 3D. Se um não couber naquela ordem, o **A\*** dá a próxima ordem de visita mais barata, e a divisão é refeita. O custo só sobe, então a primeira divisão em que tudo cabe é a melhor entre as testadas.
 5. **Insistência.** Sobrando tempo, as cargas recusadas que dariam um plano mais barato ganham mais tentativas.
-6. **Prova.** A divisão do passo 3, antes de testar cargas, usa só limites certos: volume aproveitável, piso exigido pelas pilhas, peso e duração. Nenhum plano custa menos que ela. Se o custo final for igual, é o menor.
+6. **Prova.** O limite, que é a divisão do passo 3, antes de testar cargas, usa só limites certos: volume aproveitável, piso exigido pelas pilhas, peso, duração e horário de recebimento. Nenhum plano custa menos que ela. Se o custo final for igual, é o menor.
 
 Acima de 12 pedidos, o plano começa por vizinhança, e grupos de viagens próximas são refeitos com o mesmo método até nenhum melhorar.
 
+### Horário de recebimento
+
+Cada cliente vira uma lista de períodos, em segundos desde a primeira saída possível. Quem chega antes espera, e a espera custa como hora de viagem.
+
+- **Hora de saída.** Não é fixa: cada caminho guarda os intervalos de saída possíveis e quanto cada um demora. De várias saídas que terminam juntas, fica a mais tardia, que espera menos. Entre as de mesmo custo, a viagem usa a mais cedo, para sobrar folga na estrada.
+- **Limite.** A programação dinâmica ignora a espera e, por isso, nunca passa do custo verdadeiro. Outra, de trás para a frente, dá a última hora em que ainda se alcança quem falta e corta cedo o que não tem saída.
+- **Ordem.** O A\* soma a espera já inevitável. Ela só cresce ao longo do caminho, então as ordens continuam saindo da mais barata para a mais cara.
+
+Se o A\* passar de 60 mil passos em um conjunto, usa o melhor caminho aproximado, e o limite continua valendo. O resultado foi comparado com a busca por todas as combinações e horas de saída em 60 problemas sorteados.
+
 ### Onde o A\* entra
 
-O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não é um caminho, e aplicado sozinho ele teria de guardar combinações demais. Aqui ele enumera as ordens de visita, da mais barata para a mais cara, com uma estimativa exata do que falta (a do passo 2). Entre um endereço e outro, quem calcula é o OSRM, que prepara o mapa antes e responde a tabela inteira de uma vez.
+O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não é um caminho, e aplicado sozinho ele teria de guardar combinações demais. Aqui ele enumera as ordens de visita, da mais barata para a mais cara, com a estimativa do passo 2, que sem horários de recebimento é exata. Entre um endereço e outro, quem calcula é o OSRM, que prepara o mapa antes e responde a tabela inteira de uma vez.
 
 | Alternativa | Por que não |
 |---|---|

@@ -24,7 +24,11 @@ else
         </table></div>
     </section>
     <section class="folha">
-        <h2>Veículos que podem sair</h2>
+        <h2>Saída e veículos</h2>
+        <div class="campos">
+            <campo asp-for="Dia" rotulo="Dia da saída" obrigatorio="true" ajuda="Conta para os dias em que cada cliente recebe." />
+            <campo asp-for="SaidaDe" rotulo="Primeira saída" obrigatorio="true" ajuda="Cada veículo sai daqui em diante, na hora que evita espera." />
+        </div>
         @if (Model.Frota.Count == 0) { <p>Nenhum veículo livre. <a href="/Veiculos">Ver veículos</a></p> }
         <div class="opcoes-veiculo">
         @foreach (var v in Model.Frota)

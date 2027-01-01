@@ -28,6 +28,8 @@
         <h2>Viagens</h2>
         <campo asp-for="Fabrica.VelocidadeMedia" rotulo="Velocidade média (km/h)" obrigatorio="true" ajuda="Usada quando não há mapa de ruas." />
         <campo asp-for="Fabrica.JornadaHoras" rotulo="Duração máxima da viagem (horas)" obrigatorio="true" ajuda="Da saída à volta, com as descargas." />
+        <campo asp-for="Fabrica.SaidaDe" rotulo="Primeira saída do dia" obrigatorio="true" />
+        <campo asp-for="Fabrica.SaidaAte" rotulo="Última saída do dia" obrigatorio="true" ajuda="O veículo sai mais tarde quando isso evita espera no cliente." />
         <campo asp-for="Fabrica.MinutosParada" rotulo="Tempo fixo em cada cliente (min)" obrigatorio="true" />
         <campo asp-for="Fabrica.MinutosCemFardos" rotulo="Descarga de 100 fardos (min)" obrigatorio="true" />
     </section>

@@ -61,22 +61,30 @@ public static class Roteirizador
         for (x.Esforco = 0; !cabe && podem.Count > 0 && x.Esforco < Contexto.EsforcoMaximo && (x.Esforco == 0 || x.Relogio.Elapsed < x.Problema.TempoLimite / 2); x.Esforco++) cabe = podem.Any(k => x.Cabe(k, [entrega], false));
         x.Esforco = 0;
         if (!cabe) return MotivoFora.NAO_CABE;
-        return x.Tempo(-1, entrega) + x.Tempo(entrega, -1) > x.Jornada ? MotivoFora.LONGE_DEMAIS : null;
+        if (x.Tempo(-1, entrega) + x.Tempo(entrega, -1) > x.Jornada) return MotivoFora.LONGE_DEMAIS;
+        return x.Avancar(x.Avancar(x.Partida, -1, entrega), entrega, -1).Any(t => t.Duracao <= x.Jornada) ? null : MotivoFora.FORA_DO_HORARIO;
     }
 
     private static Rota Detalhar(Contexto x, Transporte veiculo, Viagem v)
     {
+        var trajetos = x.Partida;
+        foreach (var (a, b) in v.Entregas.Prepend(-1).Zip(v.Entregas.Append(-1))) trajetos = x.Avancar(trajetos, a, b);
+        // Entre as saídas que custam o mesmo, a mais cedo: sobra folga para um atraso na estrada.
+        var saida = (int)trajetos.OrderBy(t => t.Duracao).ThenBy(t => t.De).First().De;
         int metros = 0, segundos = 0, de = -1;
-        var chegadas = new List<int>();
+        var (chegadas, esperas) = (new List<int>(), new List<int>());
         foreach (var e in v.Entregas)
         {
             // Outro pedido do mesmo cliente: o veículo já está lá.
             chegadas.Add(x.MesmaParada(de, e) ? chegadas[^1] : segundos + x.Problema.Matriz.Segundos[de + 1, e + 1]);
+            var agora = saida + chegadas[^1];
+            esperas.Add(x.MesmaParada(de, e) || x.Problema.Entregas[e].Janelas is not { } janelas ? 0 : Math.Max(0, janelas.First(j => j.Fim >= agora).Inicio - agora));
+            segundos += esperas[^1];
             metros += x.Problema.Matriz.Metros[de + 1, e + 1];
             segundos += x.Tempo(de, e);
             de = e;
         }
-        return new(veiculo, v.Entregas, chegadas, metros + x.Problema.Matriz.Metros[de + 1, 0], segundos + x.Tempo(de, -1), Reais(v.Custo));
+        return new(veiculo, v.Entregas, saida, chegadas, esperas, metros + x.Problema.Matriz.Metros[de + 1, 0], segundos + x.Tempo(de, -1), Reais(v.Custo));
     }
 
     /// <summary>
@@ -178,6 +186,8 @@ public static class Roteirizador
             throw new ArgumentException("A matriz precisa de uma linha e uma coluna para a fábrica e para cada entrega.", nameof(p));
         if (p.Matriz.Metros.Cast<int>().Any(v => v < 0) || p.Matriz.Segundos.Cast<int>().Any(v => v < 0)) throw new ArgumentException("Distância e tempo não podem ser negativos.", nameof(p));
         if (p.Entregas.Any(e => e.Prioridade is < 1 or > 100 || e.Volume < 0 || e.PesoGramas < 0 || e.DescargaSegundos < 0)) throw new ArgumentException("Entrega com volume, peso, descarga ou prioridade inválida.", nameof(p));
+        if (p.UltimaSaidaSegundos < 0) throw new ArgumentException("A última saída não pode ser antes da primeira.", nameof(p));
+        if (p.Entregas.Any(e => e.Janelas is { } j && (j.Any(x => x.Fim < x.Inicio) || j.Zip(j.Skip(1)).Any(x => x.Second.Inicio <= x.First.Fim)))) throw new ArgumentException("Os horários de recebimento precisam estar em ordem e sem sobreposição.", nameof(p));
         if (p.Frota.Any(v => v.CustoSaida < 0 || v.CustoKm < 0 || v.CustoHora < 0)) throw new ArgumentException("Custo não pode ser negativo.", nameof(p));
         if (p.Frota.Select(v => v.Id).Distinct().Count() != p.Frota.Count) throw new ArgumentException("Há veículos com o mesmo Id.", nameof(p));
     }
