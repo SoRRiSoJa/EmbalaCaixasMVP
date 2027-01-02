@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<CargaServico>();
         services.AddScoped<FilaServico>();
         services.AddScoped<ProcessoServico>();
+        services.AddScoped<MateriaisServico>();
         services.AddScoped<PlanoServico>();
         return services;
     }

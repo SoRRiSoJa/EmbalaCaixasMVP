@@ -33,6 +33,25 @@
         <campo asp-for="Fabrica.MinutosParada" rotulo="Tempo fixo em cada cliente (min)" obrigatorio="true" />
         <campo asp-for="Fabrica.MinutosCemFardos" rotulo="Descarga de 100 fardos (min)" obrigatorio="true" />
     </section>
+    <section class="folha campos" id="producao">
+        <h2>Produção</h2>
+        <p class="apoio largo">Horário em que as máquinas trabalham. É com ele que a sequência sugerida calcula quando cada pedido fica pronto.</p>
+        <campo asp-for="Fabrica.ProducaoInicio" rotulo="Começa às" obrigatorio="true" />
+        <campo asp-for="Fabrica.ProducaoHoras" rotulo="Horas de trabalho por dia" obrigatorio="true" ajuda="Somando os turnos e sem as refeições." />
+        <fieldset class="largo"><legend>Dias de trabalho</legend><div class="dias">@foreach (var (dia, nome) in new[] { (DiasSemana.SEGUNDA, "Segunda"), (DiasSemana.TERCA, "Terça"), (DiasSemana.QUARTA, "Quarta"), (DiasSemana.QUINTA, "Quinta"), (DiasSemana.SEXTA, "Sexta"), (DiasSemana.SABADO, "Sábado"), (DiasSemana.DOMINGO, "Domingo") }) { <label class="marcar"><input type="checkbox" name="Fabrica.ProducaoDias" value="@((int)dia)" checked="@Model.Fabrica.Trabalha(dia)"><span>@nome</span></label> }</div></fieldset>
+    </section>
+    <section class="folha campos" id="papel">
+        <h2>Previsão de papel</h2>
+        <p class="apoio largo">Metros de miolo para cada metro de chapa. Muda com o cilindro: use o da ficha da sua onduladeira.</p>
+        <campo asp-for="Fabrica.FatorE" rotulo="Onda E" obrigatorio="true" />
+        <campo asp-for="Fabrica.FatorB" rotulo="Onda B" obrigatorio="true" />
+        <campo asp-for="Fabrica.FatorC" rotulo="Onda C" obrigatorio="true" />
+        <campo asp-for="Fabrica.PerdaPapel" rotulo="Perda prevista (%)" obrigatorio="true" ajuda="Acerto, defeito e refugo. O refile da largura já é calculado. Compare com a tela Aparas." />
+    </section>
+    <section class="folha campos" id="etiquetas">
+        <h2>Etiquetas</h2>
+        <campo asp-for="Fabrica.EnderecoSistema" rotulo="Endereço do sistema na rede" classe="largo" ctl-maxlength="80" ajuda="O que o celular digita para abrir o sistema, como http://192.168.0.10:5390. Vai no QR Code. Em branco, usa o endereço de quem imprime." />
+    </section>
     <section class="folha campos">
         <h2>Regras da carga</h2>
         <campo asp-for="Fabrica.ApoioMinimo" rotulo="Apoio mínimo do fardo (%)" obrigatorio="true" ajuda="Parte da base que precisa estar sobre outro fardo. De 50 a 100." ctl-max="100" />

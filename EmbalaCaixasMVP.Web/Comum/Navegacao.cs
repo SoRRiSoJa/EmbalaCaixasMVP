@@ -16,9 +16,9 @@ public static class Navegacao
     [
         new("Painel", "chart-column", new Aba("/", "Painel")),
         new("Pedidos", "clipboard", new Aba("/Pedidos", "Pedidos")),
-        new("Produção", "factory", new Aba("/Producao", "Fila de produção"), new Aba("/Producao/Maquinas", "Por máquina"), new Aba("/Maquinas", "Máquinas")),
+        new("Produção", "factory", new Aba("/Producao", "Fila de produção"), new Aba("/Producao/Maquinas", "Por máquina"), new Aba("/Producao/Programacao", "Sequência sugerida"), new Aba("/Producao/Materiais", "Papel e tinta da fila"), new Aba("/Producao/Ferramentas", "Facas e clichês"), new Aba("/Producao/Aparas", "Aparas"), new Aba("/Maquinas", "Máquinas")),
         new("Viagens", "route", new Aba("/Viagens", "Viagens"), new Aba("/Viagens/Planejar", "Planejar entregas"), new Aba("/Veiculos", "Veículos")),
-        new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Papel", "Papel"), new Aba("/Estoque/Reposicao", "Reposição"), new Aba("/Estoque/Giro", "Giro e idade"), new Aba("/Estoque/Contagens", "Contagem"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos")),
+        new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Papel", "Papel"), new Aba("/Estoque/Tintas", "Tintas"), new Aba("/Estoque/Reposicao", "Reposição"), new Aba("/Estoque/Giro", "Giro e idade"), new Aba("/Estoque/Contagens", "Contagem"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos"), new Aba("/Estoque/Ler", "Ler etiqueta")),
         new("Clientes", "users", new Aba("/Clientes", "Clientes"))
     ];
     private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica, carga e preços"), new Aba("/Ajustes/Usuarios", "Usuários"), new Aba("/Ajustes/Privacidade", "Privacidade"));

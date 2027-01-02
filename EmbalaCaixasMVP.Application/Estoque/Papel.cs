@@ -68,6 +68,11 @@ public interface IPapelRepository
     Task<long> InserirAsync(PapelDto papel, CancellationToken ct);
     Task<bool> AtualizarAsync(PapelDto papel, CancellationToken ct);
 
+    /// <summary>Faz parte de alguma composição de chapa.</summary>
+    Task<bool> EmComposicaoAsync(long id, CancellationToken ct);
+    /// <summary>Quilos usados neste pedido, pelo que foi registrado nas bobinas.</summary>
+    Task<IReadOnlyDictionary<long, int>> UsadoNoPedidoAsync(long pedidoId, CancellationToken ct);
+
     Task<Pagina<BobinaDto>> BobinasAsync(long? papelId, string? busca, bool vazias, Paginacao pagina, CancellationToken ct);
     Task<BobinaDto?> BobinaAsync(long id, CancellationToken ct);
     Task<IReadOnlyList<MovimentoBobinaDto>> MovimentosAsync(long bobinaId, CancellationToken ct);
@@ -172,6 +177,8 @@ public sealed class PapelHandler(IPapelRepository papeis, IBloqueioRepository bl
         var papel = c.Papel with { Codigo = c.Papel.Codigo.Trim().ToUpperInvariant(), Descricao = c.Papel.Descricao.Trim() };
         if (await papeis.CodigoEmUsoAsync(papel.Codigo, papel.Id == 0 ? null : papel.Id, ct)) return Erro.Conflito("codigo_em_uso", "Já existe um papel com este código.");
         if (papel.Id == 0) return await papeis.InserirAsync(papel, ct);
+        if (await papeis.ObterAsync(papel.Id, ct) is { } atual && (atual.Uso, atual.Largura) != (papel.Uso, papel.Largura) && await papeis.EmComposicaoAsync(papel.Id, ct))
+            return Erro.Regra("papel_em_composicao", "Este papel faz parte de uma composição de chapa: o uso e a largura não podem mudar. Cadastre outro papel.");
         return await papeis.AtualizarAsync(papel, ct) ? papel.Id : Erro.NaoEncontrado("Papel");
     }
 

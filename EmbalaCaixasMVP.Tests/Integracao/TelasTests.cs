@@ -95,6 +95,11 @@ public sealed partial class TelasTests
         await http.EnviarAsync<Nada>(Post, $"bobinas/{bobina}/bloqueio", new BloquearBobina(bobina, "Borda amassada"));
         var outroLote = await fabrica.Api.SqlAsync<long>("select min(lote_id) from pedido_lote");
 
+        long tinta = await fabrica.Api.SqlAsync<long>("select min(id) from tinta"), faca = await fabrica.Api.SqlAsync<long>("select min(id) from ferramenta");
+        await http.EnviarAsync<Nada>(Post, $"ferramentas/{faca}/revisao");
+        await http.EnviarAsync<Nada>(HttpMethod.Put, $"ferramentas/{faca}/situacao", new MudarSituacaoFerramenta(faca, SituacaoFerramenta.MANUTENCAO));
+        await http.EnviarAsync<Nada>(Post, "producao/programacao");
+
         long[] pedidos = [semEstoque, .. paraViagem, rascunho, confirmado, paletizado, cancelado, entregue, expedido, incompleto], comCarga = [paletizado, entregue, expedido, incompleto];
         var exemplos = new Dictionary<string, string[]>
         {
@@ -116,6 +121,13 @@ public sealed partial class TelasTests
             ["/Estoque/Papel/Bobina"] = [$"/Estoque/Papel/Bobina/{bobina}", $"/Estoque/Papel/Bobina/{await fabrica.Api.SqlAsync<long>("select min(id) from bobina where saldo_kg > 0")}"],
             ["/Estoque/Reposicao"] = ["/Estoque/Reposicao", "/Estoque/Reposicao?tudo=true"],
             ["/Estoque/Contagens/Ver"] = [.. contagens.Select(c => $"/Estoque/Contagens/{c}")],
+            ["/Estoque/Etiquetas"] = [$"/Estoque/Etiquetas?Tipo=LOTE&Id={lote}", $"/Estoque/Etiquetas?Tipo=LOTE&Id={lote}&Quantidade=3&Formato=FOLHA", $"/Estoque/Etiquetas?Tipo=BOBINA&Id={bobina}", $"/Estoque/Etiquetas?Tipo=PRODUTO&Id={caixa}", $"/Estoque/Etiquetas?Tipo=TINTA&Id={tinta}", $"/Estoque/Etiquetas?Tipo=FERRAMENTA&Id={faca}"],
+            ["/Estoque/Ler"] = ["/Estoque/Ler", "/Estoque/Ler?codigo=naoexiste", "/e/L999999"],
+            ["/Estoque/Papel/Composicao"] = ["/Estoque/Papel/Composicao", $"/Estoque/Papel/Composicao/{await fabrica.Api.SqlAsync<long>("select min(id) from composicao")}"],
+            ["/Estoque/Tintas/Editar"] = ["/Estoque/Tintas/Editar", $"/Estoque/Tintas/Editar/{tinta}"],
+            ["/Estoque/Tintas/Ver"] = [$"/Estoque/Tintas/{tinta}"],
+            ["/Producao/Ferramentas/Editar"] = ["/Producao/Ferramentas/Editar", $"/Producao/Ferramentas/Editar/{faca}"],
+            ["/Producao/Ferramentas/Ver"] = [$"/Producao/Ferramentas/{faca}"],
             ["/Caixas/Editar"] = ["/Caixas/Editar", $"/Caixas/Editar/{caixa}"],
             ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}", $"/Clientes/Editar/{anonimo}"],
             ["/Veiculos/Editar"] = ["/Veiculos/Editar", $"/Veiculos/Editar/{van}"],
@@ -144,8 +156,8 @@ public sealed partial class TelasTests
         // O operador trabalha sem os cadastros técnicos nem os ajustes.
         await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
         using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
-        await AbrirAsync(operador, ["/", "/Conta", "/Privacidade", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Estoque/Papel", "/Estoque/Giro", "/Estoque/Contagens", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Estoque/Lote", "/Estoque/Papel/Bobinas", "/Estoque/Papel/Bobina", "/Estoque/Reposicao", "/Estoque/Contagens/Ver", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
-        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Estoque/Papel/Editar", "/Ajustes/Privacidade", $"/Clientes/Dados/{cliente}", exemplos["/Producao/Horarios"][0] })
+        await AbrirAsync(operador, ["/", "/Conta", "/Privacidade", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Estoque/Papel", "/Estoque/Giro", "/Estoque/Contagens", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", "/Estoque/Papel/Composicoes", "/Estoque/Tintas", "/Producao/Ferramentas", "/Producao/Aparas", "/Producao/Materiais", "/Producao/Programacao", .. new[] { "/Estoque/Etiquetas", "/Estoque/Ler", "/Estoque/Tintas/Ver", "/Producao/Ferramentas/Ver", "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Estoque/Lote", "/Estoque/Papel/Bobinas", "/Estoque/Papel/Bobina", "/Estoque/Reposicao", "/Estoque/Contagens/Ver", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
+        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Estoque/Papel/Editar", "/Estoque/Papel/Composicao", "/Estoque/Tintas/Editar", "/Producao/Ferramentas/Editar", "/Ajustes/Privacidade", $"/Clientes/Dados/{cliente}", exemplos["/Producao/Horarios"][0] })
         {
             using var r = await operador.GetAsync(proibida, Ct);
             Assert.NotEqual(HttpStatusCode.OK, r.StatusCode);
@@ -162,7 +174,7 @@ public sealed partial class TelasTests
     {
         await using var fabrica = await Fabrica.AbrirAsync(demo: false);
         using var admin = await fabrica.EntrarAsync("admin", ApiFixture.SenhaAdmin);
-        await AbrirAsync(admin, [.. fabrica.Telas().Where(t => !t.Rota.Contains('{') && t.Nome is not ("/Entrar" or "/Apoio")).Select(t => $"/{t.Rota}"), "/Pedidos/Editar", "/Caixas/Editar", "/Clientes/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Maquinas/Editar?tipo=EMPILHADOR"]);
+        await AbrirAsync(admin, [.. fabrica.Telas().Where(t => !t.Rota.Contains('{') && t.Nome is not ("/Entrar" or "/Apoio" or "/Estoque/Etiquetas")).Select(t => $"/{t.Rota}"), "/Pedidos/Editar", "/Caixas/Editar", "/Clientes/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Maquinas/Editar?tipo=EMPILHADOR", "/Estoque/Papel/Composicao", "/Estoque/Tintas/Editar", "/Producao/Ferramentas/Editar"]);
     }
 
     // ------------------------------------------------------------ apoio

@@ -27,6 +27,10 @@ public sealed record MaquinaDto
     /// <summary>Velocidade real de trabalho, na unidade do tipo.</summary>
     public int? Velocidade { get; init; }
     public int PreparoMinutos { get; init; }
+    /// <summary>Quando o produto de antes usa o mesmo papel, tinta ou faca. Nulo é igual ao preparo normal.</summary>
+    public int? PreparoParcial { get; init; }
+    /// <summary>A mais, quando a tinta que sai é mais escura que a que entra.</summary>
+    public int LavagemMinutos { get; init; }
     public decimal CustoHora { get; init; }
     /// <summary>Dados técnicos do tipo, só para consulta. As chaves estão em <see cref="CatalogoMaquinas"/>.</summary>
     public Dictionary<string, decimal> Ficha { get; init; } = [];
@@ -35,7 +39,7 @@ public sealed record MaquinaDto
     public bool Ativo { get; init; } = true;
 
     public MaquinaProducao ParaProducao() => new(Id, Nome, Tipo, Operacoes, LarguraMin, LarguraMax, ComprimentoMin, ComprimentoMax, Ondas, Cores, Velocidade, PreparoMinutos, CustoHora, Refile,
-        Ficha.TryGetValue("cortes_largura", out var n) && n >= 1 ? (int)n : null, !Ativo ? "está inativa" : Situacao == SituacaoMaquina.MANUTENCAO ? "está em manutenção" : null, Ativo);
+        Ficha.TryGetValue("cortes_largura", out var n) && n >= 1 ? (int)n : null, !Ativo ? "está inativa" : Situacao == SituacaoMaquina.MANUTENCAO ? "está em manutenção" : null, Ativo, PreparoParcial, LavagemMinutos);
 
     /// <summary>As máquinas que formam etapas, cada linha já limitada pelos conjuntos ativos dela.</summary>
     public static IReadOnlyList<MaquinaProducao> Etapas(IReadOnlyCollection<MaquinaDto> todas)
@@ -80,6 +84,9 @@ public sealed class SalvarMaquinaValidator : AbstractValidator<SalvarMaquina>
         RuleFor(c => c.Maquina.Refile).InclusiveBetween(0, 500).WithName("Refile (mm)");
         RuleFor(c => c.Maquina.Velocidade).InclusiveBetween(1, 1_000_000).WithName("Velocidade");
         RuleFor(c => c.Maquina.PreparoMinutos).InclusiveBetween(0, 1440).WithName("Preparo (min)");
+        RuleFor(c => c.Maquina.PreparoParcial).InclusiveBetween(0, 1440).WithName("Preparo parcial (min)");
+        RuleFor(c => c.Maquina).Must(m => !(m.PreparoParcial > m.PreparoMinutos)).WithName("Preparo parcial").WithMessage("O preparo parcial não pode passar do preparo normal.");
+        RuleFor(c => c.Maquina.LavagemMinutos).InclusiveBetween(0, 1440).WithName("Lavagem (min)");
         RuleFor(c => c.Maquina.CustoHora).InclusiveBetween(0, 99_999).WithName("Custo por hora");
         RuleFor(c => c.Maquina.Cores).InclusiveBetween(0, 12).WithName("Cores");
         RuleFor(c => c.Maquina.Ondas).Must(o => (o & ~OndasAceitas.TODAS) == 0).WithName("Ondas").WithMessage("Há uma onda desconhecida.");

@@ -1,0 +1,49 @@
+@page "/Producao/Programacao"
+@model ProgramacaoModel
+@{
+    ViewData["Title"] = "Sequência sugerida"; var p = Model.Plano; var (antes, depois) = (p.Fila, p.Sugerida); var tem = p.Maquinas.Count > 0;
+    var mudou = p.Trocas > 0 || antes != depois;
+    static string Ganho(decimal a, decimal d) => a == d ? "igual" : $"{Formatos.Minutos(Math.Abs(a - d))} {(d < a ? "a menos" : "a mais")}";
+}
+<div class="cabecalho"><div><h1>Sequência sugerida</h1><p class="apoio">A ordem da fila decide quem recebe o estoque. Aqui o sistema simula em que ordem cada máquina deve trabalhar para atrasar menos e trocar menos de medida, tinta e papel.</p></div>
+    <div class="acoes">@if (tem) { <form method="post" asp-page-handler="Adotar" data-uma-vez data-ocupado="Calculando" data-confirmar="Adotar esta sequência?@(p.Trocas > 0 ? $" {(p.Trocas == 1 ? "1 etapa muda" : $"{p.Trocas} etapas mudam")} de máquina." : "") Ela é calculada de novo agora e vale até você voltar à ordem da fila."><button class="botao principal">Adotar sequência</button></form> }
+        @if (p.SequenciaEm is not null) { <form method="post" asp-page-handler="Voltar" data-uma-vez><button class="botao">Voltar à ordem da fila</button></form> }</div></div>
+@if (p.SequenciaEm is { } em) { <p class="aviso">As máquinas seguem a sequência adotada @em.Hora(). Pedido que entrou depois fica no fim; urgente, na frente. Adote de novo para incluir todos.</p> }
+@if (p.Parados.Count > 0)
+{
+    <div class="aviso falha"><p><strong>Fora da sequência, porque não dá para produzir agora:</strong></p><ul>@foreach (var x in p.Parados) { <li><a href="/Pedidos/@x.PedidoId">Pedido @x.PedidoId</a>, @x.Codigo: @x.Motivo.</li> }</ul></div>
+}
+@if (!tem) { <p class="vazio">Nada para pôr em sequência: a fila está vazia ou tudo o que há nela está parado.</p> }
+else
+{
+    <section class="folha"><h2>O que muda</h2>
+        @if (!mudou) { <p>A ordem da fila já é a melhor que o sistema encontrou.</p> }
+        <div class="rolagem"><table class="lista"><thead><tr><th></th><th class="num">Ordem da fila</th><th class="num">Sugerida</th><th class="num">Diferença</th></tr></thead><tbody>
+            <tr><td><strong>Pedidos com atraso</strong></td><td data-rotulo="Fila" class="num">@antes.Atrasados</td><td data-rotulo="Sugerida" class="num">@depois.Atrasados</td><td data-rotulo="Diferença" class="num">@(antes.Atrasados == depois.Atrasados ? "igual" : $"{Math.Abs(antes.Atrasados - depois.Atrasados)} {(depois.Atrasados < antes.Atrasados ? "a menos" : "a mais")}")</td></tr>
+            <tr><td><strong>Soma dos atrasos</strong><small>em horas de trabalho</small></td><td data-rotulo="Fila" class="num">@Formatos.Minutos(antes.AtrasoMinutos)</td><td data-rotulo="Sugerida" class="num">@Formatos.Minutos(depois.AtrasoMinutos)</td><td data-rotulo="Diferença" class="num">@Ganho(antes.AtrasoMinutos, depois.AtrasoMinutos)</td></tr>
+            <tr><td><strong>Preparo das máquinas</strong></td><td data-rotulo="Fila" class="num">@Formatos.Minutos(antes.PreparoMinutos)</td><td data-rotulo="Sugerida" class="num">@Formatos.Minutos(depois.PreparoMinutos)</td><td data-rotulo="Diferença" class="num">@Ganho(antes.PreparoMinutos, depois.PreparoMinutos)</td></tr>
+            <tr><td><strong>Trabalho total das máquinas</strong></td><td data-rotulo="Fila" class="num">@Formatos.Minutos(antes.TrabalhoMinutos)</td><td data-rotulo="Sugerida" class="num">@Formatos.Minutos(depois.TrabalhoMinutos)</td><td data-rotulo="Diferença" class="num">@Ganho(antes.TrabalhoMinutos, depois.TrabalhoMinutos)</td></tr>
+            <tr><td><strong>Tudo pronto</strong></td><td data-rotulo="Fila" class="num">@antes.Fim.Quando()</td><td data-rotulo="Sugerida" class="num">@depois.Fim.Quando()</td><td class="vazia"></td></tr>
+        </tbody></table></div>
+        <p class="apoio">É uma simulação: supõe que cada máquina tem quem a opere no horário de trabalho dos Ajustes, que uma etapa só começa quando a anterior termina e que as velocidades do cadastro são as reais. Onde há etapas medidas, o tempo é corrigido pelo que aconteceu nos últimos 30 dias.</p>
+    </section>
+    @foreach (var m in p.Maquinas)
+    {
+        <section class="folha"><div><h2>@m.Nome</h2>@if (m.Correcao != 1) { <p class="apoio">Tempo corrigido para @m.Correcao.Pct() do cadastro, pelo que foi medido.</p> }</div>
+            <div class="rolagem"><table class="lista"><thead><tr><th>Começa</th><th>Termina</th><th>Pedido</th><th>Produto</th><th>Operação</th><th>Preparo</th></tr></thead><tbody>
+            @foreach (var t in m.Tarefas)
+            {
+                <tr><td data-rotulo="Começa">@(t.EmAndamento ? "em andamento" : t.Inicio.Quando())</td><td data-rotulo="Termina">@t.Fim.HoraDesde(t.Inicio)</td><td data-rotulo="Pedido"><a href="/Pedidos/@t.PedidoId#processo"><strong>@t.PedidoId</strong></a><small>@t.Cliente</small>@if (t.Urgente) { <small class="alerta">Urgente</small> }</td><td data-rotulo="Produto"><strong>@t.Codigo</strong></td>
+                    <td data-rotulo="Operação"><span>@t.Operacoes.Texto()</span>@if (t.Vinha is not null) { <small class="andando">sai da @t.Vinha</small> }</td>
+                    <td data-rotulo="Preparo"><span>@(t.EmAndamento ? "já feito" : t.PreparoMinutos == 0 ? "nenhum" : Formatos.Minutos(t.PreparoMinutos))</span>@if (!t.EmAndamento && t.Preparo != TipoPreparo.COMPLETO) { <small class="andando">@(t.Preparo == TipoPreparo.NENHUM ? "continua igual" : "só parte muda")</small> }@if (t.Lavagem) { <small>com lavagem da tinta</small> }</td></tr>
+            }
+            </tbody></table></div></section>
+    }
+    <section class="folha"><h2>Quando cada pedido fica pronto</h2>
+        <div class="rolagem"><table class="lista"><thead><tr><th>Pedido</th><th>Entregar até</th><th>Na ordem da fila</th><th>Na sugerida</th></tr></thead><tbody>
+            @foreach (var x in p.Pedidos) { <tr><td data-rotulo="Pedido"><a href="/Pedidos/@x.PedidoId"><strong>@x.PedidoId</strong></a><small>@x.Cliente</small></td><td data-rotulo="Entregar até">@x.EntregarAte.Dia()@if (x.Urgente) { <small class="alerta">Urgente</small> }</td><td data-rotulo="Na fila"><span>@x.NaFila.Quando()</span>@if (x.AtrasaNaFila) { <small class="alerta">atrasa</small> }</td><td data-rotulo="Na sugerida"><strong>@x.Sugerido.Quando()</strong>@if (x.Atrasa) { <small class="alerta">atrasa</small> }</td></tr> }
+        </tbody></table></div>
+        <p class="apoio">O prazo é ter tudo pronto quando começa o turno do dia da entrega. Urgente passa na frente, mesmo com folga no prazo.</p>
+    </section>
+}
+@if (p.Avisos.Count > 0) { <details class="folha"><summary>O que falta no cadastro para a sugestão ficar melhor</summary><ul class="marcadores">@foreach (var a in p.Avisos) { <li>@a</li> }</ul></details> }

@@ -1,0 +1,20 @@
+@page "/Producao/Ferramentas"
+@model FerramentasModel
+@{ ViewData["Title"] = "Facas e clichês"; }
+<div class="cabecalho"><div><h1>Facas e clichês</h1><p class="apoio">Onde cada um está e quanto já trabalhou desde a última revisão.</p></div>@if (Model.Administra) { <a class="botao principal" href="/Producao/Ferramentas/Editar">@Icones.Svg("plus")Nova faca ou clichê</a> }</div>
+<form class="filtros" method="get"><campo asp-for="Busca" rotulo="Código, produto ou lugar" tipo="search" /><campo asp-for="Inativas" rotulo="Mostrar inativas" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">@(Model.Busca is null ? "Nenhuma faca ou clichê no cadastro." : "Nada encontrado.")</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Código</th><th>Tipo</th><th>Produtos</th><th>Lugar</th><th>Situação</th><th class="num">Batidas</th></tr></thead>
+        <tbody>
+        @foreach (var f in Model.Lista)
+        {
+            <tr class="@(f.Ativo ? null : "inativo")"><td data-rotulo="Código"><a href="/Producao/Ferramentas/@f.Id"><strong>@f.Codigo</strong></a><small>@f.Descricao@(f.Ativo ? "" : ", inativa")</small></td><td data-rotulo="Tipo">@f.Tipo.Rotulo()</td><td data-rotulo="Produtos">@(f.Codigos.Count == 0 ? "–" : string.Join(", ", f.Codigos))</td>
+                <td data-rotulo="Lugar">@(f.Endereco ?? "–")</td><td data-rotulo="Situação"><span class="@(f.Situacao == SituacaoFerramenta.MANUTENCAO ? "alerta" : null)">@f.Situacao.Rotulo()</span>@if (f.RevisaoVencida) { <small class="alerta">Passou da hora de revisar</small> }</td>
+                <td data-rotulo="Batidas" class="num">@f.Batidas.Qtd()@if (f.VidaBatidas is { } v) { <small>de @v.Qtd()</small> }</td></tr>
+        }
+        </tbody>
+    </table></div>
+}

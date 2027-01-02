@@ -60,7 +60,7 @@ public sealed record ProcessoProduto(long CaixaId, string Codigo, string Descric
 public sealed record ProcessoPedido(long PedidoId, bool Gravado, IReadOnlyList<ProcessoProduto> Produtos);
 
 /// <param name="DecorridoMinutos">Trabalhado desde o início, sem as pausas, quando a etapa está em andamento.</param>
-public sealed record TarefaMaquina(long PedidoId, string Cliente, DateOnly? EntregarAte, bool Urgente, long CaixaId, string Codigo, Operacao Operacoes, int Ordem, int Quantidade, UnidadeProduto Unidade, decimal PreparoMinutos, decimal ProducaoMinutos, RegistroEtapa? Registro, decimal DecorridoMinutos, AcoesEtapa Acoes)
+public sealed record TarefaMaquina(long PedidoId, string Cliente, DateOnly? EntregarAte, bool Urgente, long CaixaId, string Codigo, Operacao Operacoes, int Ordem, int Quantidade, UnidadeProduto Unidade, decimal PreparoMinutos, decimal ProducaoMinutos, RegistroEtapa? Registro, decimal DecorridoMinutos, AcoesEtapa Acoes, int? Sequencia = null)
 {
     /// <summary>O que falta: o previsto, menos o que já passou.</summary>
     public decimal Minutos => Math.Max(0, PreparoMinutos + ProducaoMinutos - DecorridoMinutos);
@@ -81,8 +81,9 @@ public sealed record CargaMaquina(long Id, string Nome, TipoMaquina Tipo, string
 
 public sealed record PendenciaProcesso(long PedidoId, string Cliente, string Codigo, Operacao Operacoes, string Problema);
 
-/// <param name="Maquinas">Na ordem do processo. As tarefas seguem a ordem da fila.</param>
-public sealed record CargaDasMaquinas(IReadOnlyList<CargaMaquina> Maquinas, IReadOnlyList<PendenciaProcesso> Pendencias);
+/// <param name="Maquinas">Na ordem do processo. As tarefas seguem a sequência adotada ou, sem ela, a ordem da fila.</param>
+/// <param name="SequenciaEm">Quando alguém adotou a sequência sugerida. Nulo segue a fila.</param>
+public sealed record CargaDasMaquinas(IReadOnlyList<CargaMaquina> Maquinas, IReadOnlyList<PendenciaProcesso> Pendencias, DateTime? SequenciaEm = null);
 
 public sealed record EtapaGravada
 {
@@ -102,6 +103,8 @@ public sealed record EtapaGravada
     public string? ConcluidaPor { get; init; }
     /// <summary>Em pausa para outro pedido passar na frente.</summary>
     public bool MaquinaLivre { get; init; }
+    /// <summary>Lugar na máquina, quando a sequência sugerida foi adotada.</summary>
+    public int? Sequencia { get; init; }
     public bool Corrigida { get; init; }
     public IReadOnlyList<PausaEtapa> Pausas { get; init; } = [];
     public bool Aberta => IniciadaEm is not null && ConcluidaEm is null;
@@ -140,6 +143,9 @@ public interface IProcessoRepository
     /// <summary>Apaga o último registro da etapa: o fim, a pausa de agora ou o início, com as pausas e correções que teve.</summary>
     Task DesfazerAsync(EtapaGravada etapa, CancellationToken ct);
     Task ApagarAsync(long pedidoId, CancellationToken ct);
+    /// <summary>Troca a sequência de todas as máquinas, da primeira etapa para a última. Vazia volta à ordem da fila.</summary>
+    Task SequenciarAsync(IReadOnlyList<(long PedidoId, long CaixaId, int Ordem)> etapas, CancellationToken ct);
+    Task<DateTime?> SequenciaEmAsync(CancellationToken ct);
     /// <summary>Etapas que ocuparam a máquina em algum momento deste intervalo, de qualquer pedido.</summary>
     Task<IReadOnlyList<EtapaGravada>> DaMaquinaAsync(long maquinaId, DateTime de, DateTime ate, CancellationToken ct);
     /// <summary>Grava as horas novas da etapa e das pausas.</summary>
@@ -205,7 +211,7 @@ public sealed class ProcessoServico(IMaquinaRepository maquinas, IProcessoReposi
             _ => c is { ChapaComprimento: { } x, ChapaLargura: { } y } ? (x, y) : null
         };
         return new(ProdutoFabricado.OperacoesDe(c.Modelo, c.CoresImpressao, c.Fechamento, c.Paletizar), c.Onda, chapa?.Item1, chapa?.Item2, c.Modelo != ModeloCaixa.MALETA,
-            c.Modelo == ModeloCaixa.CORTE_VINCO ? c.PecasPorChapa : 1, c.CoresImpressao, c.CaixasPorFardo, c.FardoComprimento, c.FardoLargura, c.AreaM2);
+            c.Modelo == ModeloCaixa.CORTE_VINCO ? c.PecasPorChapa : 1, c.CoresImpressao, c.CaixasPorFardo, c.FardoComprimento, c.FardoLargura, c.AreaM2, c.PapelLargura);
     }
 
     /// <summary>Guarda o processo de cada produto do pedido, quando ele entra na fila.</summary>
@@ -234,6 +240,26 @@ public sealed class ProcessoServico(IMaquinaRepository maquinas, IProcessoReposi
         var fixas = Fixas(atuais);
         await processos.GravarAsync(pedidoId, caixa.Id, atuais is [var e, ..] ? e.Rodada : 1, fixas, Processo.Montar(Resto(Produto(caixa), atuais.Take(fixas)), fardos, Ativas(await MaquinasAsync(ct))), ct);
     }
+
+    /// <summary>Outros caminhos para o que não começou, trocando uma máquina por vez. O que uma pessoa escolheu fica.</summary>
+    public static IReadOnlyList<IReadOnlyList<Etapa>> Alternativas(CaixaDto caixa, int fardos, IReadOnlyList<MaquinaProducao> todas, IReadOnlyList<EtapaGravada> atuais, IReadOnlyList<long?> agora)
+    {
+        var (inicio, disponiveis) = (Fixas(atuais), Ativas(todas));
+        var resto = Resto(Produto(caixa), atuais.Take(inicio));
+        var escolhidas = atuais.Skip(inicio).Where(e => e.MaquinaId is not null).SelectMany(e => e.Escolhida.Separar().Select(o => (o, e.MaquinaId!.Value))).ToDictionary(x => x.o, x => x.Value);
+        var (caminhos, vistos) = (new List<IReadOnlyList<Etapa>>(), new HashSet<string> { string.Join(',', agora) });
+        foreach (var o in resto.Operacoes.Where(o => !escolhidas.ContainsKey(o)))
+            foreach (var m in disponiveis.Where(m => m.Operacoes.HasFlag(o)))
+            {
+                var etapas = Processo.Montar(resto, fardos, disponiveis, new Dictionary<Operacao, long>(escolhidas) { [o] = m.Id });
+                if (etapas.Any(e => e.Problema is not null) || !vistos.Add(string.Join(',', etapas.Select(e => e.MaquinaId)))) continue;
+                caminhos.Add([.. etapas.Select(e => e with { Escolhida = escolhidas.Keys.Where(k => e.Operacoes.HasFlag(k)).Aggregate(Operacao.NENHUMA, (a, k) => a | k) })]);
+            }
+        return caminhos;
+    }
+
+    public Task GravarCaminhoAsync(long pedidoId, long caixaId, IReadOnlyList<EtapaGravada> atuais, IReadOnlyList<Etapa> etapas, CancellationToken ct) =>
+        processos.GravarAsync(pedidoId, caixaId, atuais is [var e, ..] ? e.Rodada : 1, Fixas(atuais), etapas, ct);
 
     public async Task NovaPassadaAsync(long pedidoId, CaixaDto caixa, int fardos, int rodada, CancellationToken ct) =>
         await processos.GravarAsync(pedidoId, caixa.Id, rodada, 0, Processo.Montar(Produto(caixa), fardos, Ativas(await MaquinasAsync(ct))), ct);
@@ -334,6 +360,7 @@ public sealed class ProcessosHandler(ProcessoServico servico, IProcessoRepositor
         var gravadas = (await processos.ListarAsync([.. naFila.Select(p => p.Id)], ct)).ToLookup(e => (e.PedidoId, e.CaixaId));
         var tarefas = new Dictionary<long, List<TarefaMaquina>>();
         var pendencias = new List<PendenciaProcesso>();
+        var preparos = new Dictionary<(long Maquina, long Pedido, long Caixa, int Ordem), decimal>();
         // O que está em andamento vem primeiro, mesmo de um pedido que já saiu da fila: a máquina continua ocupada.
         var abertas = await processos.AbertasAsync(ct);
         var dasAbertas = (await processos.ListarAsync([.. abertas.Select(a => a.PedidoId).Distinct()], ct)).ToLookup(e => (e.PedidoId, e.CaixaId));
@@ -355,13 +382,27 @@ public sealed class ProcessosHandler(ProcessoServico servico, IProcessoRepositor
                     if (e.Problema is not null) pendencias.Add(new(p.Id, p.Cliente, x.Codigo, e.Operacoes, e.Maquina is null ? e.Problema : $"{e.Maquina}: {e.Problema}"));
                     if (e.MaquinaId is not { } id || e.Problema is not null || e.Registro is not null) continue;
                     if (!tarefas.TryGetValue(id, out var lista)) tarefas[id] = lista = [];
+                    var lugar = ProcessoServico.Atuais(gravadas[(p.Id, f.CaixaId)]).ElementAtOrDefault(e.Ordem - 1)?.Sequencia;
                     // O mesmo produto para vários pedidos sai em uma preparação só.
-                    lista.Add(new(p.Id, p.Cliente, p.EntregarAte, p.Urgente, x.CaixaId, x.Codigo, e.Operacoes, e.Ordem, e.Quantidade, e.Unidade, lista.Any(t => t.CaixaId == x.CaixaId && t.Operacoes == e.Operacoes && t.Registro?.Pausa?.Motivo != MotivoPausa.OUTRO_PEDIDO) ? 0 : e.PreparoMinutos, e.ProducaoMinutos, null, 0, ocupadas.Contains(id) ? AcoesEtapa.NENHUMA : e.Acoes));
+                    lista.Add(new(p.Id, p.Cliente, p.EntregarAte, p.Urgente, x.CaixaId, x.Codigo, e.Operacoes, e.Ordem, e.Quantidade, e.Unidade, lista.Any(t => t.CaixaId == x.CaixaId && t.Operacoes == e.Operacoes && t.Registro?.Pausa?.Motivo != MotivoPausa.OUTRO_PEDIDO) ? 0 : e.PreparoMinutos, e.ProducaoMinutos, null, 0, ocupadas.Contains(id) ? AcoesEtapa.NENHUMA : e.Acoes, lugar));
+                    preparos[(id, p.Id, x.CaixaId, e.Ordem)] = e.PreparoMinutos;
                 }
             }
+        var sequencia = await processos.SequenciaEmAsync(ct);
+        if (sequencia is not null) foreach (var (id, lista) in tarefas) tarefas[id] = EmSequencia(id, lista);
         var historico = (await processos.HistoricoAsync(30, ct)).ToDictionary(h => h.MaquinaId);
         var paradas = (await processos.ParadasAsync(30, ct)).ToLookup(p => p.MaquinaId);
-        return new CargaDasMaquinas([.. todas.Where(m => m.Ativa || tarefas.ContainsKey(m.Id) || historico.ContainsKey(m.Id) || paradas.Contains(m.Id)).OrderBy(m => m.Tipo).ThenBy(m => m.Nome).Select(m => new CargaMaquina(m.Id, m.Nome, m.Tipo, m.Parada, tarefas.GetValueOrDefault(m.Id) ?? [], historico.GetValueOrDefault(m.Id), [.. paradas[m.Id].OrderByDescending(p => p.Minutos)]))], pendencias);
+        return new CargaDasMaquinas([.. todas.Where(m => m.Ativa || tarefas.ContainsKey(m.Id) || historico.ContainsKey(m.Id) || paradas.Contains(m.Id)).OrderBy(m => m.Tipo).ThenBy(m => m.Nome).Select(m => new CargaMaquina(m.Id, m.Nome, m.Tipo, m.Parada, tarefas.GetValueOrDefault(m.Id) ?? [], historico.GetValueOrDefault(m.Id), [.. paradas[m.Id].OrderByDescending(p => p.Minutos)]))], pendencias, sequencia);
+
+        // Urgente que entrou depois da sequência vem na frente dela; o resto do que é novo, no fim.
+        List<TarefaMaquina> EmSequencia(long maquina, List<TarefaMaquina> lista)
+        {
+            List<TarefaMaquina> ordem = [.. lista.OrderBy(t => t.Registro is not null ? 0 : t.Sequencia is not null ? 2 : t.Urgente ? 1 : 3).ThenBy(t => t.Sequencia ?? 0)];
+            for (var i = 0; i < ordem.Count; i++)
+                if (ordem[i].Registro is null)
+                    ordem[i] = ordem[i] with { PreparoMinutos = i > 0 && ordem[i - 1].CaixaId == ordem[i].CaixaId && ordem[i - 1].Operacoes == ordem[i].Operacoes ? 0 : preparos[(maquina, ordem[i].PedidoId, ordem[i].CaixaId, ordem[i].Ordem)] };
+            return ordem;
+        }
     }
 
     public async Task<Resultado<Nada>> Handle(TrocarMaquina c, CancellationToken ct)

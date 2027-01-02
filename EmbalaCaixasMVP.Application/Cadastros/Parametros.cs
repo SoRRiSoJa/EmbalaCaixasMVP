@@ -1,3 +1,6 @@
+using EmbalaCaixasMVP.Domain.Cadastros;
+using EmbalaCaixasMVP.Domain.Producao;
+
 namespace EmbalaCaixasMVP.Application.Cadastros;
 
 /// <summary>Dados da fábrica e padrões do cálculo de carga. Medidas em milímetros.</summary>
@@ -31,6 +34,20 @@ public sealed record ParametrosDto
     public TimeOnly SaidaDe { get; init; } = new(7, 0);
     public TimeOnly SaidaAte { get; init; } = new(18, 0);
     public IReadOnlyList<PrecoOnda> Precos { get; init; } = [];
+    /// <summary>Endereço que os celulares da fábrica usam, para o QR Code das etiquetas. Nulo usa o da página que imprimiu.</summary>
+    public string? EnderecoSistema { get; init; }
+    /// <summary>Metros de miolo em cada metro de chapa.</summary>
+    public decimal FatorE { get; init; } = 1.28m;
+    public decimal FatorB { get; init; } = 1.33m;
+    public decimal FatorC { get; init; } = 1.43m;
+    /// <summary>Papel a mais para cobrir acerto, defeito e refugo.</summary>
+    public decimal PerdaPapelPct { get; init; } = 5;
+    public TimeOnly ProducaoInicio { get; init; } = new(7, 0);
+    public decimal ProducaoHoras { get; init; } = 8;
+    public DiasSemana ProducaoDias { get; init; } = DiasSemana.SEGUNDA | DiasSemana.TERCA | DiasSemana.QUARTA | DiasSemana.QUINTA | DiasSemana.SEXTA;
+
+    internal FatoresOnda Fatores => new(FatorE, FatorB, FatorC);
+    internal Expediente Expediente => new(ProducaoInicio, ProducaoHoras, ProducaoDias);
 }
 
 /// <summary>Preço de tabela do papelão, por metro quadrado.</summary>
@@ -69,6 +86,13 @@ public sealed class SalvarParametrosValidator : AbstractValidator<SalvarParametr
         RuleFor(c => c.Dados.MinutosCemFardos).InclusiveBetween(0, 600).WithName("Minutos para descarregar 100 fardos");
         RuleFor(c => c.Dados.JornadaHoras).InclusiveBetween(1, 240).WithName("Duração máxima da viagem (horas)");
         RuleFor(c => c.Dados.SaidaAte).GreaterThanOrEqualTo(c => c.Dados.SaidaDe).WithMessage("A última saída não pode ser antes da primeira.");
+        RuleFor(c => c.Dados.EnderecoSistema).MaximumLength(200).Must(e => Uri.TryCreate(e, UriKind.Absolute, out var u) && u.Scheme is "http" or "https").When(c => !string.IsNullOrWhiteSpace(c.Dados.EnderecoSistema)).WithMessage("O endereço do sistema começa com http:// ou https://.");
+        RuleFor(c => c.Dados.FatorE).InclusiveBetween(1, 2).WithName("Ondulação da onda E");
+        RuleFor(c => c.Dados.FatorB).InclusiveBetween(1, 2).WithName("Ondulação da onda B");
+        RuleFor(c => c.Dados.FatorC).InclusiveBetween(1, 2).WithName("Ondulação da onda C");
+        RuleFor(c => c.Dados.PerdaPapelPct).InclusiveBetween(0, 50).WithName("Perda prevista (%)");
+        RuleFor(c => c.Dados.ProducaoHoras).InclusiveBetween(1, 24).WithName("Horas de produção por dia");
+        RuleFor(c => c.Dados.ProducaoDias).Must(d => d is > DiasSemana.NENHUM and <= DiasSemana.TODOS).WithMessage("Marque ao menos um dia de produção.");
         RuleForEach(c => c.Dados.Precos).ChildRules(p => { p.RuleFor(x => x.Onda).IsInEnum(); p.RuleFor(x => x.PrecoM2).GreaterThan(0).LessThanOrEqualTo(99_999).WithName("Preço por m²"); });
     }
 }
@@ -88,7 +112,7 @@ public sealed class ParametrosHandler(IParametrosRepository parametros, IConsult
             var endereco = await ceps.BuscarAsync(novo.Cep, ct);
             novo = novo with { Latitude = endereco?.Latitude, Longitude = endereco?.Longitude };
         }
-        await parametros.SalvarAsync(novo, ct);
+        await parametros.SalvarAsync(novo with { EnderecoSistema = novo.EnderecoSistema?.Trim().TrimEnd('/') }, ct);
         return Nada.Valor;
     }
 }

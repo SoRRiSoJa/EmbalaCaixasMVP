@@ -1,0 +1,14 @@
+@page "/Estoque/Ler"
+@model LerModel
+@{ ViewData["Title"] = "Ler etiqueta"; }
+<div><h1>Ler etiqueta</h1><p class="apoio">Passe o leitor no código de barras ou digite o número do lote, da bobina, da faca, do clichê, da tinta ou do produto. No celular, aponte a câmera para o QR Code: ele abre o cadastro direto.</p></div>
+<form class="filtros" method="get" action="/Estoque/Ler"><div class="campo"><label for="codigo">Código</label><input id="codigo" name="codigo" maxlength="300" value="@Model.Codigo" autocomplete="off" autofocus data-selecionar></div><button class="botao principal">@Icones.Svg("search")Abrir</button></form>
+<partial name="_Erros" />
+@if (Model.Codigo is { Length: > 0 } && Model.Achados.Count == 0 && ModelState.IsValid) { <p class="aviso falha" role="status">Nada encontrado com <strong>@Model.Codigo</strong>.</p> }
+@if (Model.Achados.Count > 1)
+{
+    <p>Há mais de um cadastro com este código. Qual deles?</p>
+    <div class="rolagem"><table class="lista"><thead><tr><th>Código</th><th>O que é</th><th>Descrição</th></tr></thead><tbody>
+        @foreach (var i in Model.Achados) { <tr><td data-rotulo="Código"><a href="@LerModel.Abrir(i)"><strong>@i.Codigo</strong></a></td><td data-rotulo="O que é">@i.Tipo.Rotulo()</td><td data-rotulo="Descrição">@i.Descricao</td></tr> }
+    </tbody></table></div>
+}

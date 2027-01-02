@@ -1,7 +1,9 @@
 @page "/Producao/Maquinas"
 @model CargaDasMaquinasModel
 @{ ViewData["Title"] = "Trabalho por máquina"; var c = Model.Carga; var comTarefa = c.Maquinas.Where(m => m.Tarefas.Count > 0).ToList(); var livres = c.Maquinas.Where(m => m.Tarefas.Count == 0).ToList(); var medidas = c.Maquinas.Where(m => m.Historico is not null).ToList(); var maior = Math.Max(1, comTarefa.Select(m => m.Minutos).DefaultIfEmpty(1).Max()); }
-<div><h1>Trabalho por máquina</h1><p class="apoio">O que falta produzir para os pedidos da fila, em cada máquina. Registre aqui o início, as pausas e o fim de cada etapa. Os tempos são os previstos pelo cadastro.</p></div>
+<div><h1>Trabalho por máquina</h1><p class="apoio">O que falta produzir para os pedidos da fila, em cada máquina. Registre aqui o início, as pausas e o fim de cada etapa. Os tempos são os previstos pelo cadastro, com o preparo completo.</p></div>
+@if (c.SequenciaEm is { } em) { <p class="aviso">Na ordem da sequência adotada @em.Hora(). <a href="/Producao/Programacao">Calcular de novo ou voltar à ordem da fila</a></p> }
+else if (comTarefa.Any(m => m.Tarefas.Count > 1)) { <p class="aviso">Na ordem da fila. <a href="/Producao/Programacao">Ver a sequência sugerida</a></p> }
 @if (c.Maquinas.Count == 0) { <p class="vazio">Cadastre as máquinas para ver o trabalho de cada uma. <a href="/Maquinas">Ver máquinas</a></p> }
 @if (c.Pendencias.Count > 0)
 {

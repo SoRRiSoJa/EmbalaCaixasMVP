@@ -80,36 +80,62 @@ public sealed class CaixaRepository(SessaoDb db) : ICaixaRepository
     internal const string Colunas = """
         c.id, c.codigo, c.descricao, c.onda, c.comprimento, c.largura, c.altura, c.gramatura, c.caixas_por_fardo, c.fardo_comprimento, c.fardo_largura, c.fardo_altura, c.fardo_peso,
         c.empilhamento_maximo::int as empilhamento_maximo, c.pode_tombar, c.ativo, c.modelo, c.cor, c.resina, c.preco,
-        c.cores_impressao, c.fechamento, c.chapa_comprimento, c.chapa_largura, c.pecas_por_chapa, c.paletizar, c.estoque_minimo, c.reposicao_dias
+        c.cores_impressao, c.fechamento, c.chapa_comprimento, c.chapa_largura, c.pecas_por_chapa, c.paletizar, c.estoque_minimo, c.reposicao_dias,
+        c.composicao_id, (select k.codigo from composicao k where k.id = c.composicao_id) as composicao, (select p.largura from composicao_camada k join papel p on p.id = k.papel_id where k.composicao_id = c.composicao_id and k.ordem = 1) as papel_largura
         """;
 
-    public Task<IReadOnlyList<CaixaDto>> ListarAsync(string? busca, bool inativas, CancellationToken ct) => db.ListarAsync<CaixaDto>(
-        $"select {Colunas} from caixa c where (@inativas or c.ativo) and (@busca::text is null or c.codigo ilike @busca or c.descricao ilike @busca) order by upper(c.codigo)", new { busca = Sql.Contem(busca), inativas }, ct);
+    private sealed record Tinta(long Caixa, int Ordem, long TintaId, decimal CoberturaPct);
 
-    public Task<CaixaDto?> ObterAsync(long id, CancellationToken ct) => db.ObterAsync<CaixaDto>($"select {Colunas} from caixa c where c.id = @id", new { id }, ct);
+    private async Task<IReadOnlyList<CaixaDto>> ComTintasAsync(IReadOnlyList<CaixaDto> lista, CancellationToken ct)
+    {
+        var tintas = (await db.ListarAsync<Tinta>("select caixa_id as caixa, ordem, tinta_id, cobertura_pct from caixa_tinta where caixa_id = any(@ids) order by caixa_id, ordem", new { ids = lista.Select(c => c.Id).ToArray() }, ct)).ToLookup(t => t.Caixa);
+        return tintas.Count == 0 ? lista : [.. lista.Select(c => tintas.Contains(c.Id) ? c with { Tintas = [.. tintas[c.Id].Select(t => new TintaDaCaixa(t.Ordem, t.TintaId, t.CoberturaPct))] } : c)];
+    }
+
+    private async Task GravarTintasAsync(long id, IReadOnlyList<TintaDaCaixa> tintas, CancellationToken ct)
+    {
+        await db.ExecutarAsync("delete from caixa_tinta where caixa_id = @id", new { id }, ct);
+        await db.ExecutarAsync("insert into caixa_tinta (caixa_id, ordem, tinta_id, cobertura_pct) select @id, n.ordem, n.tinta, n.cobertura from unnest(@ordens, @tintas, @coberturas) as n (ordem, tinta, cobertura)",
+            new { id, ordens = tintas.Select(t => t.Ordem).ToArray(), tintas = tintas.Select(t => t.TintaId).ToArray(), coberturas = tintas.Select(t => t.CoberturaPct).ToArray() }, ct);
+    }
+
+    public async Task<IReadOnlyList<CaixaDto>> ListarAsync(string? busca, bool inativas, CancellationToken ct) => await ComTintasAsync(await db.ListarAsync<CaixaDto>(
+        $"select {Colunas} from caixa c where (@inativas or c.ativo) and (@busca::text is null or c.codigo ilike @busca or c.descricao ilike @busca) order by upper(c.codigo)", new { busca = Sql.Contem(busca), inativas }, ct), ct);
+
+    public async Task<CaixaDto?> ObterAsync(long id, CancellationToken ct) => (await ComTintasAsync(await db.ListarAsync<CaixaDto>($"select {Colunas} from caixa c where c.id = @id", new { id }, ct), ct)).FirstOrDefault();
 
     public Task<bool> CodigoEmUsoAsync(string codigo, long? excetoId, CancellationToken ct) => db.ValorAsync<bool>(
         "select exists (select 1 from caixa where upper(codigo) = upper(@codigo) and id is distinct from @excetoId)", new { codigo, excetoId }, ct);
 
-    public Task<long> InserirAsync(CaixaDto caixa, CancellationToken ct) => db.ValorAsync<long>("""
+    public async Task<long> InserirAsync(CaixaDto caixa, CancellationToken ct)
+    {
+        var id = await db.ValorAsync<long>("""
         insert into caixa (codigo, descricao, onda, comprimento, largura, altura, gramatura, caixas_por_fardo, fardo_comprimento, fardo_largura, fardo_altura, fardo_peso, empilhamento_maximo, pode_tombar, ativo, modelo, cor, resina, preco,
-                           cores_impressao, fechamento, chapa_comprimento, chapa_largura, pecas_por_chapa, paletizar, estoque_minimo, reposicao_dias)
+                           cores_impressao, fechamento, chapa_comprimento, chapa_largura, pecas_por_chapa, paletizar, estoque_minimo, reposicao_dias, composicao_id)
         values (@Codigo, @Descricao, @onda, @Comprimento, @Largura, @Altura, @Gramatura, @CaixasPorFardo, @FardoComprimento, @FardoLargura, @FardoAltura, @FardoPeso, @EmpilhamentoMaximo, @PodeTombar, @Ativo, @modelo, @cor, @Resina, @Preco,
-                @CoresImpressao, @fechamento, @ChapaComprimento, @ChapaLargura, @PecasPorChapa, @Paletizar, @EstoqueMinimo, @ReposicaoDias) returning id
+                @CoresImpressao, @fechamento, @ChapaComprimento, @ChapaLargura, @PecasPorChapa, @Paletizar, @EstoqueMinimo, @ReposicaoDias, @ComposicaoId) returning id
         """, Parametros(caixa), ct);
+        await GravarTintasAsync(id, caixa.Tintas, ct);
+        return id;
+    }
 
-    public async Task<bool> AtualizarAsync(CaixaDto caixa, CancellationToken ct) => await db.ExecutarAsync("""
+    public async Task<bool> AtualizarAsync(CaixaDto caixa, CancellationToken ct)
+    {
+        if (await db.ExecutarAsync("""
         update caixa set codigo = @Codigo, descricao = @Descricao, onda = @onda, comprimento = @Comprimento, largura = @Largura, altura = @Altura, gramatura = @Gramatura, caixas_por_fardo = @CaixasPorFardo,
                fardo_comprimento = @FardoComprimento, fardo_largura = @FardoLargura, fardo_altura = @FardoAltura, fardo_peso = @FardoPeso, empilhamento_maximo = @EmpilhamentoMaximo, pode_tombar = @PodeTombar, ativo = @Ativo,
                modelo = @modelo, cor = @cor, resina = @Resina, preco = @Preco,
-               cores_impressao = @CoresImpressao, fechamento = @fechamento, chapa_comprimento = @ChapaComprimento, chapa_largura = @ChapaLargura, pecas_por_chapa = @PecasPorChapa, paletizar = @Paletizar, estoque_minimo = @EstoqueMinimo, reposicao_dias = @ReposicaoDias
+               cores_impressao = @CoresImpressao, fechamento = @fechamento, chapa_comprimento = @ChapaComprimento, chapa_largura = @ChapaLargura, pecas_por_chapa = @PecasPorChapa, paletizar = @Paletizar, estoque_minimo = @EstoqueMinimo, reposicao_dias = @ReposicaoDias, composicao_id = @ComposicaoId
          where id = @Id
-        """, Parametros(caixa), ct) == 1;
+        """, Parametros(caixa), ct) != 1) return false;
+        await GravarTintasAsync(caixa.Id, caixa.Tintas, ct);
+        return true;
+    }
 
     // O Dapper gravaria o enum como número.
     private static DynamicParameters Parametros(CaixaDto c)
     {
-        var p = new DynamicParameters(c);
+        var p = new DynamicParameters(c with { Tintas = [] });
         p.Add("onda", c.Onda.ToString());
         p.Add("modelo", c.Modelo.ToString());
         p.Add("cor", c.Cor.ToString());
@@ -174,7 +200,8 @@ public sealed class ParametrosRepository(SessaoDb db) : IParametrosRepository
 {
     public async Task<ParametrosDto> ObterAsync(CancellationToken ct) => (await db.ObterAsync<ParametrosDto>("""
         select empresa, cep, logradouro, numero, bairro, cidade, uf, latitude, longitude, apoio_minimo_pct::int as apoio_minimo_pct,
-               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg, ipi_pct, velocidade_media, minutos_parada, minutos_cem_fardos, jornada_horas, saida_de, saida_ate from parametros
+               palete_comprimento, palete_largura, palete_altura_base, palete_altura_maxima, palete_peso_kg, palete_carga_kg, ipi_pct, velocidade_media, minutos_parada, minutos_cem_fardos, jornada_horas, saida_de, saida_ate,
+               endereco_sistema, fator_e, fator_b, fator_c, perda_papel_pct, producao_inicio, producao_horas, producao_dias::int as producao_dias from parametros
         """, null, ct))! with
     {
         Precos = [.. (await db.ListarAsync<(string Onda, decimal? Preco)>("select onda, preco_m2 from preco_onda", null, ct)).Select(p => new PrecoOnda(Enum.Parse<TipoOnda>(p.Onda), p.Preco)).OrderBy(p => p.Onda)]
@@ -187,7 +214,8 @@ public sealed class ParametrosRepository(SessaoDb db) : IParametrosRepository
         update parametros set empresa = @Empresa, cep = @Cep, logradouro = @Logradouro, numero = @Numero, bairro = @Bairro, cidade = @Cidade, uf = @Uf, latitude = @Latitude, longitude = @Longitude,
                apoio_minimo_pct = @ApoioMinimoPct, palete_comprimento = @PaleteComprimento, palete_largura = @PaleteLargura, palete_altura_base = @PaleteAlturaBase,
                palete_altura_maxima = @PaleteAlturaMaxima, palete_peso_kg = @PaletePesoKg, palete_carga_kg = @PaleteCargaKg,
-               ipi_pct = @IpiPct, velocidade_media = @VelocidadeMedia, minutos_parada = @MinutosParada, minutos_cem_fardos = @MinutosCemFardos, jornada_horas = @JornadaHoras, saida_de = @SaidaDe, saida_ate = @SaidaAte
-        """, p with { Empresa = p.Empresa.Trim(), Logradouro = Sql.Nulo(p.Logradouro), Numero = Sql.Nulo(p.Numero), Bairro = Sql.Nulo(p.Bairro), Cidade = Sql.Nulo(p.Cidade), Uf = Sql.Nulo(p.Uf) }, ct);
+               ipi_pct = @IpiPct, velocidade_media = @VelocidadeMedia, minutos_parada = @MinutosParada, minutos_cem_fardos = @MinutosCemFardos, jornada_horas = @JornadaHoras, saida_de = @SaidaDe, saida_ate = @SaidaAte,
+               endereco_sistema = @EnderecoSistema, fator_e = @FatorE, fator_b = @FatorB, fator_c = @FatorC, perda_papel_pct = @PerdaPapelPct, producao_inicio = @ProducaoInicio, producao_horas = @ProducaoHoras, producao_dias = @ProducaoDias
+        """, p with { Empresa = p.Empresa.Trim(), Logradouro = Sql.Nulo(p.Logradouro), Numero = Sql.Nulo(p.Numero), Bairro = Sql.Nulo(p.Bairro), Cidade = Sql.Nulo(p.Cidade), Uf = Sql.Nulo(p.Uf), EnderecoSistema = Sql.Nulo(p.EnderecoSistema) }, ct);
     }
 }

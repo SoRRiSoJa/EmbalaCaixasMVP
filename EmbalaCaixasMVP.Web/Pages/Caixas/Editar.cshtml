@@ -33,6 +33,13 @@
         </div></fieldset>
     </section>
     <section class="folha campos">
+        <h2>Papel e tinta</h2>
+        <p class="apoio largo">Para prever o material de cada pedido e deixar juntos, nas máquinas, os produtos que usam o mesmo papel e as mesmas cores.</p>
+        <campo asp-for="Caixa.ComposicaoId" rotulo="Composição da chapa" opcoes="Model.Composicoes" vazio="Não informada" ajuda="Precisa ser da mesma onda do produto." classe="largo" />
+        <fieldset class="largo"><legend>Tintas, na ordem em que imprimem</legend><p class="apoio">A cobertura é a parte da chapa que recebe a tinta: texto e logotipo simples ficam perto de 5 a 15%.</p>
+            <div class="cores">@for (var i = 0; i < Model.Caixa.Tintas.Count; i++) { <div><campo asp-for="Caixa.Tintas[i].TintaId" rotulo="@($"Cor {i + 1}")" opcoes="Model.Tintas" vazio="Nenhuma" /><campo asp-for="Caixa.Tintas[i].Cobertura" rotulo="Cobertura (%)" /></div> }</div></fieldset>
+    </section>
+    <section class="folha campos">
         <h2>Fardo</h2>
         <campo asp-for="Caixa.CaixasPorFardo" rotulo="Peças por fardo" obrigatorio="true" />
         <div class="campo largo"><button type="button" class="botao" data-sugerir>Calcular medidas do fardo</button><small data-sugestao aria-live="polite">Estimativa pela planificação da maleta, com quatro abas em cima e embaixo. Em corte e vinco, a faca muda a medida. Meça um fardo real e corrija.</small></div>

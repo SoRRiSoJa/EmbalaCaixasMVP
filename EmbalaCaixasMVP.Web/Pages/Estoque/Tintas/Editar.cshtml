@@ -1,0 +1,23 @@
+@page "/Estoque/Tintas/Editar/{id:long?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
+@model TintaEditarModel
+@{ ViewData["Title"] = Model.Id is null ? "Nova tinta" : $"Tinta {Model.Tinta.Codigo}"; }
+<a class="volta" href="/Estoque/Tintas">@Icones.Svg("arrow-left")Tintas</a>
+<h1>@ViewData["Title"]</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Tinta</h2>
+        <campo asp-for="Tinta.Codigo" rotulo="Código" obrigatorio="true" ctl-maxlength="20" />
+        <campo asp-for="Tinta.Nome" rotulo="Nome" obrigatorio="true" ctl-maxlength="80" classe="largo" />
+        <campo asp-for="Tinta.Tom" rotulo="Tom" opcoes="TintaEditarModel.OpcoesTom" obrigatorio="true" ajuda="Da mais clara para a mais escura. Trocar de escura para clara pede a lavagem completa do cabeçote; de clara para escura, não." />
+        <campo asp-for="Tinta.Gasto" rotulo="Gasto (g/m²)" ajuda="Para cobrir um metro quadrado por inteiro. Divida os quilos usados em uma tiragem pela área impressa. Em branco, a tinta não entra na previsão." />
+    </section>
+    <section class="folha campos">
+        <h2>Estoque</h2>
+        <campo asp-for="Tinta.Minimo" rotulo="Estoque mínimo (kg)" ajuda="Zero é sem mínimo." />
+        <campo asp-for="Tinta.Endereco" rotulo="Onde fica" ctl-maxlength="20" />
+        <campo asp-for="Tinta.Ativo" rotulo="Em uso" classe="largo" />
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar tinta</button></div>
+</form>

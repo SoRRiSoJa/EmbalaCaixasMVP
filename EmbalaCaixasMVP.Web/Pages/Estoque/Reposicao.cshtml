@@ -11,12 +11,12 @@
     else
     {
         <div class="rolagem"><table class="lista">
-            <thead><tr><th>@(q.Papel ? "Papel" : "Produto")</th><th class="num">@(q.Papel ? "Pode usar" : "Livres")</th><th class="num">Dura cerca de</th>@if (!q.Papel) { <th class="num">Falta na fila</th> }<th class="num">Mínimo</th><th class="num">Sugerido</th><th class="num">@(q.Papel ? "Comprar" : "Produzir")</th></tr></thead>
+            <thead><tr><th>@(q.Papel ? "Papel" : "Produto")</th><th class="num">@(q.Papel ? "Pode usar" : "Livres")</th><th class="num">Dura cerca de</th><th class="num">Falta na fila</th><th class="num">Mínimo</th><th class="num">Sugerido</th><th class="num">@(q.Papel ? "Comprar" : "Produzir")</th></tr></thead>
             <tbody>
             @foreach (var i in q.Itens)
             {
                 <tr><td data-rotulo="@(q.Papel ? "Papel" : "Produto")"><a href="@q.Link(i)"><strong>@i.Codigo</strong></a><small>@i.Descricao</small></td><td data-rotulo="@(q.Papel ? "Pode usar" : "Livres")" class="num @(i.AbaixoDoMinimo ? "alerta" : null)">@q.Qtd(i.Livre)</td>
-                    <td data-rotulo="Dura" class="num">@Dura(i.CoberturaDias)</td>@if (!q.Papel) { <td data-rotulo="Falta na fila" class="num">@(i.Falta == 0 ? "–" : i.Falta.Qtd())</td> }
+                    <td data-rotulo="Dura" class="num">@Dura(i.CoberturaDias)</td><td data-rotulo="Falta na fila" class="num">@(i.Falta == 0 ? "–" : q.Qtd(i.Falta))</td>
                     <td data-rotulo="Mínimo" class="num">@if (q.Administra) { <a href="@q.Editar(i)">@(i.Minimo == 0 ? "definir" : q.Qtd(i.Minimo))<span class="so-leitor"> o mínimo de @i.Codigo</span></a> } else { @(i.Minimo == 0 ? "–" : q.Qtd(i.Minimo)) }</td>
                     <td data-rotulo="Sugerido" class="num">@(i.Sugerido is { } s ? q.Qtd(s) : "pouco histórico")<small>@i.PrazoDias @(i.PrazoDias == 1 ? "dia" : "dias") para repor</small></td><td data-rotulo="@(q.Papel ? "Comprar" : "Produzir")" class="num"><strong>@(i.Repor == 0 ? "–" : q.Qtd(i.Repor))</strong></td></tr>
             }

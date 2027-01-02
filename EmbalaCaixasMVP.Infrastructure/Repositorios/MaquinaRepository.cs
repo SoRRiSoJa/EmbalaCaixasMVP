@@ -8,7 +8,7 @@ public sealed class MaquinaRepository(SessaoDb db) : IMaquinaRepository
 {
     private const string Consulta = """
         select m.id, m.codigo, m.nome, m.tipo, m.linha_id, l.nome as linha, m.fabricante, m.modelo, m.ano, m.operacoes, m.largura_min, m.largura_max, m.comprimento_min, m.comprimento_max, m.refile,
-               m.ondas, m.cores, m.velocidade, m.preparo_minutos, m.custo_hora, m.ficha::text as ficha, m.situacao, m.observacao, m.ativo
+               m.ondas, m.cores, m.velocidade, m.preparo_minutos, m.preparo_parcial, m.lavagem_minutos, m.custo_hora, m.ficha::text as ficha, m.situacao, m.observacao, m.ativo
           from maquina m left join maquina l on l.id = m.linha_id
         """;
 
@@ -27,14 +27,14 @@ public sealed class MaquinaRepository(SessaoDb db) : IMaquinaRepository
         "select exists (select 1 from maquina where upper(codigo) = upper(@codigo) and id is distinct from @excetoId)", new { codigo, excetoId }, ct);
 
     public Task<long> InserirAsync(MaquinaDto maquina, CancellationToken ct) => db.ValorAsync<long>("""
-        insert into maquina (codigo, nome, tipo, linha_id, fabricante, modelo, ano, operacoes, largura_min, largura_max, comprimento_min, comprimento_max, refile, ondas, cores, velocidade, preparo_minutos, custo_hora, ficha, situacao, observacao, ativo)
-        values (@Codigo, @Nome, @tipo, @LinhaId, @fabricante, @modelo, @Ano, @operacoes, @LarguraMin, @LarguraMax, @ComprimentoMin, @ComprimentoMax, @Refile, @ondas, @Cores, @Velocidade, @PreparoMinutos, @CustoHora, @Ficha, @situacao, @observacao, @Ativo)
+        insert into maquina (codigo, nome, tipo, linha_id, fabricante, modelo, ano, operacoes, largura_min, largura_max, comprimento_min, comprimento_max, refile, ondas, cores, velocidade, preparo_minutos, preparo_parcial, lavagem_minutos, custo_hora, ficha, situacao, observacao, ativo)
+        values (@Codigo, @Nome, @tipo, @LinhaId, @fabricante, @modelo, @Ano, @operacoes, @LarguraMin, @LarguraMax, @ComprimentoMin, @ComprimentoMax, @Refile, @ondas, @Cores, @Velocidade, @PreparoMinutos, @PreparoParcial, @LavagemMinutos, @CustoHora, @Ficha, @situacao, @observacao, @Ativo)
         returning id
         """, Parametros(maquina), ct);
 
     public async Task<bool> AtualizarAsync(MaquinaDto maquina, CancellationToken ct) => await db.ExecutarAsync("""
         update maquina set codigo = @Codigo, nome = @Nome, linha_id = @LinhaId, fabricante = @fabricante, modelo = @modelo, ano = @Ano, operacoes = @operacoes, largura_min = @LarguraMin, largura_max = @LarguraMax,
-               comprimento_min = @ComprimentoMin, comprimento_max = @ComprimentoMax, refile = @Refile, ondas = @ondas, cores = @Cores, velocidade = @Velocidade, preparo_minutos = @PreparoMinutos,
+               comprimento_min = @ComprimentoMin, comprimento_max = @ComprimentoMax, refile = @Refile, ondas = @ondas, cores = @Cores, velocidade = @Velocidade, preparo_minutos = @PreparoMinutos, preparo_parcial = @PreparoParcial, lavagem_minutos = @LavagemMinutos,
                custo_hora = @CustoHora, ficha = @Ficha, situacao = @situacao, observacao = @observacao, ativo = @Ativo
          where id = @Id
         """, Parametros(maquina), ct) == 1;
@@ -42,7 +42,7 @@ public sealed class MaquinaRepository(SessaoDb db) : IMaquinaRepository
     private static object Parametros(MaquinaDto m) => new
     {
         m.Id, m.Codigo, m.Nome, tipo = m.Tipo.ToString(), m.LinhaId, fabricante = Sql.Nulo(m.Fabricante), modelo = Sql.Nulo(m.Modelo), m.Ano, operacoes = (int)m.Operacoes, m.LarguraMin, m.LarguraMax, m.ComprimentoMin, m.ComprimentoMax,
-        m.Refile, ondas = (int)m.Ondas, m.Cores, m.Velocidade, m.PreparoMinutos, m.CustoHora, m.Ficha, situacao = m.Situacao.ToString(), observacao = Sql.Nulo(m.Observacao), m.Ativo
+        m.Refile, ondas = (int)m.Ondas, m.Cores, m.Velocidade, m.PreparoMinutos, m.PreparoParcial, m.LavagemMinutos, m.CustoHora, m.Ficha, situacao = m.Situacao.ToString(), observacao = Sql.Nulo(m.Observacao), m.Ativo
     };
 }
 
@@ -76,7 +76,7 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
     }
 
     private Task<IReadOnlyList<EtapaGravada>> EtapasAsync(object ids, CancellationToken ct) => db.ListarAsync<EtapaGravada>("""
-        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por, e.maquina_livre,
+        select e.pedido_id, e.caixa_id, e.rodada, e.ordem, e.operacoes, e.maquina_id, e.escolhida, e.fardos, e.preparo_minutos, e.producao_minutos, e.iniciada_em, i.login as iniciada_por, e.concluida_em, f.login as concluida_por, e.maquina_livre, e.sequencia,
                exists (select 1 from etapa_correcao x where (x.pedido_id, x.caixa_id, x.rodada, x.ordem) = (e.pedido_id, e.caixa_id, e.rodada, e.ordem)) as corrigida
           from pedido_etapa e left join usuario i on i.id = e.iniciada_por left join usuario f on f.id = e.concluida_por
          where e.pedido_id = any(@ids) order by e.pedido_id, e.caixa_id, e.rodada, e.ordem
@@ -165,6 +165,18 @@ public sealed class ProcessoRepository(SessaoDb db) : IProcessoRepository
         select c.registro, c.pausa, c.antes, c.depois, c.motivo, c.corrigida_em, u.login as corrigida_por
           from etapa_correcao c join usuario u on u.id = c.corrigida_por where {Chave} order by c.corrigida_em desc, c.id
         """, new { e.PedidoId, e.CaixaId, e.Rodada, e.Ordem }, ct);
+
+    public async Task SequenciarAsync(IReadOnlyList<(long PedidoId, long CaixaId, int Ordem)> etapas, CancellationToken ct)
+    {
+        await db.ExecutarAsync("update pedido_etapa set sequencia = null where sequencia is not null", null, ct);
+        await db.ExecutarAsync("""
+            update pedido_etapa e set sequencia = n.lugar from unnest(@pedidos, @caixas, @ordens) with ordinality as n (pedido, caixa, ordem, lugar)
+             where (e.pedido_id, e.caixa_id, e.ordem) = (n.pedido, n.caixa, n.ordem) and e.rodada = (select max(x.rodada) from pedido_etapa x where x.pedido_id = e.pedido_id and x.caixa_id = e.caixa_id)
+            """, new { pedidos = etapas.Select(e => e.PedidoId).ToArray(), caixas = etapas.Select(e => e.CaixaId).ToArray(), ordens = etapas.Select(e => e.Ordem).ToArray() }, ct);
+        await db.ExecutarAsync("update parametros set sequencia_em = case when @tem then now() end", new { tem = etapas.Count > 0 }, ct);
+    }
+
+    public Task<DateTime?> SequenciaEmAsync(CancellationToken ct) => db.ObterAsync<DateTime?>("select sequencia_em from parametros", null, ct);
 
     public Task ApagarAsync(long pedidoId, CancellationToken ct) => db.ExecutarAsync("delete from pedido_etapa where pedido_id = @pedidoId", new { pedidoId }, ct);
 }

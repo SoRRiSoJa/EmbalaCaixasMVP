@@ -2,7 +2,7 @@
 @model LoteModel
 @{ var l = Model.Detalhe.Lote; ViewData["Title"] = $"Lote {l.Numero}"; var livre = l.Bloqueio is null ? l.Saldo - l.Reservado : 0; }
 <a class="volta" href="/Estoque/Lotes?caixa=@l.CaixaId">@Icones.Svg("arrow-left")Lotes de @l.Codigo</a>
-<div><h1>Lote @l.Numero</h1><p class="apoio">@l.Codigo, @l.Descricao. Fabricado em @l.FabricadoEm.Dia()@(l.Endereco is null ? "" : $", em {l.Endereco}").</p></div>
+<div class="cabecalho"><div><h1>Lote @l.Numero</h1><p class="apoio">@l.Codigo, @l.Descricao. Fabricado em @l.FabricadoEm.Dia()@(l.Endereco is null ? "" : $", em {l.Endereco}").</p></div>@if (l.Saldo > 0) { <a class="botao" href="/Estoque/Etiquetas?Tipo=LOTE&Id=@l.Id">@Icones.Svg("printer")Etiquetas dos fardos</a> }</div>
 @if (l.Bloqueio is not null)
 {
     <div class="aviso falha" role="status"><p><strong>Bloqueado:</strong> @l.Bloqueio. Não é reservado nem expedido até ser liberado.</p>

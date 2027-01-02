@@ -29,6 +29,11 @@ public sealed class PapelRepository(SessaoDb db) : IPapelRepository
 
     private static object Parametros(PapelDto p) => new { p.Id, p.Codigo, p.Descricao, uso = p.Uso.ToString(), p.Gramatura, p.Largura, p.EstoqueMinimoKg, p.ReposicaoDias, p.Ativo };
 
+    public Task<bool> EmComposicaoAsync(long id, CancellationToken ct) => db.ValorAsync<bool>("select exists (select 1 from composicao_camada where papel_id = @id)", new { id }, ct);
+
+    public async Task<IReadOnlyDictionary<long, int>> UsadoNoPedidoAsync(long pedidoId, CancellationToken ct) => (await db.ListarAsync<(long Id, int Kg)>(
+        "select b.papel_id, -sum(m.kg)::int from movimento_bobina m join bobina b on b.id = m.bobina_id where m.pedido_id = @pedidoId and m.tipo = 'CONSUMO' group by b.papel_id", new { pedidoId }, ct)).ToDictionary(x => x.Id, x => x.Kg);
+
     private const string ColunasBobina = """
         b.id, b.papel_id, p.codigo as papel, p.descricao, p.gramatura, p.largura, b.codigo, b.lote_fornecedor, b.recebida_em, b.peso_kg, b.saldo_kg, b.endereco,
         (select x.motivo from estoque_bloqueio x where x.bobina_id = b.id and x.liberado_em is null) as bloqueio,

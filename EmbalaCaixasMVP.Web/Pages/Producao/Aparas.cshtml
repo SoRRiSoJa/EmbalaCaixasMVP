@@ -1,0 +1,60 @@
+@page "/Producao/Aparas"
+@model AparasModel
+@{ ViewData["Title"] = "Aparas"; var r = Model.Painel.Resumo; }
+<div><h1>Aparas</h1><p class="apoio">O papel que não virou caixa: quanto é, de onde vem e quanto espera a reciclagem.</p></div>
+<div class="duas">
+    <div class="principal-coluna">
+        <form class="filtros" method="get"><campo asp-for="Dias" rotulo="Período" opcoes="AparasModel.Periodos" /><button class="botao">Atualizar</button></form>
+        <section class="folha">
+            <h2>De onde vieram</h2>
+            @if (r.Origens.Count == 0) { <p class="apoio">Nenhuma apara registrada neste período.</p> }
+            else
+            {
+                <p class="numero">@r.Kg.Quilos() <span>@(r.Pct is { } pct ? $"{pct.Qtd()}% do papel usado" : "sem uso de bobinas no período para comparar")</span></p>
+                @if (r.EvitavelPct is { } evitavel) { <p>Sem o recorte das abas e da faca, que faz parte do desenho da caixa: <strong class="@(evitavel > r.PerdaPrevistaPct ? "alerta" : null)">@evitavel.Qtd()%</strong>. A previsão de papel conta com @r.PerdaPrevistaPct.Qtd()% de perda.</p> }
+                <div class="rolagem"><table class="lista"><thead><tr><th>Origem</th><th class="num">Peso</th><th class="num">Do papel usado</th><th>Parte do total</th></tr></thead><tbody>
+                    @foreach (var o in r.Origens) { <tr><td data-rotulo="Origem"><strong>@o.Origem.Rotulo()</strong></td><td data-rotulo="Peso" class="num">@o.Kg.Quilos()</td><td data-rotulo="Do papel" class="num">@(r.Sobre(o.Kg) is { } x ? $"{x.Qtd()}%" : "–")</td><td data-rotulo="Parte"><meter min="0" max="@r.Kg" value="@o.Kg">@o.Kg kg</meter></td></tr> }
+                </tbody></table></div>
+            }
+            <p class="apoio">O papel usado vem dos pesos das bobinas. Se o uso delas não é registrado, a porcentagem sai maior do que é.</p>
+        </section>
+        <section class="folha"><h2>Registros</h2>
+            @if (Model.Painel.Registros.Itens.Count == 0) { <p class="apoio">Nenhum registro.</p> }
+            else
+            {
+                <div class="rolagem"><table class="lista"><thead><tr><th>Dia</th><th>Registro</th><th class="num">Peso</th><th>Onde</th><th>Usuário</th>@if (Model.Administra) { <th></th> }</tr></thead><tbody>
+                @foreach (var a in Model.Painel.Registros.Itens)
+                {
+                    <tr><td data-rotulo="Dia">@a.Data.Dia()</td><td data-rotulo="Registro">@(a.Origem?.Rotulo() ?? "Retirada para reciclagem")@if (a.Observacao is not null) { <small>@a.Observacao</small> }</td><td data-rotulo="Peso" class="num">@(a.Tipo == TipoApara.RETIRADA ? "−" : "")@a.Kg.Quilos()</td>
+                        <td data-rotulo="Onde"><span>@(a.Maquina ?? (a.PedidoId is null ? "–" : ""))</span>@if (a.PedidoId is { } p) { <small><a href="/Pedidos/@p">Pedido @p</a></small> }</td><td data-rotulo="Usuário">@a.Usuario</td>
+                        @if (Model.Administra) { <td><form method="post" asp-page-handler="Excluir" asp-route-id="@a.Id" data-uma-vez data-confirmar="Apagar este registro de @a.Kg kg?"><button class="botao">Apagar<span class="so-leitor"> o registro de @a.Data.Dia(), @a.Kg kg</span></button></form></td> }</tr>
+                }
+                </tbody></table></div>
+                <partial name="_Paginas" model="(Model.Painel.Registros.Numero, Model.Painel.Registros.TotalPaginas, Model.Painel.Registros.Total)" />
+            }
+        </section>
+    </div>
+    <aside class="lateral primeiro">
+        <form method="post" class="folha" data-uma-vez>
+            <h2>Registrar aparas</h2>
+            <partial name="_Erros" />
+            <campo asp-for="Apara.Kg" rotulo="Peso (kg)" obrigatorio="true" ctl-min="1" ctl-max="100000" />
+            <campo asp-for="Apara.Origem" rotulo="De onde veio" opcoes="PaginaBase.OpcoesEnum<OrigemApara>()" vazio="Escolha" obrigatorio="true" />
+            <campo asp-for="Apara.MaquinaId" rotulo="Máquina" opcoes="Model.Maquinas" vazio="Não sei" />
+            <campo asp-for="Apara.PedidoId" rotulo="Número do pedido" ctl-min="1" />
+            <campo asp-for="Apara.Data" rotulo="Dia" obrigatorio="true" />
+            <campo asp-for="Apara.Observacao" rotulo="Observação" ctl-maxlength="200" />
+            <button class="botao principal">Registrar aparas</button>
+        </form>
+        <section class="folha"><h2>No pátio</h2><p class="numero">@r.NoPatioKg.Quilos()</p>
+            @if (r.NoPatioKg > 0)
+            {
+                <form method="post" asp-page-handler="Retirar" class="conferir" data-uma-vez>
+                    <div class="campo"><label for="retirada">Peso retirado (kg)</label><input id="retirada" name="Apara.Kg" type="number" min="1" max="@r.NoPatioKg" required></div>
+                    <div class="campo"><label for="retirada-dia">Dia</label><input id="retirada-dia" name="Apara.Data" type="date" value="@Formatos.Hoje.ToString("yyyy-MM-dd")" required></div>
+                    <button class="botao">Registrar retirada</button>
+                </form>
+            }
+        </section>
+    </aside>
+</div>

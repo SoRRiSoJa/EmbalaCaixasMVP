@@ -102,7 +102,46 @@ A correção de horário (`CorrigirHorarios`, só para o administrador) troca as
 
 Quando todas as etapas terminam e ainda faltam fardos, uma passada nova (`rodada`) recomeça o processo sem apagar a anterior.
 
-A escolha olha um pedido por vez: não reparte a fila entre máquinas, o que seria um problema de programação da produção.
+A escolha olha um pedido por vez. Quem olha a fila inteira é a sequência, a seguir.
+
+## Como a sequência das máquinas é sugerida
+
+O problema é o de oficina flexível com preparo que depende do produto anterior, também NP-difícil. `Programador` simula a fábrica, sem depender de banco nem de relógio:
+
+1. **O que pode entrar.** Produto sem papel, com faca ou clichê em manutenção ou sem máquina fica fora, com o motivo. O que já começou ocupa a máquina pelo tempo que falta.
+2. **Simulação.** Quando uma máquina fica livre, escolhe entre as etapas que já podem começar nela pela regra ATCS: `ln(peso ÷ produção) − folga ÷ (k₁ × produção média) − preparo ÷ (k₂ × preparo médio)`.
+3. **Pesos.** São 32 combinações de k₁, k₂ e de urgente à frente ou não, mais a ordem da fila.
+4. **Troca de máquina.** Com a melhor combinação, experimenta outro caminho para um produto por vez, enquanto melhorar. O limite é de 500 simulações: uma contagem, e não um tempo, para o resultado não depender do computador.
+5. **Comparação**, nesta ordem: término dos urgentes, soma dos atrasos, horas de máquina, término de todos.
+
+- **Preparo** (`Programador.Preparar`): nenhum para o mesmo produto; parcial quando tudo o que a etapa usa já está montado; completo no resto. Tinta mais clara no lugar de uma mais escura soma a lavagem. Dado que falta conta como diferente, e a tela lista o que falta.
+- **Tempo** em minutos de trabalho; `Expediente` converte para o relógio, pulando noites e folgas. O real dividido pelo previsto dos últimos 30 dias corrige cada máquina, de 0,5 a 3 vezes, com cinco etapas ou mais.
+- **Adotar** recalcula sob a trava da fila e grava `pedido_etapa.sequencia`. Só ordena o trabalho das máquinas: a divisão dos fardos continua na ordem da fila.
+
+Em 180 filas sorteadas, com máquinas como as da demonstração, médias da ordem da fila para a sugerida:
+
+| Pedidos | Prazos | Atrasados | Soma dos atrasos | Preparo |
+|---|---|---|---|---|
+| 10 | apertados | 6,1 → 4,3 | 11,0 h → 6,6 h | −15% |
+| 10 | folgados | 1,5 → 1,3 | 2,0 h → 1,9 h | −24% |
+| 20 | apertados | 9,6 → 6,0 | 20,1 h → 11,0 h | −10% |
+| 20 | folgados | 1,8 → 1,7 | 3,7 h → 2,6 h | −20% |
+| 40 | apertados | 19,3 → 8,4 | 53,0 h → 20,8 h | −12% |
+| 40 | folgados | 2,7 → 2,3 | 7,0 h → 5,8 h | −17% |
+
+Melhorou em 177 e ficou igual em 3; o cálculo levou até 0,2 s. É simulação com o próprio modelo, e não medida de uma fábrica.
+
+**Fora do modelo:** operadores, começar uma etapa antes de a anterior terminar, e juntar pedidos diferentes lado a lado na onduladeira.
+
+## Papel e tinta previstos
+
+`Composicao.Prever` usa a mesma conta da onduladeira no processo (`Processo.NaLinha`): metros de linha × largura da bobina × gramatura de cada papel, com o miolo multiplicado pelo fator da onda. Assim o refile já entra, e a perda dos Ajustes cobre só acerto, defeito e refugo. A tinta é área × cobertura × gasto por m² do cadastro; sem o gasto, não há previsão, porque o valor muda com o cilindro anilox e a tinta.
+
+`MateriaisServico` reparte o livre pela ordem da fila. Conta só o que falta produzir, e uma etapa concluída já não pede material.
+
+## Etiquetas
+
+O código é uma letra e o número do cadastro (`L12`, `B7`). O QR Code leva o endereço `/e/L12`, que a câmera do celular abre sozinha. `Codigos` desenha os dois em SVG no servidor, sem biblioteca: Code 128 e QR Code com correção M, nas versões 1 a 6. Nos testes, quem lê é o ZXing.Net (Apache 2.0), que não vai para o sistema.
 
 ## Como as viagens são planejadas
 
@@ -197,4 +236,4 @@ O que a lei pede e como o sistema atende está em [lgpd.md](lgpd.md).
 
 ## Testes
 
-`dotnet test` cobre o módulo de arrumação com cargas sorteadas, o roteirizador contra a busca por todas as combinações em problemas pequenos, as regras do domínio, o processo de fabricação contra a busca por todos os caminhos em 200 fábricas sorteadas, o caminho do lote à entrega com banco real, a disputa pelo mesmo estoque, o contrato entre Web e API e a abertura de todas as telas. Nenhum teste chama serviço externo.
+`dotnet test` cobre o módulo de arrumação com cargas sorteadas, o roteirizador contra a busca por todas as combinações em problemas pequenos, as regras do domínio, o processo de fabricação contra a busca por todos os caminhos em 200 fábricas sorteadas, o caminho do lote à entrega com banco real, a sequência das máquinas em filas sorteadas, a disputa pelo mesmo estoque, o contrato entre Web e API e a abertura de todas as telas. Nenhum teste chama serviço externo.

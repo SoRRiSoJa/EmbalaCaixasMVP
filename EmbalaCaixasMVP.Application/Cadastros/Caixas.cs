@@ -1,3 +1,4 @@
+using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Domain.Cadastros;
 
 namespace EmbalaCaixasMVP.Application.Cadastros;
@@ -41,9 +42,20 @@ public sealed record CaixaDto
     public int EstoqueMinimo { get; init; }
     /// <summary>Dias entre decidir produzir e ter os fardos no galpão.</summary>
     public int ReposicaoDias { get; init; } = 5;
+    /// <summary>Papéis da chapa. Nulo: o papel deste produto não é previsto.</summary>
+    public long? ComposicaoId { get; init; }
+    /// <summary>Uma por unidade de impressão. Vazio: a tinta não é prevista.</summary>
+    public IReadOnlyList<TintaDaCaixa> Tintas { get; init; } = [];
+    // Só leitura, da composição.
+    public string? Composicao { get; init; }
+    public int? PapelLargura { get; init; }
     /// <summary>Papelão gasto em uma peça.</summary>
     public decimal AreaM2 => FardoPadrao.AreaM2(Modelo, Comprimento, Largura, Altura, Math.Max(Gramatura, 1), FardoPeso, Math.Max(CaixasPorFardo, 1));
 }
+
+/// <param name="Ordem">Unidade de impressão em que a tinta entra.</param>
+/// <param name="CoberturaPct">Parte da peça aberta que esta tinta cobre.</param>
+public sealed record TintaDaCaixa(int Ordem, long TintaId, decimal CoberturaPct);
 
 public interface ICaixaRepository
 {
@@ -89,6 +101,9 @@ public sealed class SalvarCaixaValidator : AbstractValidator<SalvarCaixa>
         RuleFor(c => c.Caixa).Must(c => c.ChapaComprimento is null == c.ChapaLargura is null).WithName("Chapa").WithMessage("Informe o comprimento e a largura da chapa, ou deixe os dois em branco.");
         RuleFor(c => c.Caixa.EstoqueMinimo).InclusiveBetween(0, 100_000).WithName("Estoque mínimo");
         RuleFor(c => c.Caixa.ReposicaoDias).InclusiveBetween(1, 180).WithName("Prazo de reposição");
+        RuleFor(c => c.Caixa.Tintas).Must((c, t) => t.Select(x => x.Ordem).Distinct().Count() == t.Count && t.All(x => x.Ordem >= 1 && x.Ordem <= c.Caixa.CoresImpressao)).WithName("Tintas")
+            .WithMessage("Há mais tintas do que cores na impressão, ou duas na mesma unidade.");
+        RuleForEach(c => c.Caixa.Tintas).Must(t => t.TintaId > 0 && t.CoberturaPct is > 0 and <= 100).WithName("Tintas").WithMessage("Em cada tinta, informe a cobertura, acima de 0 e até 100%.");
         RuleFor(c => c.Caixa.EmpilhamentoMaximo).InclusiveBetween(1, 50).WithName("Empilhamento máximo");
     }
 }
@@ -107,7 +122,7 @@ public sealed class SugerirFardoValidator : AbstractValidator<SugerirFardo>
     }
 }
 
-public sealed class CaixasHandler(ICaixaRepository caixas) :
+public sealed class CaixasHandler(ICaixaRepository caixas, IComposicaoRepository composicoes, ITintaRepository tintas) :
     IRequestHandler<ListarCaixas, Resultado<IReadOnlyList<CaixaDto>>>, IRequestHandler<ObterCaixa, Resultado<CaixaDto>>,
     IRequestHandler<SalvarCaixa, Resultado<long>>, IRequestHandler<SugerirFardo, Resultado<FardoSugerido>>
 {
@@ -121,6 +136,12 @@ public sealed class CaixasHandler(ICaixaRepository caixas) :
         if (caixa.Modelo == ModeloCaixa.CHAPA) caixa = caixa with { Fechamento = Fechamento.NENHUM };
         if (caixa.Modelo != ModeloCaixa.CORTE_VINCO) caixa = caixa with { ChapaComprimento = null, ChapaLargura = null, PecasPorChapa = 1 };
         if (await caixas.CodigoEmUsoAsync(caixa.Codigo, caixa.Id == 0 ? null : caixa.Id, ct)) return Erro.Conflito("codigo_em_uso", "Já existe uma caixa com este código.");
+        if (caixa.ComposicaoId is { } papeis)
+        {
+            if (await composicoes.ObterAsync(papeis, ct) is not { } composicao) return Erro.NaoEncontrado("Composição");
+            if (composicao.Onda != caixa.Onda) return Erro.Regra("onda_diferente", $"A composição {composicao.Codigo} é de onda {composicao.Onda}, e o produto é de onda {caixa.Onda}.");
+        }
+        if (caixa.Tintas.Count > 0 && (await tintas.ListarAsync(true, ct)).Select(t => t.Id).ToHashSet() is var existentes && caixa.Tintas.Any(t => !existentes.Contains(t.TintaId))) return Erro.NaoEncontrado("Tinta");
         if (caixa.Id == 0) return await caixas.InserirAsync(caixa, ct);
         return await caixas.AtualizarAsync(caixa, ct) ? caixa.Id : Erro.NaoEncontrado("Caixa");
     }

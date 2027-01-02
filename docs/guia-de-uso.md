@@ -79,7 +79,57 @@ No pedido, **Processo de fabricação** mostra as etapas na ordem, com a máquin
 
 **Produção > Por máquina** soma o que cada máquina tem para fazer, na ordem da fila. Quando uma entra em manutenção, os pedidos que dependem dela aparecem no alto.
 
-O sistema não divide o trabalho entre máquinas iguais. Se uma estiver cheia e a outra vazia, troque à mão.
+O processo escolhe a máquina mais rápida para cada pedido, sem olhar a fila dela. Para dividir o trabalho entre as máquinas, use a **Sequência sugerida**.
+
+### Pôr as máquinas em sequência
+
+A **Fila de produção** decide quem recebe os fardos prontos. **Produção > Sequência sugerida** decide outra coisa: em que ordem cada máquina trabalha, para atrasar menos e trocar menos de papel, tinta, faca e medida.
+
+![Ordem da fila e sequência sugerida](imagens/programacao.png)
+
+1. Veja em **O que muda** se vale a pena: atrasos, preparo e horas de máquina, na ordem da fila e na sugerida.
+2. Em **Quando cada pedido fica pronto**, confira quem sai mais tarde do que sairia.
+3. Use **Adotar sequência**. **Por máquina** passa a mostrar o trabalho nessa ordem, já com as trocas de máquina sugeridas.
+4. Adote de novo no começo do turno, ou quando entrar um pedido importante. Pedido novo fica no fim até lá; urgente, na frente.
+
+Urgente passa na frente, mesmo com folga no prazo. Às vezes a sugestão gasta mais horas de máquina para entregar a tempo: quem decide é você. **Voltar à ordem da fila** desfaz a sequência, mas não as trocas de máquina.
+
+Produto **fora da sequência** não pode ser feito agora: falta papel, ou a faca ou o clichê está em manutenção. A tela diz o motivo.
+
+A sugestão é tão boa quanto o cadastro. O que mais ajuda:
+
+| Onde | O que informar |
+|---|---|
+| **Máquinas** | Velocidade e preparo reais, o **preparo parcial** (quando o produto anterior usa o mesmo papel, tinta, faca ou medida) e a **lavagem** para ir de cor escura a clara |
+| **Produtos** | Composição da chapa e tintas, na ordem em que imprimem |
+| **Facas e clichês** | Os produtos de cada um e a situação |
+| **Ajustes** | Começo, horas e dias de trabalho |
+| **Por máquina** | Início e fim das etapas: com cinco medidas em 30 dias, o tempo real corrige o previsto |
+
+### Prever papel e tinta
+
+1. **Estoque > Papel > Composição das chapas** (administrador): informe os papéis, da capa de fora para a de dentro.
+2. No produto, em **Papel e tinta**, escolha a composição e as tintas, com a parte da chapa que cada uma cobre.
+
+O pedido mostra o que ainda vai usar, e **Produção > Papel e tinta da fila** soma todos. O estoque é repartido na ordem da fila: a falta aparece em quem está atrás. A **Reposição** já conta essa falta na quantidade a comprar.
+
+![Papel e tinta da fila](imagens/materiais.png)
+
+Em **Ajustes > Previsão de papel** ficam os metros de miolo por metro de chapa, que mudam com o cilindro da onduladeira, e a perda prevista. Compare a perda com a tela **Aparas** e acerte. A tinta só é prevista se o cadastro dela tiver o gasto por m²: peça ao fornecedor ou meça em uma tiragem.
+
+### Facas e clichês
+
+Em **Produção > Facas e clichês**, cada ferramenta tem lugar, situação e os produtos que usa. Cada chapa de uma etapa concluída conta uma **batida**. Passou do previsto, a tela avisa: confira a ferramenta e use **Registrar revisão**, que recomeça a contagem. Estragou? **Mandar para manutenção** tira da sequência os produtos que dependem dela.
+
+Se um produto tem mais de uma faca, qualquer uma serve. Se tem mais de um clichê, todos são necessários.
+
+### Aparas
+
+Em **Produção > Aparas**, pese e diga de onde veio: refile, acerto de máquina, recorte da caixa, defeito ou fim de bobina. Quando a reciclagem buscar, use **Registrar retirada**.
+
+![Aparas por origem](imagens/aparas.png)
+
+O recorte das abas e da faca faz parte do desenho da caixa. O número a baixar é o outro, que a tela mostra separado. A porcentagem só é certa se o uso das bobinas for registrado.
 
 ### Registrar o início e o fim das etapas
 
@@ -141,6 +191,23 @@ Informe o endereço ao registrar o lote ou ao receber a bobina, do jeito que a f
 4. Quando a bobina sair da máquina, pese a sobra, abra a bobina e clique em **Registrar uso**. O sistema calcula o que foi gasto. Se acabou, informe zero.
 
 Pese sempre a sobra antes de guardar: bobina devolvida sem pesar deixa o saldo de papel errado. Quem compra a chapa pronta não precisa desta parte.
+
+### Tinta
+
+Em **Estoque > Tintas**, registre a chegada pelo peso. Depois de usar, pese o que sobrou, sem a embalagem, e use **Registrar uso**. O **tom** vai de 1, a mais clara, a 9, a mais escura: é ele que diz quando a troca pede lavagem.
+
+### Etiquetas
+
+1. Uma vez só: em **Ajustes > Etiquetas** (administrador), informe o endereço do sistema na rede, como `http://192.168.0.10:5390`. Ele vai no QR Code. Se mudar, as etiquetas antigas só abrem pelo código de barras.
+2. Abra o lote, a bobina, a tinta, a faca, o clichê ou o produto e clique em **Etiqueta**.
+3. Escolha quantas e o papel: **rolo de 10 × 6 cm**, para impressora de etiquetas, ou **folha A4**, com dez por folha.
+4. Na janela de impressão, use escala de 100% e sem margens extras.
+
+![Etiquetas de um lote](imagens/etiquetas.png)
+
+Para ler, aponte a câmera do celular para o QR Code: o cadastro abre. Com leitor de código de barras, abra **Estoque > Ler etiqueta** e passe o leitor. Etiqueta rasgada: digite o número escrito nela.
+
+A etiqueta não traz o nome do cliente. É para uso da fábrica: não serve como etiqueta logística GS1.
 
 ### Material com problema
 
@@ -273,4 +340,4 @@ Clique no seu nome, no alto. No celular, no desenho da pessoa. A troca encerra a
 
 ## Quem pode o quê
 
-O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes, entrada de lotes e de bobinas, uso do papel, bloqueio de material e contagem. O **administrador** também altera produtos, papéis, preços, máquinas, veículos, saldos, ajustes e usuários, libera material bloqueado, encerra contagens, corrige horários da produção e atende pedidos sobre dados pessoais.
+O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes, entrada de lotes e de bobinas, uso do papel e da tinta, etiquetas, aparas, situação das facas e dos clichês, sequência das máquinas, bloqueio de material e contagem. O **administrador** também altera produtos, papéis, composições, tintas, facas, clichês, preços, máquinas, veículos, saldos, ajustes e usuários, libera material bloqueado, encerra contagens, corrige horários da produção e atende pedidos sobre dados pessoais.

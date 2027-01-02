@@ -1,0 +1,22 @@
+@page "/Producao/Materiais"
+@model MateriaisModel
+@{ ViewData["Title"] = "Papel e tinta da fila"; var m = Model.Materiais; }
+<div><h1>Papel e tinta da fila</h1><p class="apoio">O que os pedidos da fila ainda vão usar. O que há no estoque é repartido na ordem da fila, então a falta aparece em quem está atrás.</p></div>
+@if (m.SemPrevisao.Count > 0)
+{
+    <div class="aviso falha"><p><strong>Papel não previsto para estes produtos:</strong></p><ul>@foreach (var g in m.SemPrevisao.GroupBy(x => (x.CaixaId, x.Codigo, x.Problema))) { <li><a href="@(Model.Administra ? $"/Caixas/Editar/{g.Key.CaixaId}" : "/Caixas")">@g.Key.Codigo</a>: @g.Key.Problema (@(g.Count() == 1 ? "pedido" : "pedidos") @string.Join(", ", g.Select(x => x.PedidoId))).</li> }</ul></div>
+}
+@if (m.Papeis.Count == 0 && m.Tintas.Count == 0 && m.SemPrevisao.Count == 0) { <p class="vazio">A fila não precisa de papel nem de tinta agora.</p> }
+@foreach (var q in Model.Quadros.Where(q => q.Itens.Count > 0))
+{
+    <h2>@q.Titulo</h2>
+    @foreach (var i in q.Itens)
+    {
+        <details class="folha material" open="@(i.Falta > 0)"><summary><span><strong>@i.Codigo</strong> @i.Descricao</span><span class="@(i.Falta > 0 ? "alerta" : null)">@(i.Falta > 0 ? $"faltam {q.Qtd(i.Falta)}" : "dá para todos")</span></summary>
+            <p>A fila usa <strong>@q.Qtd(i.Precisa)</strong> e há <strong>@q.Qtd(i.Livre)</strong> para usar. <a href="@q.Link(i.Id)">Ver o estoque</a>@if (i.Falta == 0 && i.Livre - i.Precisa < i.Minimo) { <span class="alerta">. Depois da fila, fica abaixo do mínimo de @q.Qtd(i.Minimo)</span> }</p>
+            <div class="rolagem"><table class="lista"><thead><tr><th>Pedido</th><th>Entregar até</th><th class="num">Precisa</th><th class="num">Falta</th></tr></thead><tbody>
+                @foreach (var p in i.Pedidos) { <tr><td data-rotulo="Pedido"><a href="/Pedidos/@p.PedidoId#materiais"><strong>@p.PedidoId</strong></a><small>@p.Cliente</small></td><td data-rotulo="Entregar até"><span class="@(p.EntregarAte < Formatos.Hoje ? "alerta" : null)">@p.EntregarAte.Dia()</span>@if (p.Urgente) { <small class="alerta">Urgente</small> }</td><td data-rotulo="Precisa" class="num">@q.Qtd(p.Precisa)</td><td data-rotulo="Falta" class="num @(p.Falta > 0 ? "alerta" : null)">@(p.Falta > 0 ? q.Qtd(p.Falta) : "–")</td></tr> }
+            </tbody></table></div>
+        </details>
+    }
+}

@@ -95,6 +95,19 @@ public interface IEstoqueApi
     [Post("/bobinas/{id}/bloqueio")] Task BloquearBobinaAsync(long id, [Body] BloquearBobina comando, CancellationToken ct);
     [Post("/bobinas/{id}/liberacao")] Task LiberarBobinaAsync(long id, [Body] LiberarBobina comando, CancellationToken ct);
 
+    [Get("/composicoes")] Task<IReadOnlyList<ComposicaoDto>> ComposicoesAsync(bool inativas, CancellationToken ct);
+    [Get("/composicoes/{id}")] Task<ComposicaoDto> ComposicaoAsync(long id, CancellationToken ct);
+    [Post("/composicoes")] Task<long> CriarComposicaoAsync([Body] ComposicaoDto composicao, CancellationToken ct);
+    [Put("/composicoes/{id}")] Task<long> AlterarComposicaoAsync(long id, [Body] ComposicaoDto composicao, CancellationToken ct);
+
+    [Get("/tintas")] Task<IReadOnlyList<TintaDto>> TintasAsync(bool inativas, CancellationToken ct);
+    [Get("/tintas/{id}")] Task<TintaDetalhe> TintaAsync(long id, CancellationToken ct);
+    [Post("/tintas")] Task<long> CriarTintaAsync([Body] TintaDto tinta, CancellationToken ct);
+    [Put("/tintas/{id}")] Task<long> AlterarTintaAsync(long id, [Body] TintaDto tinta, CancellationToken ct);
+    [Post("/tintas/{id}/movimento")] Task MovimentarTintaAsync(long id, [Body] MovimentarTinta comando, CancellationToken ct);
+
+    [Get("/etiquetas")] Task<IReadOnlyList<ItemEtiquetado>> LerEtiquetaAsync(string codigo, CancellationToken ct);
+
     [Get("/contagens")] Task<PainelContagens> ContagensAsync(int pagina, int tamanho, CancellationToken ct);
     [Get("/contagens/{id}")] Task<ContagemDto> ContagemAsync(long id, CancellationToken ct);
     [Post("/contagens")] Task<long> CriarContagemAsync([Body] CriarContagem comando, CancellationToken ct);
@@ -115,6 +128,20 @@ public interface IPedidosApi
     [Post("/pedidos/{id}/rascunho")] Task RascunhoPedidoAsync(long id, CancellationToken ct);
     [Get("/producao/fila")] Task<FilaDto> FilaAsync(CancellationToken ct);
     [Get("/producao/maquinas")] Task<CargaDasMaquinas> CargaDasMaquinasAsync(CancellationToken ct);
+    [Get("/producao/materiais")] Task<MateriaisDaFila> MateriaisDaFilaAsync(CancellationToken ct);
+    [Get("/producao/programacao")] Task<ProgramacaoDto> ProgramacaoAsync(CancellationToken ct);
+    [Post("/producao/programacao")] Task AdotarSequenciaAsync(CancellationToken ct);
+    [Delete("/producao/programacao")] Task VoltarParaFilaAsync(CancellationToken ct);
+    [Get("/ferramentas")] Task<IReadOnlyList<FerramentaDto>> FerramentasAsync(string? busca, bool inativas, CancellationToken ct);
+    [Get("/ferramentas/{id}")] Task<FerramentaDto> FerramentaAsync(long id, CancellationToken ct);
+    [Post("/ferramentas")] Task<long> CriarFerramentaAsync([Body] FerramentaDto ferramenta, CancellationToken ct);
+    [Put("/ferramentas/{id}")] Task<long> AlterarFerramentaAsync(long id, [Body] FerramentaDto ferramenta, CancellationToken ct);
+    [Put("/ferramentas/{id}/situacao")] Task MudarSituacaoFerramentaAsync(long id, [Body] MudarSituacaoFerramenta comando, CancellationToken ct);
+    [Post("/ferramentas/{id}/revisao")] Task RevisarFerramentaAsync(long id, CancellationToken ct);
+    [Get("/aparas")] Task<PainelAparas> AparasAsync(int dias, int pagina, int tamanho, CancellationToken ct);
+    [Post("/aparas")] Task<long> RegistrarAparaAsync([Body] RegistrarApara comando, CancellationToken ct);
+    [Delete("/aparas/{id}")] Task ExcluirAparaAsync(long id, CancellationToken ct);
+    [Get("/pedidos/{id}/materiais")] Task<MateriaisDoPedido> MateriaisDoPedidoAsync(long id, CancellationToken ct);
     [Get("/pedidos/{id}/processo")] Task<ProcessoPedido> ProcessoAsync(long id, CancellationToken ct);
     [Post("/pedidos/{id}/processo/maquina")] Task TrocarMaquinaAsync(long id, [Body] TrocarMaquina comando, CancellationToken ct);
     [Post("/pedidos/{id}/processo/refazer")] Task RefazerProcessoAsync(long id, CancellationToken ct);
