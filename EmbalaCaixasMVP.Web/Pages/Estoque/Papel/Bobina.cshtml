@@ -2,7 +2,7 @@
 @model BobinaModel
 @{ var b = Model.Detalhe.Bobina; ViewData["Title"] = $"Bobina {b.Codigo}"; }
 <a class="volta" href="/Estoque/Papel/Bobinas?papel=@b.PapelId">@Icones.Svg("arrow-left")Bobinas de @b.Papel</a>
-<div><h1>Bobina @b.Codigo</h1><p class="apoio">@b.Papel, @b.Descricao. Chegou em @b.RecebidaEm.Dia()@(b.Endereco is null ? "" : $", em {b.Endereco}")@(b.LoteFornecedor is null ? "" : $", lote do fornecedor {b.LoteFornecedor}").</p></div>
+<div class="cabecalho"><div><h1>Bobina @b.Codigo</h1><p class="apoio">@b.Papel, @b.Descricao. Chegou em @b.RecebidaEm.Dia()@(b.Endereco is null ? "" : $", em {b.Endereco}")@(b.LoteFornecedor is null ? "" : $", lote do fornecedor {b.LoteFornecedor}").</p></div><a class="botao" href="/Estoque/Etiquetas?Tipo=BOBINA&Id=@b.Id">@Icones.Svg("printer")Etiqueta</a></div>
 @if (b.Bloqueio is not null) { <div class="aviso falha" role="status"><p><strong>Bloqueada:</strong> @b.Bloqueio. Não pode ser usada até ser liberada.</p></div> }
 else if (b.SaldoKg > 0 && !b.Proxima) { <p class="aviso">Há bobina mais antiga deste papel. <a href="/Estoque/Papel/Bobinas?papel=@b.PapelId">Veja qual usar primeiro</a>.</p> }
 <div class="duas">

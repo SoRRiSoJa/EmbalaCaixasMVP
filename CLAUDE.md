@@ -1,12 +1,14 @@
 # EmbalaCaixasMVP
 
-Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e lotes, estoque, máquinas, fila de produção e processo de fabricação, preço, clientes, veículos e pedidos. Pedidos prontos são divididos em viagens pelo menor custo, e o sistema mostra onde vai cada fardo, em 3D e em relatório.
+Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e lotes, estoque, papel, tintas, facas, clichês, aparas, etiquetas, máquinas, fila de produção e processo de fabricação, preço, clientes, veículos e pedidos. Pedidos prontos são divididos em viagens pelo menor custo, e o sistema mostra onde vai cada fardo, em 3D e em relatório.
 
 ## Glossário
 
 - **Caixa**: modelo fabricado, com medidas internas e onda. **Fardo**: maço de caixas desmontadas e amarradas; é o que se empilha e carrega.
 - **Lote**: produção de uma caixa, contada em fardos. **Reserva**: fardos separados para um pedido confirmado que ainda estão no galpão.
 - **Papel**: tipo de papel (uso, gramatura, largura). **Bobina**: um rolo dele, em quilos. **Bloqueio**: lote ou bobina parado por qualidade.
+- **Composição**: papéis da chapa, de fora para dentro. **Ferramenta**: faca ou clichê; **batida** é uma chapa que passa por ela. **Apara**: papel que não virou caixa.
+- **Sequência**: ordem de trabalho de cada máquina. Não é a **fila**, que decide quem recebe o estoque.
 - **Operação**: o que se faz na peça (ondular, imprimir, entalhar…). **Etapa**: uma passada por uma máquina, com uma ou mais operações seguidas. **Conjunto**: parte da onduladeira.
 - **Viagem**: um veículo, os pedidos que leva e a ordem de entrega. **Parada**: um cliente da viagem. **Plano**: viagens calculadas juntas.
 - **Carga**: arrumação calculada para um pedido ou uma viagem. **Parede**: fatia da carroceria, da frente para a porta; é a unidade de trabalho de quem carrega.
@@ -24,6 +26,12 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão: produtos e 
 **Pedido.** RASCUNHO → (NA_FILA) → CONFIRMADO → EXPEDIDO → ENTREGUE; CANCELADO sai antes de expedir. Pedido em viagem expede e entrega por ela. Só se expede com carga atual, completa e com veículos disponíveis.
 
 **Fila de produção.** Urgente, prazo, chegada. Lote novo é repartido do zero nesta ordem; pedido completo é confirmado sozinho. A trava da fila vem antes da de pedidos e lotes.
+
+**Sequência das máquinas (`Programador`).** Simulação pura, sem banco: regra ATCS com 32 pesos, troca de máquina e limite por contagem, nunca por tempo. A ordem da fila sempre concorre. Comparação: urgentes, atraso, horas de máquina, término. Dado que falta conta como preparo completo. Adotar grava `pedido_etapa.sequencia` e não muda a divisão dos fardos.
+
+**Papel e tinta previstos.** `Composicao.Prever` usa a conta de `Processo.NaLinha`; refile entra pela largura da bobina, perda dos Ajustes é o resto. Livre repartido na ordem da fila. Sem composição ou sem gasto da tinta, mostra o motivo e não inventa número.
+
+**Etiquetas.** Letra e número (`L12`), Code 128 e QR Code de `/e/L12`, desenhados em `Codigos`. Sem nome de cliente. Uso interno, não é GS1.
 
 **Processo de fabricação (`Domain/Producao`).** O produto define as operações, em ordem fixa; `Processo.Montar` escolhe as máquinas pelo menor tempo (preparo + produção), testando todos os caminhos. Conjunto não é etapa: limita a linha e a para em manutenção. Gravado em `pedido_etapa` na entrada na fila; antes é prévia; o tempo é recalculado com o que falta até a etapa começar. Custo por hora é só informativo. Largura atravessa a máquina, comprimento avança. Tipo novo de máquina: `CatalogoMaquinas`, o enum e o `check` da tabela.
 
@@ -105,6 +113,7 @@ Convenções:
 - [x] 1.7: desempenho das viagens e das listas, privacidade (LGPD), troca de senha e HTTPS opcional
 - [x] 1.8: recozimento simulado nos planos de 40 a 90 pedidos
 - [x] 1.9: papel em bobinas, endereço, bloqueio, reposição, giro e contagem
+- [x] 1.10: etiquetas, composição e previsão de papel, facas e clichês, tintas, aparas e sequência das máquinas
 
 ## Git
 

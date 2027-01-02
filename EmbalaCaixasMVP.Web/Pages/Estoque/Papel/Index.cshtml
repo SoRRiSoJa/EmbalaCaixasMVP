@@ -1,7 +1,7 @@
 @page "/Estoque/Papel"
 @model PapeisModel
 @{ ViewData["Title"] = "Papel"; }
-<div class="cabecalho"><div><h1>Papel</h1><p class="apoio">Bobinas de capa e de miolo, em quilos.</p></div><div class="acoes">@if (Model.Administra) { <a class="botao" href="/Estoque/Papel/Editar">@Icones.Svg("plus")Novo papel</a> }<a class="botao principal" href="/Estoque/Papel/Bobinas#novo">@Icones.Svg("plus")Receber bobina</a></div></div>
+<div class="cabecalho"><div><h1>Papel</h1><p class="apoio">Bobinas de capa e de miolo, em quilos.</p></div><div class="acoes"><a class="botao" href="/Estoque/Papel/Composicoes">Composição das chapas</a>@if (Model.Administra) { <a class="botao" href="/Estoque/Papel/Editar">@Icones.Svg("plus")Novo papel</a> }<a class="botao principal" href="/Estoque/Papel/Bobinas#novo">@Icones.Svg("plus")Receber bobina</a></div></div>
 <form class="filtros" method="get"><campo asp-for="Busca" rotulo="Código ou descrição" tipo="search" /><campo asp-for="Inativos" rotulo="Mostrar inativos" /><button class="botao">@Icones.Svg("search")Filtrar</button></form>
 @if (Model.Lista.Count == 0) { <p class="vazio">Nenhum papel cadastrado. Cadastre cada combinação de tipo, gramatura e largura que a onduladeira usa. Quem compra a chapa pronta não precisa desta parte.</p> }
 else

@@ -1,3 +1,13 @@
+apara|id|bigint||NO
+apara|tipo|character varying|10|NO
+apara|data|date||NO
+apara|kg|integer||NO
+apara|origem|character varying|20|YES
+apara|maquina_id|bigint||YES
+apara|pedido_id|bigint||YES
+apara|observacao|character varying|200|YES
+apara|usuario_id|bigint||NO
+apara|criado_em|timestamp with time zone||NO
 bobina|id|bigint||NO
 bobina|papel_id|bigint||NO
 bobina|codigo|character varying|30|NO
@@ -36,6 +46,11 @@ caixa|pecas_por_chapa|integer||NO
 caixa|paletizar|boolean||NO
 caixa|estoque_minimo|integer||NO
 caixa|reposicao_dias|integer||NO
+caixa|composicao_id|bigint||YES
+caixa_tinta|caixa_id|bigint||NO
+caixa_tinta|ordem|integer||NO
+caixa_tinta|tinta_id|bigint||NO
+caixa_tinta|cobertura_pct|numeric|4,1|NO
 carga|id|bigint||NO
 carga|pedido_id|bigint||YES
 carga|modo|character varying|20|NO
@@ -120,6 +135,14 @@ cliente|recebe_ate2|time without time zone||YES
 cliente|recebe_dias|smallint||NO
 cliente|criado_em|timestamp with time zone||NO
 cliente|anonimizado_em|timestamp with time zone||YES
+composicao|id|bigint||NO
+composicao|codigo|character varying|20|NO
+composicao|descricao|character varying|120|NO
+composicao|onda|character varying|2|NO
+composicao|ativo|boolean||NO
+composicao_camada|composicao_id|bigint||NO
+composicao_camada|ordem|integer||NO
+composicao_camada|papel_id|bigint||NO
 contagem|id|bigint||NO
 contagem|alvo|character varying|10|NO
 contagem|situacao|character varying|10|NO
@@ -169,6 +192,19 @@ etapa_pausa|iniciada_em|timestamp with time zone||NO
 etapa_pausa|iniciada_por|bigint||NO
 etapa_pausa|encerrada_em|timestamp with time zone||YES
 etapa_pausa|encerrada_por|bigint||YES
+ferramenta|id|bigint||NO
+ferramenta|codigo|character varying|20|NO
+ferramenta|descricao|character varying|120|NO
+ferramenta|tipo|character varying|10|NO
+ferramenta|endereco|character varying|20|YES
+ferramenta|situacao|character varying|20|NO
+ferramenta|vida_batidas|integer||YES
+ferramenta|batidas_antes|integer||NO
+ferramenta|revisada_em|timestamp with time zone||NO
+ferramenta|observacao|character varying|500|YES
+ferramenta|ativo|boolean||NO
+ferramenta_caixa|ferramenta_id|bigint||NO
+ferramenta_caixa|caixa_id|bigint||NO
 inbox_mensagem|mensagem_id|uuid||NO
 inbox_mensagem|consumidor|character varying|100|NO
 inbox_mensagem|processado_em|timestamp with time zone||NO
@@ -206,6 +242,8 @@ maquina|ficha|jsonb||NO
 maquina|situacao|character varying|20|NO
 maquina|observacao|character varying|500|YES
 maquina|ativo|boolean||NO
+maquina|preparo_parcial|integer||YES
+maquina|lavagem_minutos|integer||NO
 movimento_bobina|id|bigint||NO
 movimento_bobina|bobina_id|bigint||NO
 movimento_bobina|tipo|character varying|20|NO
@@ -224,6 +262,15 @@ movimento_estoque|pedido_id|bigint||YES
 movimento_estoque|motivo|character varying|200|YES
 movimento_estoque|usuario_id|bigint||NO
 movimento_estoque|ocorrido_em|timestamp with time zone||NO
+movimento_tinta|id|bigint||NO
+movimento_tinta|tinta_id|bigint||NO
+movimento_tinta|tipo|character varying|20|NO
+movimento_tinta|gramas|integer||NO
+movimento_tinta|saldo_g|integer||NO
+movimento_tinta|pedido_id|bigint||YES
+movimento_tinta|motivo|character varying|200|YES
+movimento_tinta|usuario_id|bigint||NO
+movimento_tinta|ocorrido_em|timestamp with time zone||NO
 outbox_mensagem|id|uuid||NO
 outbox_mensagem|tipo|character varying|100|NO
 outbox_mensagem|conteudo|jsonb||NO
@@ -269,6 +316,15 @@ parametros|encarregado|character varying|120|YES
 parametros|privacidade_contato|character varying|160|YES
 parametros|privacidade_complemento|character varying|1000|YES
 parametros|retencao_meses|integer||NO
+parametros|endereco_sistema|character varying|200|YES
+parametros|fator_e|numeric|4,3|NO
+parametros|fator_b|numeric|4,3|NO
+parametros|fator_c|numeric|4,3|NO
+parametros|perda_papel_pct|numeric|4,1|NO
+parametros|producao_inicio|time without time zone||NO
+parametros|producao_horas|numeric|4,1|NO
+parametros|producao_dias|smallint||NO
+parametros|sequencia_em|timestamp with time zone||YES
 pedido|id|bigint||NO
 pedido|cliente_id|bigint||NO
 pedido|status|character varying|20|NO
@@ -301,6 +357,7 @@ pedido_etapa|iniciada_por|bigint||YES
 pedido_etapa|concluida_em|timestamp with time zone||YES
 pedido_etapa|concluida_por|bigint||YES
 pedido_etapa|maquina_livre|boolean||NO
+pedido_etapa|sequencia|integer||YES
 pedido_item|pedido_id|bigint||NO
 pedido_item|caixa_id|bigint||NO
 pedido_item|fardos|integer||NO
@@ -318,6 +375,15 @@ privacidade_registro|ocorrido_em|timestamp with time zone||NO
 schema_migration|nome|text||NO
 schema_migration|hash|text||NO
 schema_migration|aplicado_em|timestamp with time zone||NO
+tinta|id|bigint||NO
+tinta|codigo|character varying|20|NO
+tinta|nome|character varying|80|NO
+tinta|tom|integer||NO
+tinta|gasto_g_m2|numeric|5,2|YES
+tinta|saldo_g|integer||NO
+tinta|estoque_minimo_g|integer||NO
+tinta|endereco|character varying|20|YES
+tinta|ativo|boolean||NO
 usuario|id|bigint||NO
 usuario|login|character varying|50|NO
 usuario|senha_hash|character varying|200|NO

@@ -36,6 +36,8 @@ public sealed class MaquinaForm
     public int Cores { get; set; }
     public int? Velocidade { get; set; }
     public int Preparo { get; set; }
+    public int? PreparoParcial { get; set; }
+    public int Lavagem { get; set; }
     public decimal CustoHora { get; set; }
     public Dictionary<string, decimal?> Ficha { get; set; } = [];
     public SituacaoMaquina Situacao { get; set; }
@@ -46,7 +48,7 @@ public sealed class MaquinaForm
     {
         Tipo = m.Tipo, Codigo = m.Codigo, Nome = m.Nome, LinhaId = m.LinhaId, Fabricante = m.Fabricante, Modelo = m.Modelo, Ano = m.Ano, Extras = [.. m.Operacoes.Separar()],
         Ondas = [.. OpcoesOndas.Where(o => m.Ondas.HasFlag(o))], LarguraMin = m.LarguraMin / 10m, LarguraMax = m.LarguraMax / 10m, ComprimentoMin = m.ComprimentoMin / 10m, ComprimentoMax = m.ComprimentoMax / 10m,
-        Refile = m.Refile / 10m, Cores = m.Cores, Velocidade = m.Velocidade, Preparo = m.PreparoMinutos, CustoHora = m.CustoHora, Ficha = m.Ficha.ToDictionary(f => f.Key, f => (decimal?)f.Value),
+        Refile = m.Refile / 10m, Cores = m.Cores, Velocidade = m.Velocidade, Preparo = m.PreparoMinutos, PreparoParcial = m.PreparoParcial, Lavagem = m.LavagemMinutos, CustoHora = m.CustoHora, Ficha = m.Ficha.ToDictionary(f => f.Key, f => (decimal?)f.Value),
         Situacao = m.Situacao, Observacao = m.Observacao, Ativo = m.Ativo
     };
 
@@ -59,7 +61,7 @@ public sealed class MaquinaForm
         {
             Tipo = Tipo, Codigo = Codigo ?? "", Nome = Nome ?? "", LinhaId = info.Conjunto ? LinhaId : null, Fabricante = Fabricante, Modelo = Modelo, Ano = Ano,
             Operacoes = info.Padrao | (Extras.Aggregate(Operacao.NENHUMA, (a, b) => a | b) & info.Opcionais), Ondas = info.UsaOndas ? Ondas.Aggregate(OndasAceitas.NENHUMA, (a, b) => a | b) : OndasAceitas.TODAS,
-            LarguraMin = Mm(LarguraMin), LarguraMax = Mm(LarguraMax), ComprimentoMin = Mm(ComprimentoMin), ComprimentoMax = Mm(ComprimentoMax), Refile = Medida.Mm(Refile), Cores = Cores, Velocidade = Velocidade, PreparoMinutos = Preparo,
+            LarguraMin = Mm(LarguraMin), LarguraMax = Mm(LarguraMax), ComprimentoMin = Mm(ComprimentoMin), ComprimentoMax = Mm(ComprimentoMax), Refile = Medida.Mm(Refile), Cores = Cores, Velocidade = Velocidade, PreparoMinutos = Preparo, PreparoParcial = PreparoParcial, LavagemMinutos = Lavagem,
             CustoHora = CustoHora, Ficha = Ficha.Where(f => f.Value is not null).ToDictionary(f => f.Key, f => f.Value!.Value), Situacao = Situacao, Observacao = Observacao, Ativo = Ativo
         };
     }

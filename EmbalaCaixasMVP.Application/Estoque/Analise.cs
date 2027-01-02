@@ -1,3 +1,4 @@
+using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Domain.Estoque;
 
 namespace EmbalaCaixasMVP.Application.Estoque;
@@ -11,7 +12,7 @@ public sealed record ItemAnalise
     public int Saldo { get; init; }
     /// <summary>Sem o reservado e sem o bloqueado.</summary>
     public int Livre { get; init; }
-    /// <summary>O que a fila de produção ainda espera. Só em produto.</summary>
+    /// <summary>O que a fila de produção ainda precisa. No papel, sai da composição da chapa.</summary>
     public int Falta { get; init; }
     public int Minimo { get; init; }
     public int PrazoDias { get; init; }
@@ -58,12 +59,12 @@ public interface IAnaliseRepository
 
 public sealed record AnalisarEstoque : IQuery<AnaliseEstoque>;
 
-public sealed class AnaliseHandler(IAnaliseRepository analise, IRelogio relogio) : IRequestHandler<AnalisarEstoque, Resultado<AnaliseEstoque>>
+public sealed class AnaliseHandler(IAnaliseRepository analise, MateriaisServico materiais, IRelogio relogio) : IRequestHandler<AnalisarEstoque, Resultado<AnaliseEstoque>>
 {
     public async Task<Resultado<AnaliseEstoque>> Handle(AnalisarEstoque q, CancellationToken ct) =>
-        new AnaliseEstoque(await MontarAsync(AlvoContagem.LOTES, ct), await MontarAsync(AlvoContagem.BOBINAS, ct));
+        new AnaliseEstoque(await MontarAsync(AlvoContagem.LOTES, null, ct), await MontarAsync(AlvoContagem.BOBINAS, (await materiais.FilaAsync(ct)).Papeis.ToDictionary(p => p.Id, p => p.Precisa), ct));
 
-    private async Task<IReadOnlyList<ItemAnalise>> MontarAsync(AlvoContagem alvo, CancellationToken ct)
+    private async Task<IReadOnlyList<ItemAnalise>> MontarAsync(AlvoContagem alvo, Dictionary<long, int>? faltas, CancellationToken ct)
     {
         var itens = await analise.ItensAsync(alvo, relogio.Hoje, ct);
         var saidas = (await analise.SaidasAsync(alvo, relogio.Agora.AddDays(-Giro.Janela), ct)).ToDictionary(s => s.Id);
@@ -71,7 +72,7 @@ public sealed class AnaliseHandler(IAnaliseRepository analise, IRelogio relogio)
         return [.. itens.Select(i =>
         {
             var s = saidas.GetValueOrDefault(i.Id) ?? new();
-            return i with { Saida = s.Soma, Classe = classes[i.Id], Sugerido = Giro.PontoDeReposicao(s.Soma, s.Quadrados, s.Dias, i.PrazoDias), CoberturaDias = Giro.Cobertura(i.Livre, s.Soma) };
+            return i with { Falta = faltas is null ? i.Falta : faltas.GetValueOrDefault(i.Id), Saida = s.Soma, Classe = classes[i.Id], Sugerido = Giro.PontoDeReposicao(s.Soma, s.Quadrados, s.Dias, i.PrazoDias), CoberturaDias = Giro.Cobertura(i.Livre, s.Soma) };
         })];
     }
 }

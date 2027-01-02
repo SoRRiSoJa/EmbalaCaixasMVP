@@ -25,6 +25,12 @@ addEventListener('pageshow', e => { if (e.persisted) $$('form[data-enviado]').fo
 // Pausa por outro motivo precisa dizer qual.
 for (const m of $$('[data-motivo]')) m.addEventListener('change', () => { $('[name=observacao]', m.form).required = m.value === 'OUTRO'; });
 
+// No celular, as abas rolam: mostra a da página aberta.
+$('.abas [aria-current=page]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+// Leitor de código de barras digita por cima do que estava escrito.
+$('[data-selecionar]')?.select();
+
 $('[data-imprimir]')?.addEventListener('click', () => print());
 
 // CEP: preenche o endereço, sem apagar o que o serviço não conhece.

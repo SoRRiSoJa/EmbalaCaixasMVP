@@ -42,6 +42,52 @@ public sealed class PapeisController(ISender m) : ApiController(m)
     [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, PapelDto papel, CancellationToken ct) => Enviar(new SalvarPapel(papel with { Id = id }), ct);
 }
 
+public sealed class ComposicoesController(ISender m) : ApiController(m)
+{
+    /// <summary>Os papéis de cada chapa, de fora para dentro.</summary>
+    [HttpGet] public Task<ActionResult<IReadOnlyList<ComposicaoDto>>> Listar(bool inativas = false, CancellationToken ct = default) => Enviar(new ListarComposicoes(inativas), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<ComposicaoDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterComposicao(id), ct);
+    [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(ComposicaoDto composicao, CancellationToken ct) => Enviar(new SalvarComposicao(composicao with { Id = 0 }), ct);
+    [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, ComposicaoDto composicao, CancellationToken ct) => Enviar(new SalvarComposicao(composicao with { Id = id }), ct);
+}
+
+public sealed class TintasController(ISender m) : ApiController(m)
+{
+    [HttpGet] public Task<ActionResult<IReadOnlyList<TintaDto>>> Listar(bool inativas = false, CancellationToken ct = default) => Enviar(new ListarTintas(inativas), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<TintaDetalhe>> Obter(long id, CancellationToken ct) => Enviar(new ObterTinta(id), ct);
+    [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(TintaDto tinta, CancellationToken ct) => Enviar(new SalvarTinta(tinta with { Id = 0 }), ct);
+    [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, TintaDto tinta, CancellationToken ct) => Enviar(new SalvarTinta(tinta with { Id = id }), ct);
+    /// <summary>Chegada, uso ou ajuste. No uso e no ajuste, informa o peso que a balança mostra. Só o administrador ajusta.</summary>
+    [HttpPost("{id:long}/movimento")] public Task<ActionResult<Nada>> Movimentar(long id, MovimentarTinta c, CancellationToken ct) => Enviar(c with { TintaId = id }, ct);
+}
+
+public sealed class FerramentasController(ISender m) : ApiController(m)
+{
+    /// <summary>Facas e clichês, com as batidas desde a última revisão.</summary>
+    [HttpGet] public Task<ActionResult<IReadOnlyList<FerramentaDto>>> Listar(string? busca, bool inativas = false, CancellationToken ct = default) => Enviar(new ListarFerramentas(busca, inativas), ct);
+    [HttpGet("{id:long}")] public Task<ActionResult<FerramentaDto>> Obter(long id, CancellationToken ct) => Enviar(new ObterFerramenta(id), ct);
+    [HttpPost, Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Criar(FerramentaDto ferramenta, CancellationToken ct) => Enviar(new SalvarFerramenta(ferramenta with { Id = 0 }), ct);
+    [HttpPut("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<long>> Alterar(long id, FerramentaDto ferramenta, CancellationToken ct) => Enviar(new SalvarFerramenta(ferramenta with { Id = id }), ct);
+    /// <summary>Manda para a manutenção ou traz de volta.</summary>
+    [HttpPut("{id:long}/situacao")] public Task<ActionResult<Nada>> Situacao(long id, MudarSituacaoFerramenta c, CancellationToken ct) => Enviar(c with { Id = id }, ct);
+    /// <summary>Registra a revisão: a contagem de batidas recomeça.</summary>
+    [HttpPost("{id:long}/revisao")] public Task<ActionResult<Nada>> Revisar(long id, CancellationToken ct) => Enviar(new RevisarFerramenta(id), ct);
+}
+
+public sealed class AparasController(ISender m) : ApiController(m)
+{
+    /// <summary>Aparas por origem nos últimos dias, comparadas com o papel usado, e os registros.</summary>
+    [HttpGet] public Task<ActionResult<PainelAparas>> Listar(int dias = 30, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarAparas(dias, Pagina(pagina, tamanho)), ct);
+    [HttpPost] public Task<ActionResult<long>> Registrar(RegistrarApara c, CancellationToken ct) => Enviar(c, ct);
+    [HttpDelete("{id:long}"), Authorize(Roles = Perfis.Administracao)] public Task<ActionResult<Nada>> Excluir(long id, CancellationToken ct) => Enviar(new ExcluirApara(id), ct);
+}
+
+public sealed class EtiquetasController(ISender m) : ApiController(m)
+{
+    /// <summary>O que esta etiqueta identifica. Aceita o código de barras, o endereço do QR Code ou o número escrito.</summary>
+    [HttpGet] public Task<ActionResult<IReadOnlyList<ItemEtiquetado>>> Ler(string codigo, CancellationToken ct) => Enviar(new LerEtiqueta(codigo), ct);
+}
+
 public sealed class BobinasController(ISender m) : ApiController(m)
 {
     [HttpGet] public Task<ActionResult<Pagina<BobinaDto>>> Listar(long? papelId, string? busca, bool vazias = false, int pagina = 1, int tamanho = 50, CancellationToken ct = default) => Enviar(new ListarBobinas(papelId, busca, vazias, Pagina(pagina, tamanho)), ct);
@@ -102,6 +148,9 @@ public sealed class PedidosController(ISender m) : ApiController(m)
     /// <summary>Recomeça o processo de um produto que ainda tem fardos faltando depois da última etapa.</summary>
     [HttpPost("{id:long}/processo/nova-passada")] public Task<ActionResult<Nada>> NovaPassada(long id, NovaPassada c, CancellationToken ct) => Enviar(c with { PedidoId = id }, ct);
 
+    /// <summary>Papel e tinta que o pedido ainda vai usar, o que há para ele e o que já foi usado.</summary>
+    [HttpGet("{id:long}/materiais")] public Task<ActionResult<MateriaisDoPedido>> Materiais(long id, CancellationToken ct) => Enviar(new ObterMateriaisDoPedido(id), ct);
+
     /// <summary>Carga atual do pedido, com a posição de cada fardo.</summary>
     [HttpGet("{id:long}/carga")] public Task<ActionResult<CargaDto>> Carga(long id, CancellationToken ct) => Enviar(new ObterCarga(id), ct);
     /// <summary>Calcula a carga agora e troca a anterior.</summary>
@@ -114,6 +163,14 @@ public sealed class ProducaoController(ISender m) : ApiController(m)
     [HttpGet("fila")] public Task<ActionResult<FilaDto>> Fila(CancellationToken ct) => Enviar(new ObterFila(), ct);
     /// <summary>O que cada máquina tem para fazer, na ordem da fila, com o tempo estimado.</summary>
     [HttpGet("maquinas")] public Task<ActionResult<CargaDasMaquinas>> Maquinas(CancellationToken ct) => Enviar(new ObterCargaDasMaquinas(), ct);
+    /// <summary>Papel e tinta que a fila inteira vai usar, e a partir de qual pedido falta.</summary>
+    [HttpGet("materiais")] public Task<ActionResult<MateriaisDaFila>> Materiais(CancellationToken ct) => Enviar(new ObterMateriaisDaFila(), ct);
+    /// <summary>Ordem sugerida para cada máquina, com as horas previstas, comparada com a ordem da fila.</summary>
+    [HttpGet("programacao")] public Task<ActionResult<ProgramacaoDto>> Programacao(CancellationToken ct) => Enviar(new ObterProgramacao(), ct);
+    /// <summary>Calcula de novo, guarda a sequência e troca as máquinas sugeridas.</summary>
+    [HttpPost("programacao")] public Task<ActionResult<Nada>> Adotar(CancellationToken ct) => Enviar(new AdotarSequencia(), ct);
+    /// <summary>Volta a seguir a ordem da fila. As máquinas já trocadas ficam.</summary>
+    [HttpDelete("programacao")] public Task<ActionResult<Nada>> Voltar(CancellationToken ct) => Enviar(new VoltarParaFila(), ct);
 }
 
 public sealed class ViagensController(ISender m) : ApiController(m)

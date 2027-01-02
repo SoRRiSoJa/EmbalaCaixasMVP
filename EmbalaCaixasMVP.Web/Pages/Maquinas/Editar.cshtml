@@ -68,6 +68,8 @@
         @if (!info.Conjunto)
         {
             <campo asp-for="Maquina.Preparo" rotulo="Preparo por produto (min)" ajuda="Troca de medida, clichê, faca e tinta." />
+            <campo asp-for="Maquina.PreparoParcial" rotulo="Preparo parcial (min)" ajuda="@(info.Tipo == TipoMaquina.ONDULADEIRA ? "Quando o papel continua o mesmo e só muda o corte." : "Quando a medida é igual e só muda a arte, ou quando a faca é a mesma.") Em branco, é igual ao completo." />
+            @if (info.PodeImprimir) { <campo asp-for="Maquina.Lavagem" rotulo="Lavagem de tinta (min)" ajuda="A mais, quando uma cor escura dá lugar a uma mais clara no mesmo cabeçote." /> }
             <campo asp-for="Maquina.CustoHora" rotulo="Custo por hora (R$)" ajuda="Informativo: a escolha é pelo tempo." />
         }
     </section>

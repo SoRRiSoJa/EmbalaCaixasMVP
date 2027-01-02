@@ -1,0 +1,21 @@
+@page "/Estoque/Tintas"
+@model TintasModel
+@{ ViewData["Title"] = "Tintas"; }
+<div class="cabecalho"><div><h1>Tintas</h1><p class="apoio">Saldo em quilos, pelo peso do balde na balança.</p></div>@if (Model.Administra) { <a class="botao principal" href="/Estoque/Tintas/Editar">@Icones.Svg("plus")Nova tinta</a> }</div>
+<form class="filtros" method="get"><campo asp-for="Inativas" rotulo="Mostrar inativas" /><button class="botao">Atualizar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">Nenhuma tinta cadastrada. Com as tintas de cada produto, a sequência sugerida deixa juntos os pedidos da mesma cor e evita lavar a impressora.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Tinta</th><th class="num">Tom</th><th class="num">No estoque</th><th class="num">Gasto</th><th class="num">Produtos</th><th>Endereço</th>@if (Model.Administra) { <th>Cadastro</th> }</tr></thead>
+        <tbody>
+        @foreach (var t in Model.Lista)
+        {
+            <tr class="@(t.Ativo ? null : "inativo")"><td data-rotulo="Tinta"><a href="/Estoque/Tintas/@t.Id"><strong>@t.Codigo</strong></a><small>@t.Nome@(t.Ativo ? "" : ", inativa")</small></td><td data-rotulo="Tom" class="num">@t.Tom de 9</td>
+                <td data-rotulo="No estoque" class="num"><strong class="@(t.SaldoG < t.EstoqueMinimoG ? "alerta" : null)">@t.SaldoG.Kg()</strong>@if (t.EstoqueMinimoG > 0) { <small>mínimo @t.EstoqueMinimoG.Kg()</small> }</td>
+                <td data-rotulo="Gasto" class="num">@(t.GastoGM2 is { } g ? $"{g.Qtd()} g/m²" : "não informado")</td><td data-rotulo="Produtos" class="num">@t.Produtos</td><td data-rotulo="Endereço">@(t.Endereco ?? "–")</td>
+                @if (Model.Administra) { <td data-rotulo="Cadastro"><a href="/Estoque/Tintas/Editar/@t.Id">Alterar<span class="so-leitor"> @t.Codigo</span></a></td> }</tr>
+        }
+        </tbody>
+    </table></div>
+}

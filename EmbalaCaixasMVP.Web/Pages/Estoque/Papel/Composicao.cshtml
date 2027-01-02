@@ -1,0 +1,23 @@
+@page "/Estoque/Papel/Composicao/{id:long?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
+@model ComposicaoEditarModel
+@{ ViewData["Title"] = Model.Id is null ? "Nova composição" : $"Composição {Model.Chapa.Codigo}"; }
+<a class="volta" href="/Estoque/Papel/Composicoes">@Icones.Svg("arrow-left")Composição das chapas</a>
+<h1>@ViewData["Title"]</h1>
+<partial name="_Erros" />
+@if (Model.Capas.Count == 0 || Model.Miolos.Count == 0) { <p class="aviso falha">Cadastre antes pelo menos uma capa e um miolo. <a href="/Estoque/Papel/Editar">Novo papel</a></p> }
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Chapa</h2>
+        <campo asp-for="Chapa.Codigo" rotulo="Código" obrigatorio="true" ctl-maxlength="20" />
+        <campo asp-for="Chapa.Descricao" rotulo="Descrição" obrigatorio="true" ctl-maxlength="120" classe="largo" />
+        <campo asp-for="Chapa.Onda" rotulo="Papelão" opcoes="PaginaBase.OpcoesEnum<TipoOnda>()" obrigatorio="true" ajuda="@(Model.Salva is { Produtos: > 0 } s ? $"Não muda: {s.Produtos} {(s.Produtos == 1 ? "produto usa" : "produtos usam")} esta composição." : null)" />
+        <campo asp-for="Chapa.Ativo" rotulo="Em uso" classe="largo" />
+    </section>
+    <section class="folha campos">
+        <h2>Papéis, de fora para dentro</h2>
+        <p class="apoio largo">Todos com a mesma largura, porque correm juntos na onduladeira. Parede simples usa os três primeiros; parede dupla BC, os cinco, com o miolo da onda B perto da capa de fora.</p>
+        @for (var i = 0; i < 5; i++) { <campo asp-for="Chapa.Papeis[i]" rotulo="@($"{i + 1}. {ComposicaoEditarModel.Camadas[i]}")" opcoes="i % 2 == 1 ? Model.Miolos : i == 2 ? [.. Model.Capas, .. Model.Miolos] : Model.Capas" vazio="@(i < 3 ? "Escolha o papel" : "Só na parede dupla")" obrigatorio="i < 3" classe="largo" /> }
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar composição</button></div>
+</form>

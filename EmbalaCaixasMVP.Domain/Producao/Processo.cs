@@ -9,8 +9,11 @@ namespace EmbalaCaixasMVP.Domain.Producao;
 /// Limite nulo não restringe.
 /// </summary>
 /// <param name="Parada">Por que não pode ser usada agora. Nulo quando pode.</param>
+/// <param name="PreparoParcial">Preparo quando o produto de antes usa o mesmo papel, tinta ou faca. Nulo é igual ao normal.</param>
+/// <param name="LavagemMinutos">A mais, quando a tinta de antes é mais escura.</param>
 public sealed record MaquinaProducao(long Id, string Nome, TipoMaquina Tipo, Operacao Operacoes, int? LarguraMin, int? LarguraMax, int? ComprimentoMin, int? ComprimentoMax,
-    OndasAceitas Ondas, int Cores, int? Velocidade, int PreparoMinutos, decimal CustoHora, int Refile = 0, int? CortesLargura = null, string? Parada = null, bool Ativa = true)
+    OndasAceitas Ondas, int Cores, int? Velocidade, int PreparoMinutos, decimal CustoHora, int Refile = 0, int? CortesLargura = null, string? Parada = null, bool Ativa = true,
+    int? PreparoParcial = null, int LavagemMinutos = 0)
 {
     /// <summary>A linha anda no passo do conjunto mais lento, aceita só o que todos aceitam e para quando um deles para.</summary>
     public MaquinaProducao ComConjuntos(IReadOnlyCollection<MaquinaProducao> conjuntos)
@@ -29,8 +32,9 @@ public sealed record MaquinaProducao(long Id, string Nome, TipoMaquina Tipo, Ope
 /// <param name="ChapaComprimento">Nulo quando a medida da chapa não foi informada.</param>
 /// <param name="ChapaLargura">Dimensão no sentido das ondas.</param>
 /// <param name="Gira">A chapa pode entrar nos dois sentidos.</param>
+/// <param name="PapelLargura">Largura da bobina, quando a composição da chapa é conhecida.</param>
 public sealed record ProdutoFabricado(IReadOnlyList<Operacao> Operacoes, TipoOnda Onda, int? ChapaComprimento, int? ChapaLargura, bool Gira, int PecasPorChapa, int Cores,
-    int PecasPorFardo, int FardoComprimento, int FardoLargura, decimal AreaM2)
+    int PecasPorFardo, int FardoComprimento, int FardoLargura, decimal AreaM2, int? PapelLargura = null)
 {
     /// <summary>As operações de cada tipo de produto, na ordem em que acontecem.</summary>
     public static IReadOnlyList<Operacao> OperacoesDe(ModeloCaixa modelo, int cores, Fechamento fechamento, bool paletizar)
@@ -45,6 +49,11 @@ public sealed record ProdutoFabricado(IReadOnlyList<Operacao> Operacoes, TipoOnd
         return o;
     }
 }
+
+/// <summary>As chapas correndo na onduladeira.</summary>
+/// <param name="LadoALado">Zero quando a medida da chapa não é conhecida.</param>
+/// <param name="Aproveitado">Milímetros da largura que viram chapa. O resto é refile e sobra lateral.</param>
+public sealed record PassadaLinha(decimal Metros, int LadoALado, int Aproveitado);
 
 /// <summary>Uma passada por uma máquina.</summary>
 /// <param name="MaquinaId">Nulo na chapa comprada e quando nenhuma máquina serve.</param>
@@ -146,8 +155,8 @@ public static class Processo
         decimal minutos;
         if (bloco == Operacao.ONDULAR)
         {
-            if (Ondular(m, p, quantidade) is not { } metros) return Recusa(ForaDaMedida(m, p));
-            minutos = metros / m.Velocidade.Value;
+            if (NaLinha(m, p, quantidade) is not { } passada) return Recusa(ForaDaMedida(m, p));
+            minutos = passada.Metros / m.Velocidade.Value;
         }
         else
         {
@@ -165,25 +174,26 @@ public static class Processo
 
     public static int Chapas(ProdutoFabricado p, int fardos) => (int)(((long)fardos * p.PecasPorFardo + p.PecasPorChapa - 1) / p.PecasPorChapa);
 
-    /// <summary>Metros de linha para fazer as chapas. Nulo quando a medida não cabe.</summary>
-    private static decimal? Ondular(MaquinaProducao m, ProdutoFabricado p, int chapas)
+    /// <summary>Como as chapas passam na onduladeira: lado a lado, até onde a linha e o papel deixam. Nulo quando a medida não cabe.</summary>
+    public static PassadaLinha? NaLinha(MaquinaProducao m, ProdutoFabricado p, int chapas)
     {
-        if (m.LarguraMax is not { } largura) return null;
+        if (m.LarguraMax is not { } linha || p.PapelLargura > linha) return null;
+        var largura = p.PapelLargura ?? linha;
         // Sem a medida da chapa, supõe a largura toda aproveitada.
-        if (p.ChapaComprimento is not { } c || p.ChapaLargura is not { } l) return p.AreaM2 * p.PecasPorChapa * chapas / ((largura - m.Refile) / 1000m);
-        var opcoes = new[] { Metros(c, l), p.Gira ? Metros(l, c) : null }.Where(x => x is not null).ToList();
-        return opcoes.Count == 0 ? null : opcoes.Min();
+        if (p.ChapaComprimento is not { } c || p.ChapaLargura is not { } l) return new(p.AreaM2 * p.PecasPorChapa * chapas / ((largura - m.Refile) / 1000m), 0, largura - m.Refile);
+        return new[] { Passada(c, l), p.Gira ? Passada(l, c) : null }.Where(x => x is not null).MinBy(x => x!.Metros);
 
-        decimal? Metros(int avanca, int atravessa)
+        PassadaLinha? Passada(int avanca, int atravessa)
         {
             var lado = Math.Min((largura - m.Refile) / atravessa, m.CortesLargura ?? int.MaxValue);
-            if (lado < 1 || lado * atravessa + m.Refile < (m.LarguraMin ?? 0) || avanca < (m.ComprimentoMin ?? 0) || avanca > (m.ComprimentoMax ?? int.MaxValue)) return null;
-            return Math.Ceiling((decimal)chapas / lado) * avanca / 1000m;
+            if (lado < 1 || (p.PapelLargura ?? lado * atravessa + m.Refile) < (m.LarguraMin ?? 0) || avanca < (m.ComprimentoMin ?? 0) || avanca > (m.ComprimentoMax ?? int.MaxValue)) return null;
+            return new(Math.Ceiling((decimal)chapas / lado) * avanca / 1000m, lado, lado * atravessa);
         }
     }
 
     private static string ForaDaMedida(MaquinaProducao m, ProdutoFabricado p) => m.LarguraMax is null
-        ? "está sem a largura útil no cadastro" : $"a chapa de {Cm(p.ChapaComprimento!.Value)} × {Cm(p.ChapaLargura!.Value)} cm fica fora dos limites da linha ({Limites(m)})";
+        ? "está sem a largura útil no cadastro" : p.PapelLargura > m.LarguraMax ? $"o papel de {Cm(p.PapelLargura.Value)} cm é mais largo que a linha"
+        : p.ChapaComprimento is null || p.ChapaLargura is null ? "não recebe este papel" : $"a chapa de {Cm(p.ChapaComprimento!.Value)} × {Cm(p.ChapaLargura!.Value)} cm não cabe na linha{(p.PapelLargura is { } w ? $" com papel de {Cm(w)} cm" : "")} ({Limites(m)})";
 
     private static bool Cabe(MaquinaProducao m, int atravessa, int avanca) =>
         atravessa >= (m.LarguraMin ?? 0) && atravessa <= (m.LarguraMax ?? int.MaxValue) && avanca >= (m.ComprimentoMin ?? 0) && avanca <= (m.ComprimentoMax ?? int.MaxValue);

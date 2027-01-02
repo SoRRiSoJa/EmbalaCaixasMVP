@@ -28,6 +28,19 @@ public enum TipoMovimentoPapel { ENTRADA, CONSUMO, AJUSTE }
 /// <summary>Capa é o papel liso de fora e de dentro; miolo é o ondulado.</summary>
 public enum UsoPapel { CAPA, MIOLO }
 
+/// <summary>Faca corta e vinca; clichê é o carimbo da impressão, um por cor.</summary>
+public enum TipoFerramenta { FACA, CLICHE }
+
+public enum SituacaoFerramenta { DISPONIVEL, MANUTENCAO }
+
+public enum TipoApara { GERADA, RETIRADA }
+
+/// <summary>De onde veio a sobra. CORTE é a do desenho da caixa, que não se evita na máquina; REFILE é a lateral da bobina.</summary>
+public enum OrigemApara { REFILE, ACERTO, CORTE, DEFEITO, FIM_BOBINA, OUTRA }
+
+/// <summary>O que uma etiqueta identifica.</summary>
+public enum TipoEtiqueta { LOTE, BOBINA, FERRAMENTA, TINTA, PRODUTO }
+
 public enum AlvoContagem { LOTES, BOBINAS }
 
 public enum SituacaoContagem { ABERTA, FECHADA, CANCELADA }

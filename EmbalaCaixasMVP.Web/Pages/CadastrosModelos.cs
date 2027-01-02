@@ -127,6 +127,10 @@ public sealed class CaixaForm
     public bool Paletizar { get; set; }
     public int EstoqueMinimo { get; set; }
     public int ReposicaoDias { get; set; } = 5;
+    public long? ComposicaoId { get; set; }
+    /// <summary>Uma linha por cor. Linha sem tinta é ignorada.</summary>
+    public List<TintaLinha> Tintas { get; set; } = [];
+    public sealed class TintaLinha { public long? TintaId { get; set; } public decimal Cobertura { get; set; } = 10; }
 
     public static CaixaForm De(CaixaDto c) => new()
     {
@@ -134,7 +138,7 @@ public sealed class CaixaForm
         FardoComprimento = c.FardoComprimento / 10m, FardoLargura = c.FardoLargura / 10m, FardoAltura = c.FardoAltura / 10m, FardoPeso = c.FardoPeso / 1000m,
         EmpilhamentoMaximo = c.EmpilhamentoMaximo, PodeTombar = c.PodeTombar, Ativo = c.Ativo, Modelo = c.Modelo, Cor = c.Cor, Resina = c.Resina, Preco = c.Preco,
         CoresImpressao = c.CoresImpressao, Fechamento = c.Fechamento, ChapaComprimento = c.ChapaComprimento / 10m, ChapaLargura = c.ChapaLargura / 10m, PecasPorChapa = c.PecasPorChapa, Paletizar = c.Paletizar,
-        EstoqueMinimo = c.EstoqueMinimo, ReposicaoDias = c.ReposicaoDias
+        EstoqueMinimo = c.EstoqueMinimo, ReposicaoDias = c.ReposicaoDias, ComposicaoId = c.ComposicaoId, Tintas = [.. c.Tintas.Select(t => new TintaLinha { TintaId = t.TintaId, Cobertura = t.CoberturaPct })]
     };
 
     public CaixaDto Dto() => new()
@@ -143,7 +147,8 @@ public sealed class CaixaForm
         FardoComprimento = Medida.Mm(FardoComprimento), FardoLargura = Medida.Mm(FardoLargura), FardoAltura = Medida.Mm(FardoAltura), FardoPeso = Medida.Gramas(FardoPeso),
         EmpilhamentoMaximo = EmpilhamentoMaximo, PodeTombar = PodeTombar, Ativo = Ativo, Modelo = Modelo, Cor = Cor, Resina = Resina, Preco = Preco,
         CoresImpressao = CoresImpressao, Fechamento = Fechamento, ChapaComprimento = ChapaComprimento is > 0 ? Medida.Mm(ChapaComprimento.Value) : null, ChapaLargura = ChapaLargura is > 0 ? Medida.Mm(ChapaLargura.Value) : null,
-        PecasPorChapa = PecasPorChapa, Paletizar = Paletizar, EstoqueMinimo = EstoqueMinimo, ReposicaoDias = ReposicaoDias
+        PecasPorChapa = PecasPorChapa, Paletizar = Paletizar, EstoqueMinimo = EstoqueMinimo, ReposicaoDias = ReposicaoDias,
+        ComposicaoId = ComposicaoId, Tintas = [.. Tintas.Where(t => t.TintaId is not null).Select((t, i) => new TintaDaCaixa(i + 1, t.TintaId!.Value, t.Cobertura))]
     };
 }
 
@@ -152,22 +157,41 @@ public sealed class CaixaEditarModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     [BindProperty] public CaixaForm Caixa { get; set; } = new();
     public Application.Producao.ProcessoProduto? Processo { get; private set; }
     public long? Id { get; private set; }
+    public List<SelectListItem> Composicoes { get; private set; } = [];
+    public List<SelectListItem> Tintas { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync(long? id, CancellationToken ct)
     {
         Id = id;
-        if (id is not { } n) return Page();
-        if (await OuNulo(Api.CaixaAsync(n, ct)) is not { } c) return NotFound();
-        Caixa = CaixaForm.De(c);
-        Processo = await Api.ProcessoDoProdutoAsync(n, 100, ct);
+        if (id is { } n)
+        {
+            if (await OuNulo(Api.CaixaAsync(n, ct)) is not { } c) return NotFound();
+            Caixa = CaixaForm.De(c);
+            Processo = await Api.ProcessoDoProdutoAsync(n, 100, ct);
+        }
+        await PrepararAsync(ct);
         return Page();
+    }
+
+    private async Task<IActionResult> DeNovoAsync(CancellationToken ct)
+    {
+        await PrepararAsync(ct);
+        return Page();
+    }
+
+    private async Task PrepararAsync(CancellationToken ct)
+    {
+        Composicoes = Opcoes((await Api.ComposicoesAsync(true, ct)).Where(c => c.Ativo || c.Id == Caixa.ComposicaoId), c => c.Id, c => $"{c.Codigo}, onda {c.Onda}, {c.Gramatura} g/m²");
+        Tintas = Opcoes((await Api.TintasAsync(true, ct)).Where(t => t.Ativo || Caixa.Tintas.Any(x => x.TintaId == t.Id)), t => t.Id, t => $"{t.Codigo}, {t.Nome}");
+        // Uma linha por cor, e nunca menos de quatro.
+        for (var n = Math.Clamp(Math.Max(4, Math.Max(Caixa.CoresImpressao, Caixa.Tintas.Count)), 4, 12); Caixa.Tintas.Count < n;) Caixa.Tintas.Add(new());
     }
 
     public async Task<IActionResult> OnPostAsync(long? id, CancellationToken ct)
     {
         Id = id;
-        if (!ModelState.IsValid) return Page();
-        if (!Aceitar(await Tentar(id is { } n ? Api.AlterarCaixaAsync(n, Caixa.Dto(), ct) : Api.CriarCaixaAsync(Caixa.Dto(), ct)))) return Page();
+        if (!ModelState.IsValid) return await DeNovoAsync(ct);
+        if (!Aceitar(await Tentar(id is { } n ? Api.AlterarCaixaAsync(n, Caixa.Dto(), ct) : Api.CriarCaixaAsync(Caixa.Dto(), ct)))) return await DeNovoAsync(ct);
         Avisar("Produto salvo.");
         return Redirect("/Caixas");
     }
@@ -341,6 +365,15 @@ public sealed class AjustesForm
     public decimal JornadaHoras { get; set; }
     public TimeOnly SaidaDe { get; set; }
     public TimeOnly SaidaAte { get; set; }
+    public string? EnderecoSistema { get; set; }
+    public decimal FatorE { get; set; }
+    public decimal FatorB { get; set; }
+    public decimal FatorC { get; set; }
+    public decimal PerdaPapel { get; set; }
+    public TimeOnly ProducaoInicio { get; set; }
+    public decimal ProducaoHoras { get; set; }
+    public int[] ProducaoDias { get; set; } = [];
+    public bool Trabalha(DiasSemana dia) => ProducaoDias.Any(d => (d & (int)dia) != 0);
 }
 
 public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
@@ -359,7 +392,8 @@ public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
             PaleteComprimento = p.PaleteComprimento / 10m, PaleteLargura = p.PaleteLargura / 10m, PaleteAlturaBase = p.PaleteAlturaBase / 10m, PaleteAlturaMaxima = p.PaleteAlturaMaxima / 10m,
             PaletePeso = p.PaletePesoKg, PaleteCarga = p.PaleteCargaKg,
             PrecoE = Preco(TipoOnda.E), PrecoB = Preco(TipoOnda.B), PrecoC = Preco(TipoOnda.C), PrecoBC = Preco(TipoOnda.BC), Ipi = p.IpiPct,
-            VelocidadeMedia = p.VelocidadeMedia, MinutosParada = p.MinutosParada, MinutosCemFardos = p.MinutosCemFardos, JornadaHoras = p.JornadaHoras, SaidaDe = p.SaidaDe, SaidaAte = p.SaidaAte
+            VelocidadeMedia = p.VelocidadeMedia, MinutosParada = p.MinutosParada, MinutosCemFardos = p.MinutosCemFardos, JornadaHoras = p.JornadaHoras, SaidaDe = p.SaidaDe, SaidaAte = p.SaidaAte,
+            EnderecoSistema = p.EnderecoSistema, FatorE = p.FatorE, FatorB = p.FatorB, FatorC = p.FatorC, PerdaPapel = p.PerdaPapelPct, ProducaoInicio = p.ProducaoInicio, ProducaoHoras = p.ProducaoHoras, ProducaoDias = [(int)p.ProducaoDias]
         };
     }
 
@@ -372,7 +406,8 @@ public sealed class AjustesModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
             PaleteComprimento = Medida.Mm(f.PaleteComprimento), PaleteLargura = Medida.Mm(f.PaleteLargura), PaleteAlturaBase = Medida.Mm(f.PaleteAlturaBase), PaleteAlturaMaxima = Medida.Mm(f.PaleteAlturaMaxima),
             PaletePesoKg = f.PaletePeso, PaleteCargaKg = f.PaleteCarga,
             Precos = [new(TipoOnda.E, f.PrecoE), new(TipoOnda.B, f.PrecoB), new(TipoOnda.C, f.PrecoC), new(TipoOnda.BC, f.PrecoBC)], IpiPct = f.Ipi,
-            VelocidadeMedia = f.VelocidadeMedia, MinutosParada = f.MinutosParada, MinutosCemFardos = f.MinutosCemFardos, JornadaHoras = f.JornadaHoras, SaidaDe = f.SaidaDe, SaidaAte = f.SaidaAte
+            VelocidadeMedia = f.VelocidadeMedia, MinutosParada = f.MinutosParada, MinutosCemFardos = f.MinutosCemFardos, JornadaHoras = f.JornadaHoras, SaidaDe = f.SaidaDe, SaidaAte = f.SaidaAte,
+            EnderecoSistema = f.EnderecoSistema, FatorE = f.FatorE, FatorB = f.FatorB, FatorC = f.FatorC, PerdaPapelPct = f.PerdaPapel, ProducaoInicio = f.ProducaoInicio, ProducaoHoras = f.ProducaoHoras, ProducaoDias = (DiasSemana)f.ProducaoDias.Aggregate(0, (a, d) => a | d)
         }, ct)))) return Page();
         Avisar("Ajustes salvos. Valem para os próximos pedidos e cargas.");
         return Redirect("/Ajustes");

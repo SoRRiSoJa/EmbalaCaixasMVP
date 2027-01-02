@@ -1,0 +1,31 @@
+@page "/Producao/Ferramentas/Editar/{id:long?}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = "Administracao")]
+@model FerramentaEditarModel
+@{ ViewData["Title"] = Model.Id is null ? "Nova faca ou clichê" : $"{Model.Ferramenta.Tipo.Rotulo()} {Model.Ferramenta.Codigo}"; }
+<a class="volta" href="/Producao/Ferramentas">@Icones.Svg("arrow-left")Facas e clichês</a>
+<h1>@ViewData["Title"]</h1>
+<partial name="_Erros" />
+<form method="post" class="formulario">
+    <section class="folha campos">
+        <h2>Ferramenta</h2>
+        <campo asp-for="Ferramenta.Tipo" rotulo="Tipo" opcoes="PaginaBase.OpcoesEnum<TipoFerramenta>()" obrigatorio="true" />
+        <campo asp-for="Ferramenta.Codigo" rotulo="Código" obrigatorio="true" ctl-maxlength="20" />
+        <campo asp-for="Ferramenta.Descricao" rotulo="Descrição" obrigatorio="true" ctl-maxlength="120" classe="largo" />
+        <campo asp-for="Ferramenta.Endereco" rotulo="Onde fica" ctl-maxlength="20" ajuda="Exemplo: FACA-12." />
+        <campo asp-for="Ferramenta.Situacao" rotulo="Situação" opcoes="PaginaBase.OpcoesEnum<SituacaoFerramenta>()" obrigatorio="true" />
+        <campo asp-for="Ferramenta.Vida" rotulo="Batidas entre revisões" ajuda="Em branco, não avisa." ctl-min="1" />
+        <campo asp-for="Ferramenta.Antes" rotulo="Batidas que já tinha" ajuda="Antes de o sistema começar a contar." />
+        <campo asp-for="Ferramenta.Observacao" rotulo="Observação" linhas="3" ctl-maxlength="500" classe="largo" />
+        <campo asp-for="Ferramenta.Ativo" rotulo="Em uso" classe="largo" />
+    </section>
+    <section class="folha campos">
+        <h2>Produtos feitos com ela</h2>
+        <p class="apoio largo">Faca só serve para corte e vinco; clichê, para produto impresso. Se um produto tem mais de uma faca, qualquer uma serve. Se tem mais de um clichê, todos são necessários.</p>
+        @foreach (var (titulo, lista) in new[] { ("Corte e vinco", Model.Facas), ("Com impressão", Model.Impressos.Where(p => Model.Facas.All(f => f.Id != p.Id)).ToList()) })
+        {
+            if (lista.Count == 0) { continue; }
+            <fieldset class="largo"><legend>@titulo</legend><div class="dias">@foreach (var p in lista) { <label class="marcar"><input type="checkbox" name="Ferramenta.Produtos" value="@p.Id" checked="@Model.Ferramenta.Produtos.Contains(p.Id)"><span>@p.Codigo<small>@p.Descricao</small></span></label> }</div></fieldset>
+        }
+    </section>
+    <div class="fecho"><button class="botao principal">Salvar</button></div>
+</form>

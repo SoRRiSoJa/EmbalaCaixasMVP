@@ -154,3 +154,22 @@ else if (p.Status is StatusPedido.CONFIRMADO or StatusPedido.EXPEDIDO or StatusP
         }
     </section>
 }
+@if (Model.Materiais is { } mat && (mat.Papeis.Count > 0 || mat.Tintas.Count > 0 || mat.Produtos.Any(x => x.Problema is not null)))
+{
+    var aberto = p.Status is StatusPedido.RASCUNHO or StatusPedido.NA_FILA;
+    <section class="folha" id="materiais">
+        <div><h2>Papel e tinta</h2><p class="apoio">@(!aberto ? "O que foi usado neste pedido, pelos registros das bobinas e das tintas." : p.Status == StatusPedido.NA_FILA ? "O que ainda falta usar. Conta só o que sobra dos pedidos que estão na frente na fila." : "O que este pedido vai usar se for para a produção. Conta só o que sobra da fila inteira.")</p></div>
+        @foreach (var x in mat.Produtos.Where(x => x.Problema is not null)) { <p class="alerta">@x.Codigo: papel não previsto, porque @x.Problema.</p> }
+        @if (mat.Papeis.Count > 0 || mat.Tintas.Count > 0)
+        {
+            <div class="rolagem"><table class="lista"><thead><tr><th>Material</th>@if (aberto) { <th class="num">Precisa</th><th class="num">Há para ele</th><th class="num">Falta</th> }<th class="num">Já usado</th></tr></thead><tbody>
+                @foreach (var (m, papel) in mat.Papeis.Select(m => (m, true)).Concat(mat.Tintas.Select(m => (m, false))))
+                {
+                    string Q(int n) => n == 0 ? "–" : papel ? n.Quilos() : n.Kg();
+                    <tr><td data-rotulo="Material"><strong>@m.Codigo</strong><small>@m.Descricao</small></td>@if (aberto) { <td data-rotulo="Precisa" class="num">@Q(m.Precisa)</td><td data-rotulo="Há para ele" class="num">@Q(m.Disponivel)</td><td data-rotulo="Falta" class="num @(m.Falta > 0 ? "alerta" : null)">@Q(m.Falta)</td> }<td data-rotulo="Já usado" class="num">@Q(m.Usado)</td></tr>
+                }
+            </tbody></table></div>
+        }
+        @foreach (var x in mat.Produtos.Where(x => x.Chapas > 0)) { <p class="apoio">@x.Codigo, composição @x.Composicao: @x.Chapas.Qtd() chapas, @x.LadoALado lado a lado, em @x.Metros.Qtd() m de onduladeira. Aproveita @x.Aproveitamento.Pct() da largura da bobina.@(x.Aproximada ? " Medida aproximada: informe a da chapa no cadastro do produto." : "")</p> }
+    </section>
+}

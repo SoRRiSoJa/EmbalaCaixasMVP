@@ -1,0 +1,2 @@
+/* Impressora de etiquetas: cada página é uma etiqueta. */
+@page { size: 100mm 60mm; margin: 0; }

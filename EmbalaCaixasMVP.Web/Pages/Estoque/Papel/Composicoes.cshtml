@@ -1,0 +1,21 @@
+@page "/Estoque/Papel/Composicoes"
+@model ComposicoesModel
+@{ ViewData["Title"] = "Composição das chapas"; }
+<a class="volta" href="/Estoque/Papel">@Icones.Svg("arrow-left")Papel</a>
+<div class="cabecalho"><div><h1>Composição das chapas</h1><p class="apoio">Quais papéis formam cada chapa. É o que permite prever o papel de um pedido.</p></div>@if (Model.Administra) { <a class="botao principal" href="/Estoque/Papel/Composicao">@Icones.Svg("plus")Nova composição</a> }</div>
+<form class="filtros" method="get"><campo asp-for="Inativas" rotulo="Mostrar inativas" /><button class="botao">Atualizar</button></form>
+@if (Model.Lista.Count == 0) { <p class="vazio">Nenhuma composição cadastrada. Cadastre uma para cada combinação de papéis e depois escolha a de cada produto, no cadastro dele.</p> }
+else
+{
+    <div class="rolagem"><table class="lista">
+        <thead><tr><th>Composição</th><th>Onda</th><th>Papéis, de fora para dentro</th><th class="num">Peso</th><th class="num">Largura</th><th class="num">Produtos</th>@if (Model.Administra) { <th>Cadastro</th> }</tr></thead>
+        <tbody>
+        @foreach (var c in Model.Lista)
+        {
+            <tr class="@(c.Ativo ? null : "inativo")"><td data-rotulo="Composição"><strong>@c.Codigo</strong><small>@c.Descricao@(c.Ativo ? "" : ", inativa")</small></td><td data-rotulo="Onda">@c.Onda</td>
+                <td data-rotulo="Papéis">@string.Join(" + ", c.Camadas.Select(k => k.Codigo))</td><td data-rotulo="Peso" class="num">@c.Gramatura g/m²</td><td data-rotulo="Largura" class="num">@c.Largura.Cm() cm</td><td data-rotulo="Produtos" class="num">@c.Produtos</td>
+                @if (Model.Administra) { <td data-rotulo="Cadastro"><a href="/Estoque/Papel/Composicao/@c.Id">Alterar<span class="so-leitor"> @c.Codigo</span></a></td> }</tr>
+        }
+        </tbody>
+    </table></div>
+}

@@ -100,6 +100,7 @@ public sealed class PedidoVerModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
     public CargaDto? Carga { get; private set; }
     public IReadOnlyList<VeiculoDto> Frota { get; private set; } = [];
     public ProcessoPedido? Processo { get; private set; }
+    public MateriaisDoPedido? Materiais { get; private set; }
     /// <summary>A carga automática ainda está na fila ou em cálculo.</summary>
     public bool Calculando => Pedido is { Status: StatusPedido.CONFIRMADO, TemCarga: false, ViagemId: null, AvisoCarga: null };
 
@@ -110,6 +111,7 @@ public sealed class PedidoVerModel(IEmbalaCaixasMVPApi api) : PaginaBase(api)
         if (p.TemCarga && p.ViagemId is null && p.Status != StatusPedido.CANCELADO) Carga = await OuNulo(Api.CargaAsync(id, ct));
         if (p is { Status: StatusPedido.CONFIRMADO, ViagemId: null }) Frota = [.. (await Api.VeiculosAsync(false, ct)).Where(v => v.Situacao == SituacaoVeiculo.DISPONIVEL)];
         if (p.Status != StatusPedido.CANCELADO) Processo = await Api.ProcessoAsync(id, ct);
+        if (p.Status != StatusPedido.CANCELADO) Materiais = await Api.MateriaisDoPedidoAsync(id, ct);
         return Page();
     }
 

@@ -44,6 +44,8 @@ builder.Services.AddRazorPages(o =>
 {
     foreach (var aberta in (string[])["/Entrar", "/Erro", "/Privacidade"]) o.Conventions.AllowAnonymousToPage(aberta);
     foreach (var restrita in (string[])["/Ajustes"]) o.Conventions.AuthorizeFolder(restrita, "Administracao");
+    // O endereço do QR Code das etiquetas é curto para o desenho ficar grande.
+    o.Conventions.AddPageRoute("/Estoque/Ler", "/e/{codigo}");
     o.Conventions.AuthorizePage("/Producao/Horarios", "Administracao");
     o.Conventions.AuthorizePage("/Clientes/Dados", "Administracao");
 }).AddMvcOptions(o =>

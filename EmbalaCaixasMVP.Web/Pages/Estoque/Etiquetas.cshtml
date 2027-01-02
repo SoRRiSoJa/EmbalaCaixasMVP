@@ -1,0 +1,26 @@
+@page "/Estoque/Etiquetas"
+@model EtiquetasModel
+@{
+    Layout = "_Simples"; var e = Model.Etiqueta; var folha = Model.Formato == FormatoEtiqueta.FOLHA;
+    ViewData["Title"] = $"Etiquetas de {e.Numero}"; ViewData["Classe"] = "relatorio etiquetas"; if (!folha) { ViewData["Estilo"] = "etiqueta-rolo"; }
+}
+<div class="barra-relatorio so-tela"><a class="volta" href="@e.Volta">@Icones.Svg("arrow-left")@e.Numero</a>
+    <form method="get" class="filtros"><input type="hidden" name="Tipo" value="@Model.Tipo"><input type="hidden" name="Id" value="@Model.Id">
+        <div class="campo"><label for="Quantidade">Quantas</label><input id="Quantidade" name="Quantidade" type="number" min="1" max="@EtiquetasModel.Maximo" value="@Model.Copias"></div>
+        <div class="campo"><label for="Formato">Papel</label><select id="Formato" name="Formato"><option value="ROLO" selected="@(!folha)">Rolo de 10 × 6 cm</option><option value="FOLHA" selected="@folha">Folha A4, 10 por folha</option></select></div>
+        <button class="botao">Atualizar</button></form>
+    <button type="button" class="botao principal" data-imprimir>@Icones.Svg("printer")Imprimir</button></div>
+@if (Model.SoAqui) { <p class="aviso falha so-tela">O QR Code aponta para este computador e não abre no celular. @if (Model.Administra) { <a href="/Ajustes#etiquetas">Informe o endereço do sistema na rede</a><text>.</text> } else { <text>Peça ao administrador para informar o endereço do sistema em Ajustes.</text> } O código de barras funciona assim mesmo.</p> }
+@if (!QrCode.Aceita(Model.Endereco)) { <p class="aviso falha so-tela">O endereço do sistema é longo demais para o QR Code. Use um mais curto em Ajustes.</p> }
+<div class="@(folha ? "folha-etiquetas" : "rolo-etiquetas")">
+@{ var barras = CodigoBarras.Svg(Model.Codigo); var qr = QrCode.Aceita(Model.Endereco) ? QrCode.Svg(Model.Endereco) : null; }
+@for (var i = 0; i < Model.Copias; i++)
+{
+    <article class="etiqueta">
+        <div class="etiqueta-texto"><p class="etiqueta-fabrica">@Model.Empresa</p><p class="etiqueta-titulo">@e.Titulo</p><p class="etiqueta-descricao">@e.Descricao</p><p class="etiqueta-numero">@e.Numero</p>
+            <dl>@foreach (var (nome, valor) in e.Dados) { <div><dt>@nome</dt><dd>@valor</dd></div> }</dl></div>
+        @qr
+        <div class="etiqueta-barras">@barras<span>@Model.Codigo</span></div>
+    </article>
+}
+</div>

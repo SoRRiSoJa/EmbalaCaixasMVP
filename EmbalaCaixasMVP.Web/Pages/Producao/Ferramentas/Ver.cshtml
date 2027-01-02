@@ -1,0 +1,19 @@
+@page "/Producao/Ferramentas/{id:long}"
+@model FerramentaVerModel
+@{ var f = Model.Ferramenta; ViewData["Title"] = $"{f.Tipo.Rotulo()} {f.Codigo}"; }
+<a class="volta" href="/Producao/Ferramentas">@Icones.Svg("arrow-left")Facas e clichês</a>
+<div class="cabecalho"><div><h1>@ViewData["Title"]</h1><p class="apoio">@f.Descricao@(f.Endereco is null ? "" : $". Fica em {f.Endereco}").</p></div>
+    <div class="acoes"><a class="botao" href="/Estoque/Etiquetas?Tipo=FERRAMENTA&Id=@f.Id">@Icones.Svg("printer")Etiqueta</a>@if (Model.Administra) { <a class="botao" href="/Producao/Ferramentas/Editar/@f.Id">Alterar</a> }</div></div>
+@if (f.Situacao == SituacaoFerramenta.MANUTENCAO) { <p class="aviso falha" role="status"><strong>Em manutenção.</strong> Os produtos que dependem dela ficam fora da sequência sugerida.</p> }
+else if (f.RevisaoVencida) { <p class="aviso falha" role="status">Passou das batidas previstas entre uma revisão e outra. Confira antes da próxima tiragem.</p> }
+<section class="folha"><h2>Uso desde a revisão</h2>
+    <p class="numero">@f.Batidas.Qtd() <span>@(f.VidaBatidas is { } v ? $"de {v.Qtd()} batidas" : f.Batidas == 1 ? "batida" : "batidas")</span></p>
+    @if (f.VidaBatidas is { } vida) { <meter min="0" max="@vida" value="@f.Batidas" aria-label="Uso em relação ao previsto entre revisões"></meter> }
+    <p class="apoio">Contadas pelas etapas concluídas desde @f.RevisadaEm.DataHora(): cada chapa é uma batida@(f.BatidasAntes > 0 ? $". Inclui {f.BatidasAntes.Qtd()} de antes do cadastro" : "").</p>
+    <div class="acoes">
+        <form method="post" asp-page-handler="Revisar" data-uma-vez data-confirmar="Registrar a revisão de @f.Codigo? A contagem de batidas recomeça do zero."><button class="botao">Registrar revisão</button></form>
+        @if (f.Situacao == SituacaoFerramenta.DISPONIVEL) { <form method="post" asp-page-handler="Situacao" data-uma-vez><input type="hidden" name="situacao" value="MANUTENCAO"><button class="botao perigo">Mandar para manutenção</button></form> }
+        else { <form method="post" asp-page-handler="Situacao" data-uma-vez><input type="hidden" name="situacao" value="DISPONIVEL"><button class="botao principal">Voltou da manutenção</button></form> }
+    </div>
+</section>
+<section class="folha"><h2>Produtos</h2><p>@(f.Codigos.Count == 0 ? "Nenhum produto ligado a ela." : string.Join(", ", f.Codigos) + ".")</p>@if (!string.IsNullOrEmpty(f.Observacao)) { <h3>Observação</h3><p class="linhas">@f.Observacao</p> }</section>
