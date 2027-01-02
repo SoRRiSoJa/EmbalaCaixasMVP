@@ -136,7 +136,9 @@ summary { cursor: pointer; font-weight: 600; color: var(--marca); padding: .5rem
 legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 .recalculo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem 2rem; align-items: start; padding-top: .5rem; }
 .recalculo .botao { justify-self: start; }
-.lotes { columns: 20rem; }
+.lotes { columns: 20rem; } .lotes li { break-inside: avoid; }
+.historico { list-style: none; } .historico li + li { border-top: 1px solid var(--linha); margin-top: .625rem; padding-top: .625rem; }
+.contagem, .conferir { display: flex; flex-direction: column; gap: 1rem; } .conferir .botao { align-self: start; } .conferir .marcar { min-height: 0; padding: 0; }
 .ajuste form { display: flex; flex-direction: column; gap: .5rem; min-width: 13rem; padding: .5rem 0; }
 
 .larga { max-width: none; }
@@ -249,6 +251,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
 
 @media screen and (max-width: 68rem) {
     .duas, .viagem { grid-template-columns: minmax(0, 1fr); }
+    .lateral.primeiro { order: -1; }
     .duas > .lateral:not(:has(form)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
     .bancada { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
     .cena { height: min(75vh, 44rem); } .painel { border-left: 0; border-top: 1px solid var(--linha); overflow: visible; }

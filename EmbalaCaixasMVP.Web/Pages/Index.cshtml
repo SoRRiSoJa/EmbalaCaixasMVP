@@ -61,7 +61,9 @@
             <h2>Galpão</h2>
             <p class="numero">@n.FardosNoGalpao.Qtd() <span>fardos</span></p>
             <meter min="0" max="@Math.Max(n.FardosNoGalpao, 1)" value="@n.FardosReservados">@n.FardosReservados</meter>
-            <p>@n.FardosReservados.Qtd() reservados, @((n.FardosNoGalpao - n.FardosReservados).Qtd()) livres</p>
+            <p>@n.FardosReservados.Qtd() reservados, @((n.FardosNoGalpao - n.FardosReservados - n.FardosBloqueados).Qtd()) livres</p>
+            @if (n.FardosBloqueados > 0) { <p class="alerta">@n.FardosBloqueados.Qtd() bloqueados</p> }
+            @if (n.AbaixoDoMinimo > 0) { <p><a href="/Estoque/Reposicao">@(n.AbaixoDoMinimo == 1 ? "1 item abaixo" : $"{n.AbaixoDoMinimo} itens abaixo") do mínimo</a></p> }
             <a href="/Estoque">Ver saldos</a>
         </section>
         <section>

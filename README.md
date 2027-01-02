@@ -8,7 +8,7 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 |---|---|
 | ![Carga com os fardos afastados](docs/imagens/carga-separada.png) | ![Carga até o passo 130](docs/imagens/carga-passo.png) |
 
-[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [Privacidade e LGPD](docs/lgpd.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.8.pdf)
+[Instalar](#instalar) · [Guia de uso](docs/guia-de-uso.md) · [Arquitetura](docs/arquitetura.md) · [Privacidade e LGPD](docs/lgpd.md) · [ERS em PDF](docs/ers/ERS-EmbalaCaixasMVP-1.9.pdf)
 
 ## O que faz
 
@@ -25,7 +25,11 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 - **Arruma os fardos.** Respeita as medidas do baú e da porta, o apoio, o limite de cada pilha e a capacidade. Fardos soltos ou sobre paletes.
 - **Mostra em 3D.** Girar, aproximar, separar os fardos, ver uma parede por vez e acompanhar o carregamento.
 - **Imprime o relatório.** Desenho numerado de cada parede, com caixa, lote e espaço para conferir.
-- **Controla o estoque.** Lotes contados em fardos, reserva do mais antigo para o mais novo, baixa na expedição e histórico.
+- **Controla o estoque.** Lotes contados em fardos, com endereço no galpão, reserva do mais antigo para o mais novo, baixa na expedição e histórico.
+- **Controla o papel.** Cada bobina é pesada na chegada e quando sai da máquina. O sistema calcula o que foi usado, quantos metros restam e qual bobina usar primeiro.
+- **Segura o que tem defeito.** Lote ou bobina bloqueado por qualidade não é reservado, usado nem expedido até alguém decidir.
+- **Avisa o que repor.** Junta a falta da fila de produção com o estoque mínimo e sugere esse mínimo pelas saídas de 90 dias. Mostra também o que gira, pela curva ABC, e o que está parado.
+- **Conta sem parar a fábrica.** Monta listas curtas com o que está mais atrasado para contar e acerta as diferenças que o administrador aprovar.
 - **Ajuda a cumprir a LGPD.** Aviso de privacidade, cópia dos dados de um cliente para entregar a ele, eliminação ou anonimização, prazo de guarda e registro de cada atendimento.
 - **Preenche o endereço pelo CEP** e usa a localização para estimar o custo da viagem.
 
@@ -34,6 +38,10 @@ Do pedido à entrega em uma fábrica de chapas e caixas de papelão. O que falta
 | Trabalho por máquina | Máquinas cadastradas |
 |---|---|
 | ![Fila de cada máquina, com botões para iniciar, pausar e concluir](docs/imagens/por-maquina.png) | ![Lista de máquinas com medidas, velocidade e preparo](docs/imagens/maquinas.png) |
+
+| O que produzir e comprar | Contagem do estoque |
+|---|---|
+| ![Produtos e papéis abaixo do mínimo, com a quantidade a repor](docs/imagens/reposicao.png) | ![Lista de contagem com as diferenças para conferir](docs/imagens/contagem.png) |
 
 | Cópia dos dados de um cliente | Ajustes de privacidade |
 |---|---|
@@ -92,6 +100,8 @@ Em 100 cargas sorteadas de um pedido só, com a frota de demonstração, 47 saí
 - Sem o mapa de ruas, a distância é a linha reta mais 30%. Com ele (`./mapa.sh`), a rota é a de um carro: restrição a caminhão, pedágio e trânsito não entram.
 - O horário de recebimento vale para a chegada: a descarga pode passar do fim. Ele só é usado no planejamento de viagens; na carga própria de um pedido, aparece como aviso.
 - O processo de fabricação escolhe o caminho de menor tempo para cada pedido, sem olhar a fila das máquinas. Os tempos valem o que vale a velocidade cadastrada. O tempo real desconta só as pausas registradas.
+- O mínimo sugerido supõe que os próximos meses repetem os últimos 90 dias. Venda de época ou um pedido grande e isolado distorce a conta.
+- O sistema registra o papel usado, mas não prevê quanto um pedido vai gastar. Aparas, facas, clichês, tintas e etiquetas com código de barras ficaram de fora.
 - Um pedido não é dividido entre viagens.
 - O IPI é uma estimativa para a proposta. Não há faturamento nem nota fiscal.
 - Nenhum veículo real foi carregado com o relatório até agora. Confira as primeiras cargas na doca.

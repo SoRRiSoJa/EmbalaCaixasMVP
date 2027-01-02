@@ -134,7 +134,7 @@ else if (p.Status is StatusPedido.CONFIRMADO or StatusPedido.EXPEDIDO or StatusP
     @if (p.Lotes.Count > 0)
     {
         <h3>Lotes separados</h3>
-        <ul class="lotes">@foreach (var l in p.Lotes) { <li><strong>@l.Codigo</strong> lote @l.Numero, de @l.FabricadoEm.Dia(): @l.Fardos.Fardos()</li> }</ul>
+        <ul class="lotes">@foreach (var l in p.Lotes) { <li><strong>@l.Codigo</strong> lote @l.Numero, de @l.FabricadoEm.Dia(): @l.Fardos.Fardos()@(l.Endereco is null ? "" : $", em {l.Endereco}")@if (l.Bloqueado && p.Status is StatusPedido.NA_FILA or StatusPedido.CONFIRMADO) { <small class="alerta"><a href="/Estoque/Lote/@l.LoteId">Bloqueado por qualidade</a>: não sai até ser liberado.</small> }</li> }</ul>
     }
     @if (!string.IsNullOrEmpty(p.Observacao)) { <h3>Observação</h3><p>@p.Observacao</p> }
 </section>

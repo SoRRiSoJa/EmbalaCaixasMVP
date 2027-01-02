@@ -18,7 +18,7 @@ public static class Navegacao
         new("Pedidos", "clipboard", new Aba("/Pedidos", "Pedidos")),
         new("Produção", "factory", new Aba("/Producao", "Fila de produção"), new Aba("/Producao/Maquinas", "Por máquina"), new Aba("/Maquinas", "Máquinas")),
         new("Viagens", "route", new Aba("/Viagens", "Viagens"), new Aba("/Viagens/Planejar", "Planejar entregas"), new Aba("/Veiculos", "Veículos")),
-        new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos")),
+        new("Estoque", "package", new Aba("/Estoque", "Saldos"), new Aba("/Estoque/Lotes", "Lotes"), new Aba("/Estoque/Papel", "Papel"), new Aba("/Estoque/Reposicao", "Reposição"), new Aba("/Estoque/Giro", "Giro e idade"), new Aba("/Estoque/Contagens", "Contagem"), new Aba("/Estoque/Movimentos", "Movimentos"), new Aba("/Caixas", "Produtos")),
         new("Clientes", "users", new Aba("/Clientes", "Clientes"))
     ];
     private static readonly Area Ajustes = new("Ajustes", "settings", new Aba("/Ajustes", "Fábrica, carga e preços"), new Aba("/Ajustes/Usuarios", "Usuários"), new Aba("/Ajustes/Privacidade", "Privacidade"));

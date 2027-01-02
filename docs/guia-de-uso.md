@@ -127,6 +127,53 @@ A **Fila de produção** mostra quantas etapas cada pedido já concluiu e em que
 
 Logo abaixo, **O que mais parou as máquinas** soma as pausas por máquina e motivo, da maior para a menor.
 
+## Controlar o estoque
+
+### Lugar no galpão
+
+Informe o endereço ao registrar o lote ou ao receber a bobina, do jeito que a fábrica já usa: `A-03`, `RUA B 2`. Para mudar, abra o lote ou a bobina. O pedido mostra onde está cada lote separado, e a busca de **Lotes** também procura pelo endereço.
+
+### Papel
+
+1. **Estoque > Papel > Novo papel** (administrador): um cadastro para cada combinação de tipo, gramatura e largura.
+2. **Receber bobina:** pese e informe o código, o peso e o lote do fornecedor.
+3. Use primeiro a bobina marcada com **Usar primeiro**: é a mais antiga daquele papel.
+4. Quando a bobina sair da máquina, pese a sobra, abra a bobina e clique em **Registrar uso**. O sistema calcula o que foi gasto. Se acabou, informe zero.
+
+Pese sempre a sobra antes de guardar: bobina devolvida sem pesar deixa o saldo de papel errado. Quem compra a chapa pronta não precisa desta parte.
+
+### Material com problema
+
+Abra o lote ou a bobina, escreva o motivo e clique em **Bloquear**. Qualquer pessoa pode bloquear; só o administrador libera, dizendo o que foi decidido.
+
+- Os pedidos da fila de produção passam a usar outros lotes.
+- Pedido já confirmado continua com os fardos, mas **não sai** enquanto o lote estiver bloqueado. A tela do lote mostra quais são.
+- Se o lote não servir, cancele esses pedidos, faça outros e ajuste o saldo.
+
+### O que repor
+
+**Estoque > Reposição** mostra o que produzir e o que comprar: a falta da fila de produção mais o que falta para chegar ao mínimo.
+
+![Produtos e papéis a repor](imagens/reposicao.png)
+
+O mínimo e os dias para repor ficam no cadastro do produto e do papel. Marque **Mostrar também o que está em dia** para comparar com o valor sugerido. Ele usa as saídas dos últimos 90 dias e deixa uma folga para a variação. Não aparece quando houve menos de cinco dias com saída. Trate-o como ponto de partida: produto de época pede mais. Produto feito só sob encomenda fica com mínimo zero.
+
+### O que gira e o que está parado
+
+**Estoque > Giro e idade** separa os itens em três classes pelo peso que saiu: a A junta 80%, a B os 15% seguintes e a C o resto. Mostra também há quanto tempo o saldo está no galpão. **Parado** é o que tem mais de 90 dias e não teve saída nesse tempo.
+
+### Contar
+
+1. **Estoque > Contagem:** escolha lotes ou bobinas e quantos itens, e clique em **Montar lista**. Entra primeiro o que está mais atrasado. Para contar uma rua só, informe o começo do endereço.
+2. Conte e anote, de uma vez ou aos poucos. Inclua os fardos já reservados, que ainda estão no galpão. Bobina se conta pesando.
+3. O administrador confere as diferenças, marca o que deve ser acertado e clica em **Encerrar contagem**.
+
+![Contagem com as diferenças para conferir](imagens/contagem.png)
+
+Quem conta não vê o saldo do sistema na lista, para não ser influenciado. O que entrar ou sair depois da contagem não atrapalha: o sistema acerta só a diferença. A tela mostra quantos itens bateram nos últimos 90 dias.
+
+Nos motivos e observações, não escreva nomes de pessoas.
+
 ## Preço
 
 O preço de cada peça vem, nesta ordem, do que foi digitado no pedido, do cadastro do produto ou da tabela por m² em **Ajustes**. Fica gravado no pedido: mudar a tabela não altera pedido antigo.
@@ -226,4 +273,4 @@ Clique no seu nome, no alto. No celular, no desenho da pessoa. A troca encerra a
 
 ## Quem pode o quê
 
-O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes e entrada de lotes. O **administrador** também altera produtos, preços, máquinas, veículos, saldos, ajustes e usuários, corrige horários da produção e atende pedidos sobre dados pessoais.
+O **operador** cuida de pedidos, produção, processo de fabricação, viagens, cargas, clientes, entrada de lotes e de bobinas, uso do papel, bloqueio de material e contagem. O **administrador** também altera produtos, papéis, preços, máquinas, veículos, saldos, ajustes e usuários, libera material bloqueado, encerra contagens, corrige horários da produção e atende pedidos sobre dados pessoais.

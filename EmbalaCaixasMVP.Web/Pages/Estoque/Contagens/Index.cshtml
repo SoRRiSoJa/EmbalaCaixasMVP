@@ -1,0 +1,34 @@
+@page "/Estoque/Contagens"
+@model ContagensModel
+@{ ViewData["Title"] = "Contagem"; var a = Model.Painel.Acerto; }
+<div><h1>Contagem do estoque</h1><p class="apoio">Uma lista curta por vez, sem parar a fábrica. O que mais sai é contado a cada 30 dias; o resto, a cada 90 ou 180.</p></div>
+<div class="duas">
+    <div class="principal-coluna">
+        @if (Model.Painel.Lista.Itens.Count == 0) { <p class="vazio">Nenhuma contagem feita. Comece por uma de 10 itens.</p> }
+        else
+        {
+            <div class="rolagem"><table class="lista">
+                <thead><tr><th>Contagem</th><th>Começou</th><th>Situação</th><th class="num">Contados</th><th class="num">Com diferença</th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Painel.Lista.Itens)
+                {
+                    <tr><td data-rotulo="Contagem"><a href="/Estoque/Contagens/@c.Id"><strong>Contagem @c.Id</strong></a><small>@c.Alvo.Rotulo()</small></td><td data-rotulo="Começou">@c.CriadaEm.DataHora()<small>por @c.CriadaPor</small></td>
+                        <td data-rotulo="Situação">@c.Situacao.Rotulo()</td><td data-rotulo="Contados" class="num">@c.Contados de @c.Itens</td><td data-rotulo="Com diferença" class="num">@(c.Diferencas?.Qtd() ?? "–")</td></tr>
+                }
+                </tbody>
+            </table></div>
+            <partial name="_Paginas" model="(Model.Painel.Lista.Numero, Model.Painel.Lista.TotalPaginas, Model.Painel.Lista.Total)" />
+        }
+    </div>
+    <aside class="lateral">
+        <form method="post" class="folha" data-uma-vez>
+            <h2>Nova contagem</h2>
+            <partial name="_Erros" />
+            <campo asp-for="Nova.Alvo" rotulo="O que contar" opcoes="PaginaBase.OpcoesEnum<AlvoContagem>()" obrigatorio="true" />
+            <campo asp-for="Nova.Quantidade" rotulo="Quantos itens" obrigatorio="true" ctl-min="1" ctl-max="50" ajuda="Entram primeiro os mais atrasados." />
+            <campo asp-for="Nova.Endereco" rotulo="Só o endereço que começa com" ctl-maxlength="20" />
+            <button class="botao principal">Montar lista</button>
+        </form>
+        @if (a.Contados > 0) { <section><h2>Últimos 90 dias</h2><p class="numero">@((a.Certos / (decimal)a.Contados).Pct()) <span>dos itens bateram</span></p><p>@a.Certos.Qtd() de @a.Contados.Qtd() contados</p></section> }
+    </aside>
+</div>

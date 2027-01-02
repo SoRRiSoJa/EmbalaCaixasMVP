@@ -23,6 +23,18 @@ public enum OrigemDistancias { ESTIMADAS, RUAS }
 
 public enum TipoMovimento { ENTRADA, EXPEDICAO, AJUSTE }
 
+public enum TipoMovimentoPapel { ENTRADA, CONSUMO, AJUSTE }
+
+/// <summary>Capa é o papel liso de fora e de dentro; miolo é o ondulado.</summary>
+public enum UsoPapel { CAPA, MIOLO }
+
+public enum AlvoContagem { LOTES, BOBINAS }
+
+public enum SituacaoContagem { ABERTA, FECHADA, CANCELADA }
+
+/// <summary>Curva ABC: A concentra 80% do peso que sai, B os 15% seguintes, C o resto.</summary>
+public enum ClasseGiro { A, B, C }
+
 /// <summary>Como a caixa é fechada na lateral.</summary>
 public enum Fechamento { COLA, GRAMPO, NENHUM }
 

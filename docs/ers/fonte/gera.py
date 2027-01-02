@@ -54,7 +54,7 @@ def er(tabs,extra=(),dirr='LR'):
                 s+=f'"{r}"->"{t}"[{"arrowhead=tee" if um else ""}];'
     return dot(s+'}')
 DEST={'usuario':('login','nivel'),'cliente':('nome','cep','latitude','longitude','recebe_de','recebe_ate'),'maquina':('codigo','tipo','operacoes','largura_max','comprimento_max','velocidade','preparo_minutos','situacao'),'pedido_etapa':('operacoes','fardos','iniciada_em','concluida_em'),'etapa_pausa':('motivo','iniciada_em','encerrada_em'),'etapa_correcao':('registro','antes','depois','motivo'),'caixa':('codigo','onda','caixas_por_fardo','fardo_peso','empilhamento_maximo'),'veiculo':('placa','tipo','capacidade_kg','custo_km','situacao'),
-'lote':('numero','fabricado_em','saldo','reservado'),'pedido':('status','entregar_ate','aviso_carga'),'pedido_item':('fardos','preco_unitario'),'viagem':('status','custo','plano_minimo','saida_prevista'),'viagem_parada':('ordem','parada','chegada_segundos'),'pedido_lote':('fardos',),'movimento_estoque':('tipo','fardos','saldo'),
+'lote':('numero','fabricado_em','saldo','reservado','endereco','bloqueado'),'papel':('codigo','uso','gramatura','largura'),'bobina':('codigo','recebida_em','saldo_kg','endereco','bloqueado'),'movimento_bobina':('tipo','kg','saldo_kg'),'estoque_bloqueio':('motivo','bloqueado_em','liberado_em'),'contagem':('alvo','situacao'),'contagem_item':('classe','sistema','contado','ajustado'),'pedido':('status','entregar_ate','aviso_carga'),'pedido_item':('fardos','preco_unitario'),'viagem':('status','custo','plano_minimo','saida_prevista'),'viagem_parada':('ordem','parada','chegada_segundos'),'pedido_lote':('fardos',),'movimento_estoque':('tipo','fardos','saldo'),
 'carga':('modo','custo'),'carga_veiculo':('ordem','volume_ocupado'),'carga_palete':('numero','parede'),'carga_fardo':('sequencia','parede','nivel','x','y','z')}
 # ---------- casos de uso
 def ucd(atores_e,atores_d,ovais,ligE,ligD,ocultos=(),inc=(),titulo='',gen=False):
@@ -87,8 +87,8 @@ css=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'ers.css')).rea
 svg=open(PJ+'icone.svg').read()
 capa=f'''<section class="capa"><div class="faixa"><img src="icone.svg" alt=""><b>EmbalaCaixasMVP</b></div>
 <div class="tit"><p class="doc">Especificação de Requisitos de Software</p><h1>EmbalaCaixasMVP</h1><p class="sub">Gestão de estoque, produção, pedidos e entregas para fábricas de papelão</p></div>
-<dl><div><dt>Versão do documento</dt><dd>1.8</dd></div><div><dt>Data</dt><dd>1º de janeiro de 2027</dd></div><div><dt>Responsável</dt><dd>SoRRiSoJa</dd></div></dl></section>'''
+<dl><div><dt>Versão do documento</dt><dd>1.9</dd></div><div><dt>Data</dt><dd>1º de janeiro de 2027</dd></div><div><dt>Responsável</dt><dd>SoRRiSoJa</dd></div></dl></section>'''
 sumario='<section class="sumario"><h2 class="semnum">Sumário</h2><ol>'+''.join(linhatoc(*t) for t in toc if t[0]<=3)+'</ol></section>'
-doc=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>EmbalaCaixasMVP: Especificação de Requisitos de Software, versão 1.8</title><style>{css}</style></head><body>{capa}{HIST}{sumario}{"".join(corpo)}</body></html>'
+doc=f'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>EmbalaCaixasMVP: Especificação de Requisitos de Software, versão 1.9</title><style>{css}</style></head><body>{capa}{HIST}{sumario}{"".join(corpo)}</body></html>'
 open(O+'site/ers.html','w').write(doc); json.dump(toc,open(O+'toc.json','w'))
 print(len(doc),'bytes',nfig[0],'figuras',ntab[0],'tabelas',len(UC),'UC')

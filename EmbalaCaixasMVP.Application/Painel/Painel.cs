@@ -12,6 +12,10 @@ public sealed record PainelNumeros
     public int Atrasados { get; init; }
     public int FardosNoGalpao { get; init; }
     public int FardosReservados { get; init; }
+    /// <summary>Parados por qualidade, sem contar os reservados.</summary>
+    public int FardosBloqueados { get; init; }
+    /// <summary>Produtos e papéis com menos do que o mínimo.</summary>
+    public int AbaixoDoMinimo { get; init; }
     public int VeiculosDisponiveis { get; init; }
     public int VeiculosEmViagem { get; init; }
     public int VeiculosEmManutencao { get; init; }

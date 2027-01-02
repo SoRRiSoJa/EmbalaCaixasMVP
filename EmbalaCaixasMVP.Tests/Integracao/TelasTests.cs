@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using EmbalaCaixasMVP.Application.Cadastros;
 using EmbalaCaixasMVP.Application.Cargas;
 using EmbalaCaixasMVP.Application.Comum;
+using EmbalaCaixasMVP.Application.Estoque;
 using EmbalaCaixasMVP.Application.Pedidos;
 using EmbalaCaixasMVP.Application.Producao;
 using EmbalaCaixasMVP.Application.Seguranca;
@@ -78,6 +79,22 @@ public sealed partial class TelasTests
         await http.EnviarAsync<object>(Post, $"privacidade/clientes/{anonimo}/eliminar");
         await http.EnviarAsync<long>(HttpMethod.Put, $"usuarios/{saiu}", new SalvarUsuario(saiu, "saiu.telas", null, NivelAcesso.OPERADOR, false));
 
+        // Lote e bobina bloqueados, e contagens aberta, encerrada e de bobinas.
+        long lote = await http.EnviarAsync<long>(Post, "estoque/lotes", new RegistrarLote(caixa, "TELAS-1", new DateOnly(2026, 6, 1), 20, null, "z-01")), papel = await fabrica.Api.SqlAsync<long>("select min(id) from papel");
+        var bobina = await http.EnviarAsync<long>(Post, "bobinas", new ReceberBobina(papel, "TELAS-B1", "LF <b>das telas</b>", new DateOnly(2026, 6, 1), 900, "z-02"));
+        await http.EnviarAsync<Nada>(Post, $"bobinas/{bobina}/consumo", new ConsumirBobina(bobina, 400, semEstoque));
+        var contagens = new List<long>();
+        foreach (var (alvo, fechar) in new[] { (AlvoContagem.LOTES, true), (AlvoContagem.LOTES, false), (AlvoContagem.BOBINAS, false) })
+        {
+            contagens.Add(await http.EnviarAsync<long>(Post, "contagens", new CriarContagem(alvo, 50, "Z")));
+            var item = (await http.ObterAsync<ContagemDto>($"contagens/{contagens[^1]}")).Itens[0];
+            await http.EnviarAsync<Nada>(Post, $"contagens/{contagens[^1]}/itens", new AnotarContagem(contagens[^1], [new(item.Id, 19)]));
+            if (fechar) await http.EnviarAsync<Nada>(Post, $"contagens/{contagens[^1]}/fechar", new FecharContagem(contagens[^1], []));
+        }
+        await http.EnviarAsync<Nada>(Post, $"estoque/lotes/{lote}/bloqueio", new BloquearLote(lote, "Úmido <b>das telas</b>"));
+        await http.EnviarAsync<Nada>(Post, $"bobinas/{bobina}/bloqueio", new BloquearBobina(bobina, "Borda amassada"));
+        var outroLote = await fabrica.Api.SqlAsync<long>("select min(lote_id) from pedido_lote");
+
         long[] pedidos = [semEstoque, .. paraViagem, rascunho, confirmado, paletizado, cancelado, entregue, expedido, incompleto], comCarga = [paletizado, entregue, expedido, incompleto];
         var exemplos = new Dictionary<string, string[]>
         {
@@ -93,6 +110,12 @@ public sealed partial class TelasTests
             ["/Viagens/Carga"] = [.. viagens.Select(v => $"/Viagens/{v}/Carga")],
             ["/Viagens/Relatorio"] = [.. viagens.Select(v => $"/Viagens/{v}/Relatorio")],
             ["/Estoque/Lotes"] = ["/Estoque/Lotes", $"/Estoque/Lotes?caixa={caixa}&zerados=true", "/Estoque/Lotes?busca=naoexiste"],
+            ["/Estoque/Lote"] = [$"/Estoque/Lote/{lote}", $"/Estoque/Lote/{outroLote}"],
+            ["/Estoque/Papel/Editar"] = ["/Estoque/Papel/Editar", $"/Estoque/Papel/Editar/{papel}"],
+            ["/Estoque/Papel/Bobinas"] = ["/Estoque/Papel/Bobinas", $"/Estoque/Papel/Bobinas?papel={papel}&vazias=true", "/Estoque/Papel/Bobinas?busca=naoexiste"],
+            ["/Estoque/Papel/Bobina"] = [$"/Estoque/Papel/Bobina/{bobina}", $"/Estoque/Papel/Bobina/{await fabrica.Api.SqlAsync<long>("select min(id) from bobina where saldo_kg > 0")}"],
+            ["/Estoque/Reposicao"] = ["/Estoque/Reposicao", "/Estoque/Reposicao?tudo=true"],
+            ["/Estoque/Contagens/Ver"] = [.. contagens.Select(c => $"/Estoque/Contagens/{c}")],
             ["/Caixas/Editar"] = ["/Caixas/Editar", $"/Caixas/Editar/{caixa}"],
             ["/Clientes/Editar"] = ["/Clientes/Editar", $"/Clientes/Editar/{cliente}", $"/Clientes/Editar/{anonimo}"],
             ["/Veiculos/Editar"] = ["/Veiculos/Editar", $"/Veiculos/Editar/{van}"],
@@ -121,8 +144,8 @@ public sealed partial class TelasTests
         // O operador trabalha sem os cadastros técnicos nem os ajustes.
         await http.EnviarAsync<long>(Post, "usuarios", new SalvarUsuario(null, "opera.telas", "senha-do-opera", NivelAcesso.OPERADOR, true));
         using var operador = await fabrica.EntrarAsync("opera.telas", "senha-do-opera");
-        await AbrirAsync(operador, ["/", "/Conta", "/Privacidade", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
-        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Ajustes/Privacidade", $"/Clientes/Dados/{cliente}", exemplos["/Producao/Horarios"][0] })
+        await AbrirAsync(operador, ["/", "/Conta", "/Privacidade", "/Pedidos", "/Estoque", "/Estoque/Movimentos", "/Estoque/Papel", "/Estoque/Giro", "/Estoque/Contagens", "/Caixas", "/Clientes", "/Veiculos", "/Producao", "/Producao/Maquinas", "/Maquinas", .. new[] { "/Viagens/Index", "/Viagens/Planejar", "/Viagens/Ver", "/Viagens/Carga", "/Viagens/Relatorio", "/Pedidos/Ver", "/Pedidos/Editar", "/Cargas/Ver", "/Cargas/Relatorio", "/Estoque/Lotes", "/Estoque/Lote", "/Estoque/Papel/Bobinas", "/Estoque/Papel/Bobina", "/Estoque/Reposicao", "/Estoque/Contagens/Ver", "/Clientes/Editar" }.SelectMany(t => exemplos[t])]);
+        foreach (var proibida in new[] { "/Ajustes", "/Ajustes/Usuarios", "/Caixas/Editar", "/Veiculos/Editar", "/Maquinas/Editar", "/Estoque/Papel/Editar", "/Ajustes/Privacidade", $"/Clientes/Dados/{cliente}", exemplos["/Producao/Horarios"][0] })
         {
             using var r = await operador.GetAsync(proibida, Ct);
             Assert.NotEqual(HttpStatusCode.OK, r.StatusCode);

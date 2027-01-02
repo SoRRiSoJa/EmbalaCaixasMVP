@@ -53,6 +53,10 @@ public static class DependencyInjection
         services.AddScoped<IMaquinaRepository, MaquinaRepository>();
         services.AddScoped<IProcessoRepository, ProcessoRepository>();
         services.AddScoped<IEstoqueRepository, EstoqueRepository>();
+        services.AddScoped<IBloqueioRepository, BloqueioRepository>();
+        services.AddScoped<IPapelRepository, PapelRepository>();
+        services.AddScoped<IAnaliseRepository, AnaliseRepository>();
+        services.AddScoped<IContagemRepository, ContagemRepository>();
         services.AddScoped<IPedidoRepository, PedidoRepository>();
         services.AddScoped<ICargaRepository, CargaRepository>();
         services.AddScoped<IFilaRepository, FilaRepository>();

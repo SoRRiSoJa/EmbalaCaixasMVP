@@ -5,7 +5,7 @@
 <div class="duas">
     <div class="principal-coluna">
         <form class="filtros" method="get">
-            <campo asp-for="Busca" rotulo="Lote ou caixa" tipo="search" />
+            <campo asp-for="Busca" rotulo="Lote, caixa ou endereço" tipo="search" />
             <campo asp-for="Zerados" rotulo="Mostrar lotes sem saldo" />
             @if (Model.Caixa is not null) { <input type="hidden" name="caixa" value="@Model.Caixa"> }
             <button class="botao">@Icones.Svg("search")Filtrar</button>
@@ -14,17 +14,12 @@
         else
         {
             <div class="rolagem"><table class="lista">
-                <thead><tr><th>Lote</th><th>Caixa</th><th>Fabricado em</th><th class="num">Produzidos</th><th class="num">Saldo</th><th class="num">Reservados</th>@if (Model.Administra) { <th>Contagem</th> }</tr></thead>
+                <thead><tr><th>Lote</th><th>Caixa</th><th>Fabricado em</th><th class="num">Produzidos</th><th class="num">Saldo</th><th class="num">Reservados</th><th>Endereço</th></tr></thead>
                 <tbody>
                 @foreach (var l in Model.Lista.Itens)
                 {
-                    <tr><td data-rotulo="Lote"><strong>@l.Numero</strong>@if (l.Observacao is not null) { <small>@l.Observacao</small> }</td><td data-rotulo="Caixa">@l.Codigo<small>@l.Descricao</small></td><td data-rotulo="Fabricado em">@l.FabricadoEm.Dia()</td>
-                        <td data-rotulo="Produzidos" class="num">@l.Produzido.Qtd()</td><td data-rotulo="Saldo" class="num"><strong>@l.Saldo.Qtd()</strong></td><td data-rotulo="Reservados" class="num">@l.Reservado.Qtd()</td>
-                        @if (Model.Administra)
-                        {
-                            <td data-rotulo="Contagem"><details class="ajuste"><summary>Ajustar</summary><form method="post" asp-page-handler="Ajustar" data-uma-vez>
-                                <input type="hidden" name="id" value="@l.Id"><label>Fardos contados<input type="number" name="saldo" min="0" value="@l.Saldo" required></label><label>Motivo<input name="motivo" maxlength="200" required></label><button class="botao">Salvar contagem</button></form></details></td>
-                        }</tr>
+                    <tr><td data-rotulo="Lote"><a href="/Estoque/Lote/@l.Id"><strong>@l.Numero</strong></a>@if (l.Bloqueio is not null) { <small class="alerta">Bloqueado: @l.Bloqueio</small> }@if (l.Observacao is not null) { <small>@l.Observacao</small> }</td><td data-rotulo="Caixa">@l.Codigo<small>@l.Descricao</small></td><td data-rotulo="Fabricado em">@l.FabricadoEm.Dia()</td>
+                        <td data-rotulo="Produzidos" class="num">@l.Produzido.Qtd()</td><td data-rotulo="Saldo" class="num"><strong>@l.Saldo.Qtd()</strong></td><td data-rotulo="Reservados" class="num">@l.Reservado.Qtd()</td><td data-rotulo="Endereço">@(l.Endereco ?? "–")</td></tr>
                 }
                 </tbody>
             </table></div>
@@ -39,6 +34,7 @@
             <campo asp-for="Lote.Numero" rotulo="Número do lote" obrigatorio="true" ctl-maxlength="30" />
             <campo asp-for="Lote.FabricadoEm" rotulo="Fabricado em" obrigatorio="true" />
             <campo asp-for="Lote.Fardos" rotulo="Fardos" obrigatorio="true" ctl-min="1" />
+            <campo asp-for="Lote.Endereco" rotulo="Endereço no galpão" ctl-maxlength="20" ajuda="Como a fábrica identifica o lugar. Exemplo: A-03." />
             <campo asp-for="Lote.Observacao" rotulo="Observação" ctl-maxlength="200" />
             <button class="botao principal">Registrar lote</button>
         </form>

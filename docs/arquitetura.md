@@ -164,6 +164,15 @@ O A\* é ótimo para achar **um** caminho. Dividir pedidos entre veículos não 
 | Busca genética | Nos protótipos com 45 e 60 pedidos, ficou atrás do recozimento na maioria das comparações: combina planos inteiros, e cada um pede muitas cargas novas em 3D |
 | [Branch-and-cut exato](https://arxiv.org/abs/2402.14868) | Prova o ótimo, mas exige um resolvedor de programação inteira |
 
+## Estoque
+
+- **`bloqueado` fica na linha do lote e da bobina**, e não só no histórico. Quem reserva trava o lote e lê a linha atual; uma consulta a outra tabela poderia ver o estado anterior ao da trava.
+- **Bloqueio e fila.** O lote bloqueado entra na divisão da fila com zero livre: devolve o que tinha reservado e não recebe de novo. Pedido confirmado mantém a reserva, e a baixa recusa a saída. Trocar o lote sozinho mudaria a carga já calculada.
+- **Bobina por peso.** O comando recebe a sobra, e não o consumo. Assim, um reenvio é recusado em vez de descontar duas vezes.
+- **Mínimo sugerido:** `média × prazo + 1,645 × desvio × √prazo`, com as saídas por dia dos últimos 90 dias, contando os dias sem saída. O fator cobre 95% dos prazos se a saída diária seguir a curva normal, o que é aproximação para venda irregular. Por isso, a tela sugere e não altera.
+- **Curva ABC por peso**, e não por valor: nem todo produto tem preço, e o papel é a maior parte do custo.
+- **Contagem.** Cada item guarda o saldo do sistema na hora em que foi contado. O acerto soma a diferença ao saldo atual, sob a mesma trava da fila, e passa pelas regras do ajuste: o saldo não fica abaixo do reservado.
+
 ## Banco de dados
 
 As listas escolhem primeiro a página e só depois calculam os detalhes das suas linhas. Medido com 60 mil pedidos, 1,5 mil clientes e 30 mil lotes, com as respostas idênticas às de antes:

@@ -1,0 +1,38 @@
+@page "/Estoque/Papel/Bobina/{id:long}"
+@model BobinaModel
+@{ var b = Model.Detalhe.Bobina; ViewData["Title"] = $"Bobina {b.Codigo}"; }
+<a class="volta" href="/Estoque/Papel/Bobinas?papel=@b.PapelId">@Icones.Svg("arrow-left")Bobinas de @b.Papel</a>
+<div><h1>Bobina @b.Codigo</h1><p class="apoio">@b.Papel, @b.Descricao. Chegou em @b.RecebidaEm.Dia()@(b.Endereco is null ? "" : $", em {b.Endereco}")@(b.LoteFornecedor is null ? "" : $", lote do fornecedor {b.LoteFornecedor}").</p></div>
+@if (b.Bloqueio is not null) { <div class="aviso falha" role="status"><p><strong>Bloqueada:</strong> @b.Bloqueio. Não pode ser usada até ser liberada.</p></div> }
+else if (b.SaldoKg > 0 && !b.Proxima) { <p class="aviso">Há bobina mais antiga deste papel. <a href="/Estoque/Papel/Bobinas?papel=@b.PapelId">Veja qual usar primeiro</a>.</p> }
+<div class="duas">
+    <div class="principal-coluna">
+        <section class="folha"><h2>Peso</h2><dl class="valores"><div><dt>Na chegada</dt><dd>@b.PesoKg.Quilos()</dd></div><div class="total"><dt>Agora</dt><dd>@b.SaldoKg.Quilos()</dd></div><div><dt>Restam cerca de</dt><dd>@b.Metros.Qtd() m</dd></div></dl>
+            @if (Model.Administra)
+            {
+                <details class="ajuste"><summary>Ajustar peso</summary><form method="post" asp-page-handler="Ajustar" data-uma-vez>
+                    <label>Peso na balança (kg)<input type="number" name="saldo" min="0" max="10000" value="@b.SaldoKg" required></label><label>Motivo<input name="motivo" maxlength="200" required></label><button class="botao">Salvar peso</button></form></details>
+            }
+        </section>
+        <partial name="_Bloqueios" model="Model.Detalhe.Bloqueios" />
+        <section class="folha"><h2>Movimentos</h2><div class="rolagem"><table class="lista"><thead><tr><th>Quando</th><th>Movimento</th><th class="num">Quilos</th><th class="num">Ficou com</th><th>Origem</th><th>Usuário</th></tr></thead><tbody>
+            @foreach (var m in Model.Detalhe.Movimentos)
+            {
+                <tr><td data-rotulo="Quando">@m.OcorridoEm.DataHora()</td><td data-rotulo="Movimento">@m.Tipo.Rotulo()</td><td data-rotulo="Quilos" class="num">@(m.Kg > 0 ? "+" : "−")@Math.Abs(m.Kg).Qtd()</td><td data-rotulo="Ficou com" class="num">@m.SaldoKg.Quilos()</td>
+                    <td data-rotulo="Origem">@if (m.PedidoId is { } p) { <a href="/Pedidos/@p">Pedido @p</a> } else { @(m.Motivo ?? "–") }</td><td data-rotulo="Usuário">@m.Usuario</td></tr>
+            }
+        </tbody></table></div></section>
+    </div>
+    <aside class="lateral primeiro">
+        @if (b.SaldoKg > 0 && b.Bloqueio is null)
+        {
+            <form method="post" asp-page-handler="Consumir" class="folha" data-uma-vez>
+                <h2>Registrar uso</h2>
+                <div class="campo"><label for="sobra">Peso do que sobrou (kg)</label><input id="sobra" type="number" name="sobra" min="0" max="@(b.SaldoKg - 1)" required><small>Pese a bobina quando ela sair da máquina. Zero é que acabou.</small></div>
+                <div class="campo"><label for="pedido">Número do pedido <span class="opcional">opcional</span></label><input id="pedido" type="number" name="pedido" min="1"></div>
+                <button class="botao principal">Registrar uso</button>
+            </form>
+        }
+        <partial name="_Cuidado" model="new CuidadoEstoque(b.Endereco, b.Bloqueio, b.SaldoKg > 0, Model.Administra)" />
+    </aside>
+</div>

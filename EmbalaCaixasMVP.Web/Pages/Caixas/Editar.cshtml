@@ -44,6 +44,11 @@
         <campo asp-for="Caixa.PodeTombar" rotulo="Pode viajar de lado ou em pé" classe="largo" />
         <campo asp-for="Caixa.Ativo" rotulo="Disponível para pedidos" classe="largo" />
     </section>
+    <section class="folha campos">
+        <h2>Estoque</h2>
+        <campo asp-for="Caixa.EstoqueMinimo" rotulo="Estoque mínimo (fardos)" ajuda="Zero é sem mínimo, para produto feito só sob encomenda." />
+        <campo asp-for="Caixa.ReposicaoDias" rotulo="Dias para repor" obrigatorio="true" ajuda="Da decisão de produzir até o fardo no galpão. Entra na sugestão de mínimo." ctl-max="180" />
+    </section>
     <div class="fecho"><button class="botao principal">Salvar produto</button></div>
 </form>
 @if (Model.Processo is { } processo)

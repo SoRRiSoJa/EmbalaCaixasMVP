@@ -56,11 +56,11 @@ public sealed class PedidoRepository(SessaoDb db, IParametrosRepository parametr
             Itens = await db.ListarAsync<PedidoItemDto>($"""
                 select i.caixa_id, c.codigo, c.descricao, c.caixas_por_fardo, i.fardos, round(i.fardos * {Volume}, 2) as volume_m3, round(i.fardos * c.fardo_peso / 1000.0, 1) as peso_kg, i.preco_unitario,
                        coalesce((select sum(s.fardos) from pedido_lote s join lote l on l.id = s.lote_id where s.pedido_id = i.pedido_id and l.caixa_id = c.id), 0)::int as reservado,
-                       coalesce((select sum(l.saldo - l.reservado) from lote l where l.caixa_id = c.id), 0)::int as livre
+                       coalesce((select sum(l.saldo - l.reservado) from lote l where l.caixa_id = c.id and not l.bloqueado), 0)::int as livre
                   from pedido_item i join caixa c on c.id = i.caixa_id where i.pedido_id = @id order by upper(c.codigo)
                 """, new { id }, ct),
             Lotes = await db.ListarAsync<PedidoLoteDto>("""
-                select l.id as lote_id, l.numero, c.codigo, l.fabricado_em, s.fardos
+                select l.id as lote_id, l.numero, c.codigo, l.fabricado_em, s.fardos, l.endereco, l.bloqueado
                   from pedido_lote s join lote l on l.id = s.lote_id join caixa c on c.id = l.caixa_id where s.pedido_id = @id order by upper(c.codigo), l.fabricado_em, l.id
                 """, new { id }, ct)
         };
@@ -119,11 +119,13 @@ public sealed class PedidoRepository(SessaoDb db, IParametrosRepository parametr
 public sealed class PainelRepository(SessaoDb db) : IPainelRepository
 {
     public async Task<PainelNumeros> NumerosAsync(DateOnly hoje, CancellationToken ct) => (await db.ObterAsync<PainelNumeros>("""
-        select p.*, l.*, v.*, o.*, g.*
+        select p.*, l.*, m.*, v.*, o.*, g.*
           from (select count(*) filter (where status = 'RASCUNHO')::int as rascunhos, count(*) filter (where status = 'NA_FILA')::int as na_fila, count(*) filter (where status = 'CONFIRMADO')::int as confirmados, count(*) filter (where status = 'EXPEDIDO')::int as expedidos,
                        count(*) filter (where status in ('NA_FILA', 'CONFIRMADO') and entregar_ate < @hoje)::int as atrasados,
                        count(*) filter (where expedido_em >= now() - interval '30 days')::int as expedidos30_dias from pedido) p,
-               (select coalesce(sum(saldo), 0)::int as fardos_no_galpao, coalesce(sum(reservado), 0)::int as fardos_reservados from lote) l,
+               (select coalesce(sum(saldo), 0)::int as fardos_no_galpao, coalesce(sum(reservado), 0)::int as fardos_reservados, coalesce(sum(saldo - reservado) filter (where bloqueado), 0)::int as fardos_bloqueados from lote where saldo > 0) l,
+               (select (select count(*) from caixa c where c.ativo and c.estoque_minimo > 0 and c.estoque_minimo > coalesce((select sum(x.saldo - x.reservado) from lote x where x.caixa_id = c.id and x.saldo > 0 and not x.bloqueado), 0))::int
+                     + (select count(*) from papel k where k.ativo and k.estoque_minimo_kg > 0 and k.estoque_minimo_kg > coalesce((select sum(b.saldo_kg) from bobina b where b.papel_id = k.id and b.saldo_kg > 0 and not b.bloqueado), 0))::int as abaixo_do_minimo) m,
                (select count(*) filter (where situacao = 'DISPONIVEL')::int as veiculos_disponiveis, count(*) filter (where situacao = 'EM_VIAGEM')::int as veiculos_em_viagem,
                        count(*) filter (where situacao = 'MANUTENCAO')::int as veiculos_em_manutencao from veiculo where ativo) v,
                (select round(avg(cv.volume_ocupado), 4) as ocupacao_media from carga_veiculo cv join carga c on c.id = cv.carga_id left join pedido x on x.id = c.pedido_id left join viagem g on g.id = c.viagem_id

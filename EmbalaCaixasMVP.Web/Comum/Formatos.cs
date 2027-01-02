@@ -35,6 +35,9 @@ public static class Formatos
     public static string Kg(this int gramas) => (gramas / 1000m).ToString("#,##0.0", Br) + "\u00a0kg";
     public static string Fardos(this int n) => n == 1 ? "1 fardo" : $"{n.Qtd()} fardos";
 
+    /// <summary>Peso de bobina, que já vem em quilos.</summary>
+    public static string Quilos(this int kg) => $"{kg.Qtd()}\u00a0kg";
+
     public static string Km(this int metros) => (metros / 1000m).ToString("#,##0", Br) + "\u00a0km";
     public static string Duracao(this int segundos) => segundos < 3600 ? $"{(segundos + 59) / 60}\u00a0min" : $"{segundos / 3600}h{segundos % 3600 / 60:00}";
     /// <summary>Tempo de máquina, a partir de minutos.</summary>
@@ -76,6 +79,10 @@ public static class Formatos
         MotivoSemViagem.SEM_LOCALIZACAO => "o cliente está sem localização: informe o CEP no cadastro", MotivoSemViagem.NAO_CABE => "não cabe inteiro em nenhum dos veículos: use a carga própria do pedido", MotivoSemViagem.LONGE_DEMAIS => "ir e voltar passa da duração máxima da viagem", MotivoSemViagem.FORA_DO_HORARIO => "não há como chegar dentro do horário de recebimento nesse dia: escolha outro dia ou outra primeira saída", MotivoSemViagem.SEM_VEICULO => "faltou veículo",
         StatusPedido.RASCUNHO => "Rascunho", StatusPedido.NA_FILA => "Na fila", StatusPedido.CONFIRMADO => "Confirmado", StatusPedido.EXPEDIDO => "Expedido", StatusPedido.ENTREGUE => "Entregue", StatusPedido.CANCELADO => "Cancelado",
         TipoMovimento.ENTRADA => "Entrada", TipoMovimento.EXPEDICAO => "Expedição", TipoMovimento.AJUSTE => "Ajuste",
+        TipoMovimentoPapel.ENTRADA => "Chegada", TipoMovimentoPapel.CONSUMO => "Uso", TipoMovimentoPapel.AJUSTE => "Ajuste",
+        UsoPapel.CAPA => "Capa", UsoPapel.MIOLO => "Miolo",
+        AlvoContagem.LOTES => "Lotes de produtos", AlvoContagem.BOBINAS => "Bobinas de papel",
+        SituacaoContagem.ABERTA => "Aberta", SituacaoContagem.FECHADA => "Encerrada", SituacaoContagem.CANCELADA => "Cancelada",
         ModoCarga.SOLTA => "Fardos soltos", ModoCarga.PALETIZADA => "Paletizada",
         MotivoSobra.SEM_ESPACO => "faltou espaço ou capacidade nos veículos", MotivoSobra.NAO_CABE_EM_NENHUM_VEICULO => "não cabe em nenhum dos veículos", MotivoSobra.NAO_CABE_NO_PALETE => "não cabe no palete",
         _ => valor.ToString()

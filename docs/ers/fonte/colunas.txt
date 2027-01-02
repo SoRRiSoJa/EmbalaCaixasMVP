@@ -1,3 +1,13 @@
+bobina|id|bigint||NO
+bobina|papel_id|bigint||NO
+bobina|codigo|character varying|30|NO
+bobina|lote_fornecedor|character varying|40|YES
+bobina|recebida_em|date||NO
+bobina|peso_kg|integer||NO
+bobina|saldo_kg|integer||NO
+bobina|endereco|character varying|20|YES
+bobina|bloqueado|boolean||NO
+bobina|criado_em|timestamp with time zone||NO
 caixa|id|bigint||NO
 caixa|codigo|character varying|20|NO
 caixa|descricao|character varying|120|NO
@@ -24,6 +34,8 @@ caixa|chapa_comprimento|integer||YES
 caixa|chapa_largura|integer||YES
 caixa|pecas_por_chapa|integer||NO
 caixa|paletizar|boolean||NO
+caixa|estoque_minimo|integer||NO
+caixa|reposicao_dias|integer||NO
 carga|id|bigint||NO
 carga|pedido_id|bigint||YES
 carga|modo|character varying|20|NO
@@ -108,6 +120,32 @@ cliente|recebe_ate2|time without time zone||YES
 cliente|recebe_dias|smallint||NO
 cliente|criado_em|timestamp with time zone||NO
 cliente|anonimizado_em|timestamp with time zone||YES
+contagem|id|bigint||NO
+contagem|alvo|character varying|10|NO
+contagem|situacao|character varying|10|NO
+contagem|criada_por|bigint||NO
+contagem|criada_em|timestamp with time zone||NO
+contagem|encerrada_por|bigint||YES
+contagem|encerrada_em|timestamp with time zone||YES
+contagem_item|id|bigint||NO
+contagem_item|contagem_id|bigint||NO
+contagem_item|lote_id|bigint||YES
+contagem_item|bobina_id|bigint||YES
+contagem_item|classe|character|1|NO
+contagem_item|sistema|integer||YES
+contagem_item|contado|integer||YES
+contagem_item|contado_por|bigint||YES
+contagem_item|contado_em|timestamp with time zone||YES
+contagem_item|ajustado|boolean||NO
+estoque_bloqueio|id|bigint||NO
+estoque_bloqueio|lote_id|bigint||YES
+estoque_bloqueio|bobina_id|bigint||YES
+estoque_bloqueio|motivo|character varying|200|NO
+estoque_bloqueio|bloqueado_por|bigint||NO
+estoque_bloqueio|bloqueado_em|timestamp with time zone||NO
+estoque_bloqueio|liberacao|character varying|200|YES
+estoque_bloqueio|liberado_por|bigint||YES
+estoque_bloqueio|liberado_em|timestamp with time zone||YES
 etapa_correcao|id|bigint||NO
 etapa_correcao|pedido_id|bigint||NO
 etapa_correcao|caixa_id|bigint||NO
@@ -143,6 +181,8 @@ lote|saldo|integer||NO
 lote|reservado|integer||NO
 lote|observacao|character varying|200|YES
 lote|criado_em|timestamp with time zone||NO
+lote|endereco|character varying|20|YES
+lote|bloqueado|boolean||NO
 maquina|id|bigint||NO
 maquina|codigo|character varying|20|NO
 maquina|nome|character varying|80|NO
@@ -166,6 +206,15 @@ maquina|ficha|jsonb||NO
 maquina|situacao|character varying|20|NO
 maquina|observacao|character varying|500|YES
 maquina|ativo|boolean||NO
+movimento_bobina|id|bigint||NO
+movimento_bobina|bobina_id|bigint||NO
+movimento_bobina|tipo|character varying|20|NO
+movimento_bobina|kg|integer||NO
+movimento_bobina|saldo_kg|integer||NO
+movimento_bobina|pedido_id|bigint||YES
+movimento_bobina|motivo|character varying|200|YES
+movimento_bobina|usuario_id|bigint||NO
+movimento_bobina|ocorrido_em|timestamp with time zone||NO
 movimento_estoque|id|bigint||NO
 movimento_estoque|lote_id|bigint||NO
 movimento_estoque|tipo|character varying|20|NO
@@ -183,6 +232,15 @@ outbox_mensagem|processado_em|timestamp with time zone||YES
 outbox_mensagem|tentativas|smallint||NO
 outbox_mensagem|proxima_tentativa|timestamp with time zone||NO
 outbox_mensagem|ultimo_erro|character varying|1000|YES
+papel|id|bigint||NO
+papel|codigo|character varying|20|NO
+papel|descricao|character varying|120|NO
+papel|uso|character varying|10|NO
+papel|gramatura|integer||NO
+papel|largura|integer||NO
+papel|estoque_minimo_kg|integer||NO
+papel|reposicao_dias|integer||NO
+papel|ativo|boolean||NO
 parametros|id|smallint||NO
 parametros|empresa|character varying|120|NO
 parametros|cep|character|8|YES

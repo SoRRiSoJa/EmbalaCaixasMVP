@@ -1,0 +1,44 @@
+@page "/Estoque/Papel/Bobinas"
+@model BobinasModel
+@{ ViewData["Title"] = "Bobinas"; }
+<a class="volta" href="/Estoque/Papel">@Icones.Svg("arrow-left")Papel</a>
+<h1>Bobinas</h1>
+<div class="duas">
+    <div class="principal-coluna">
+        <form class="filtros" method="get">
+            <campo asp-for="Papel" rotulo="Papel" opcoes="Model.Papeis" vazio="Todos" />
+            <campo asp-for="Busca" rotulo="Bobina, lote ou endereço" tipo="search" />
+            <campo asp-for="Vazias" rotulo="Mostrar as que acabaram" />
+            <button class="botao">@Icones.Svg("search")Filtrar</button>
+        </form>
+        @if (Model.Lista.Itens.Count == 0) { <p class="vazio">Nenhuma bobina encontrada.</p> }
+        else
+        {
+            <div class="rolagem"><table class="lista">
+                <thead><tr><th>Bobina</th><th>Papel</th><th>Chegou em</th><th class="num">Peso agora</th><th class="num">Restam cerca de</th><th>Endereço</th></tr></thead>
+                <tbody>
+                @foreach (var b in Model.Lista.Itens)
+                {
+                    <tr><td data-rotulo="Bobina"><a href="/Estoque/Papel/Bobina/@b.Id"><strong>@b.Codigo</strong></a>@if (b.Proxima) { <small class="andando">Usar primeiro</small> }@if (b.Bloqueio is not null) { <small class="alerta">Bloqueada: @b.Bloqueio</small> }</td>
+                        <td data-rotulo="Papel">@b.Papel<small>@b.Descricao</small></td><td data-rotulo="Chegou em">@b.RecebidaEm.Dia()</td><td data-rotulo="Peso agora" class="num"><strong>@b.SaldoKg.Quilos()</strong>@if (b.SaldoKg < b.PesoKg) { <small>de @b.PesoKg.Quilos()</small> }</td>
+                        <td data-rotulo="Restam" class="num">@b.Metros.Qtd() m</td><td data-rotulo="Endereço">@(b.Endereco ?? "–")</td></tr>
+                }
+                </tbody>
+            </table></div>
+            <partial name="_Paginas" model="(Model.Lista.Numero, Model.Lista.TotalPaginas, Model.Lista.Total)" />
+        }
+    </div>
+    <aside class="lateral">
+        <form method="post" class="folha" id="novo" data-uma-vez>
+            <h2>Receber bobina</h2>
+            <partial name="_Erros" />
+            <campo asp-for="Bobina.PapelId" rotulo="Papel" opcoes="Model.Papeis" vazio="Escolha o papel" obrigatorio="true" />
+            <campo asp-for="Bobina.Codigo" rotulo="Código da bobina" obrigatorio="true" ctl-maxlength="30" />
+            <campo asp-for="Bobina.PesoKg" rotulo="Peso na balança (kg)" obrigatorio="true" ctl-min="1" ctl-max="10000" />
+            <campo asp-for="Bobina.RecebidaEm" rotulo="Chegou em" obrigatorio="true" />
+            <campo asp-for="Bobina.LoteFornecedor" rotulo="Lote do fornecedor" ctl-maxlength="40" />
+            <campo asp-for="Bobina.Endereco" rotulo="Endereço no galpão" ctl-maxlength="20" />
+            <button class="botao principal">Receber bobina</button>
+        </form>
+    </aside>
+</div>
